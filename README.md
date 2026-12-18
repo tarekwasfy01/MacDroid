@@ -36,6 +36,10 @@ Do not package before a complete real Xcode 27 build on the target. build.sh req
 
 The release script expects SDK_WORK with JDK 17 under jdk-17*/Contents/Home, Android build tools 36 under android-16, android-37.0/android.jar and the official v0.10 APK named base.apk. BUNDLETOOL points to Google's bundletool 1.18.3 jar. KEY_DIR is a private persistent directory containing the existing Android signing key and password files. No credentials are included.
 
+## Upstream attribution and notices
+
+MacDroid is based on [tiann/iDroid v0.10](https://github.com/tiann/iDroid/tree/v0.10) under GPL-3.0-or-later. The source archive and license are included at the repository root. Read [upstream notices](upstream-notices/README.md) before redistribution. The upstream trademark notice is preserved in the same folder. MacDroid uses a distinct app name, package identifier and original logo.
+
 ## Attribution
 
 Based on [tiann/iDroid v0.10](https://github.com/tiann/iDroid/tree/v0.10), GPL-3.0-or-later. See LICENSE and the original source archive. MacDroid changes dated December 19, 2026 include the app identity and logo, guest selection, setup controls, removal of upstream updating, the ADB provider, job engine, CLI and simulation. The build references native files and assets from the [upstream release](https://github.com/tiann/iDroid/releases/tag/v0.10). Preserve component licenses and notices. Apple's [Xcode and SDKs agreement](https://www.apple.com/legal/sla/docs/xcode.pdf) restricts execution to Apple-branded hardware running macOS.
