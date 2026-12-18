@@ -6,6 +6,7 @@
 - [x] Research notes, architecture guide, development instructions, and organized upstream notices
 - [ ] Integrate and validate the Android provider and UI on the Galaxy S21
 - [ ] Prepare the dedicated macOS guest and validate resource requirements
+- [ ] Evaluate real USB-C external-volume support for guest firmware and build data; retain accurate free-space checks until the storage path is verified
 - [ ] Run real Xcode 27 checks for tool startup and SDK builds on the target
 - [ ] Validate archives, export, signing, and artifact retrieval
 - [ ] Package and validate APK and AAB for the first 1.0.0 release after a successful real Xcode 27 build
