@@ -17,6 +17,10 @@ public final class BuildProvider extends ContentProvider {
     private BuildEngine real, simulation;
     private final ExecutorService pool = new ThreadPoolExecutor(0,12,30,TimeUnit.SECONDS,
             new SynchronousQueue<>());
+    private boolean serverMode() {
+        return "xcode_server".equals(getContext().getSharedPreferences("macdroid",Context.MODE_PRIVATE)
+                .getString("mode","mac_vm"));
+    }
     @Override public boolean onCreate() {
         Context c = getContext();
         File loader = new File(c.getApplicationInfo().nativeLibraryDir,"libikernel.so");
@@ -31,6 +35,7 @@ public final class BuildProvider extends ContentProvider {
                 if (uri.getPathSegments().size()!=2) throw new IOException("Missing upload path");
                 String route = uri.getPathSegments().get(0);
                 BuildEngine engine = "demo-upload".equals(route) ? simulation : real;
+                if (engine == real && !serverMode()) throw new IOException("Select XcodeServer mode in MacDroid first");
                 if (engine == real && !"upload".equals(route))
                     throw new IOException("Missing upload path");
                 String id = uri.getLastPathSegment();
@@ -73,10 +78,15 @@ public final class BuildProvider extends ContentProvider {
         BuildEngine engine = req.optBoolean("demo",false) ? simulation : real;
         String action = req.getString("action");
         String id = req.optString("id");
+        if (!engine.demo && !"status".equals(action) && !serverMode()) {
+            out.write("Select XcodeServer mode in MacDroid before starting remote jobs.\n".getBytes("UTF-8"));
+            return 77;
+        }
         switch (action) {
             case "status":
                 JSONObject state = new JSONObject();
                 state.put("simulation",engine.demo);
+                state.put("mode",engine.demo ? "simulation" : serverMode() ? "xcode_server" : "mac_vm");
                 state.put("loader",engine.loader.isFile());
                 state.put("macOS",new File(engine.root,"sbin/launchd").isFile());
                 state.put("xcodebuild",new File(engine.root,BuildEngine.TOOL).isFile());

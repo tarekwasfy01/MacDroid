@@ -2,6 +2,8 @@
 
 MacDroid - XcodeServer is organized as a client, a controlled transport, an Android app/service, and a dedicated macOS guest. The aim is to make the Android device a remote build host that can be driven naturally from a Mac workstation.
 
+The Android home screen offers two selectable modes. **Mac VM** is the default for interactive guest use. **XcodeServer** enables remote jobs from an authorized ADB shell. Both modes use the same guest; selecting XcodeServer gates real provider requests while status checks and demo jobs remain available.
+
 ```mermaid
 flowchart LR
   M[Mac workstation] --> C[macdroid CLI]

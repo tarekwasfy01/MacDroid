@@ -18,7 +18,7 @@ The iDroid v0.10 source archive is supplied locally using `UPSTREAM_ARCHIVE`; se
 
 ## Android integration checks
 
-The target device is the Galaxy S21. Connect through USB debugging or paired wireless debugging, install the app built from this checkout, then verify the service permission flow, caller authorization, UI status, and CLI `status`/`probe` output. Preserve device build logs with their date, OS build, model, and app revision so they can be compared over time.
+The target device is the Galaxy S21. Connect through USB debugging or paired wireless debugging, install the app built from this checkout, and choose **Mac VM** or **XcodeServer** in the home screen. Verify that real provider requests are gated until XcodeServer is selected, while status checks and demo jobs remain available in either mode. Then verify caller authorization, UI status, and CLI `status`/`probe` output. Preserve device build logs with their date, OS build, model, and app revision so they can be compared over time.
 
 ## Xcode guest checks
 

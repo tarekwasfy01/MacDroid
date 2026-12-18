@@ -11,7 +11,7 @@ The repository includes the interactive guest launch flow, ADB-facing CLI, proje
 | **Mac VM** | Open MacDroid on Android and start the Mac guest | Use the guest interactively with its on-device interface |
 | **XcodeServer** | Connect from your Mac with `tools/cli/macdroid` over ADB | Upload projects, request builds or archives, watch logs, cancel jobs, and retrieve results |
 
-Pick the mode that fits the session. The XcodeServer workflow builds on the same guest and does not replace the regular Mac VM experience. The streamlined headless server profile is a later optimization; the interactive VM path remains a core use case.
+Choose the mode in the app before using it. Mac VM is the default and keeps the interactive guest experience available. Selecting XcodeServer enables real remote build requests from the authorized ADB shell; the CLI status command reports the active mode. Demo jobs remain available for workflow simulation. Both modes use the same guest, so XcodeServer adds remote build control without replacing the regular Mac VM experience. A streamlined headless server profile is a later optimization.
 
 ## How it fits together
 

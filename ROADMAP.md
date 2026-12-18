@@ -1,6 +1,7 @@
 # Roadmap
 
 - [x] MacDroid - XcodeServer branding, English interface, custom logo, and independent release controls
+- [x] Selectable interactive Mac VM and XcodeServer modes in the app, with remote jobs gated by the selected mode
 - [x] ADB CLI for Mac, project transfer, remote job control, logs, cancellation, and artifact retrieval
 - [x] Build queue, isolated job workspaces, result handling, and end-to-end simulation fixture
 - [x] Research notes, architecture guide, development instructions, and organized upstream notices

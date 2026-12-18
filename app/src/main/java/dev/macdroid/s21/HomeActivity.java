@@ -66,6 +66,18 @@ public class HomeActivity extends Activity {
         brand.setCompoundDrawables(logo,null,null,null);
         brand.setCompoundDrawablePadding(dp(14));
         line(Build.MODEL+"   /   Android "+Build.VERSION.RELEASE,15,GRAY,3);
+        android.content.SharedPreferences prefs = getSharedPreferences("macdroid",MODE_PRIVATE);
+        String mode = prefs.getString("mode","mac_vm");
+        line("CHOOSE YOUR MODE",13,MINT,24).setLetterSpacing(.12f);
+        line("Use the Mac guest on your phone, or select XcodeServer to accept build jobs from your Mac.",15,GRAY,5);
+        button(mode.equals("mac_vm") ? "Mac VM · Selected" : "Use Mac VM",mode.equals("mac_vm"),v -> {
+            prefs.edit().putString("mode","mac_vm").apply();
+            recreate();
+        });
+        button(mode.equals("xcode_server") ? "XcodeServer · Selected" : "Use XcodeServer",mode.equals("xcode_server"),v -> {
+            prefs.edit().putString("mode","xcode_server").apply();
+            recreate();
+        });
         line("MAC GUEST",13,MINT,30).setLetterSpacing(.12f);
         line("macOS "+Device.MAC.version,25,LIGHT,5);
         if (!installed) {
@@ -83,10 +95,12 @@ public class HomeActivity extends Activity {
         });
         button(installed ? "Start Mac" : "Open setup assistant",installed || missing==0,
                 v -> startActivity(new Intent(this,MainActivity.class)));
-        line("BUILD SERVER",13,MINT,30).setLetterSpacing(.12f);
+        line("XCODE SERVER",13,MINT,30).setLetterSpacing(.12f);
         boolean xcode = new File(home,"root/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild").isFile();
         line(xcode ? "Xcode found · Check with the CLI" : "Prepare Xcode in the Mac guest",20,LIGHT,5);
-        line("Control remote build jobs from your Mac over USB or wireless ADB. Run macdroid status to check the connection and guest readiness.",15,GRAY,8);
+        line(mode.equals("xcode_server")
+                ? "XcodeServer mode is selected. Control remote build jobs from your Mac over USB or wireless ADB."
+                : "Select XcodeServer above when you want to control build jobs from your Mac over USB or wireless ADB.",15,GRAY,8);
         File jobs = new File(getFilesDir(),"inbox");
         String[] list = jobs.list((dir,name) -> name.matches("[a-f0-9]{32}"));
         line("Uploaded projects   "+(list == null ? 0 : list.length),15,LIGHT,14);
