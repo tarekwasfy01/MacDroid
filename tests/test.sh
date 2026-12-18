@@ -1,0 +1,34 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export FIXTURE=$(mktemp -d)
+trap 'rm -rf "$FIXTURE"' EXIT
+export ADB="$PWD/tests/adb-fixture"
+mkdir -p "$FIXTURE/classes" "$FIXTURE/source/Demo App.xcodeproj" "$FIXTURE/source/Demo.xcworkspace"
+echo fixture > "$FIXTURE/source/Demo App.xcodeproj/project.pbxproj"
+echo fixture > "$FIXTURE/source/Demo.xcworkspace/contents.xcworkspacedata"
+touch "$FIXTURE/source/omit.p8"
+javac --release 8 -d "$FIXTURE/classes" BuildEngine.java DemoTools.java tests/Driver.java
+cli="$PWD/macdroid"
+cd "$FIXTURE"
+demo() { "$cli" --demo "$@"; }
+driver() { java -cp classes dev.idroid.panel.Driver "$FIXTURE" "$@"; }
+id=$(demo upload "source/Demo App.xcodeproj")
+second=$(demo upload source/Demo.xcworkspace)
+[[ ! -e simulation/inbox/$id/src/omit.p8 ]]
+demo probe
+demo sdks
+demo schemes "$id"
+demo resolve "$second" --scheme Demo
+demo build "$id" --scheme Demo --deployment 17.0
+demo log "$id" | grep CompileSwift
+demo archive "$second" --scheme Demo --sdk macosx
+demo download "$second"
+tar xOf "SIMULATION-$second.tar.gz" SIMULATION.txt | grep -- '-archivePath'
+rc=0
+demo build "$id" --scheme Fail || rc=$?
+[[ $rc == 65 && ! -e simulation/inbox/$id/latest ]]
+echo 'PASS: failed build cannot publish stale products'
+driver concurrency "$id" "$second"
+driver gates "$id"
+echo 'PASS: simulated CLI upload, SDKs, schemes, resolve, build, archive, logs and retrieval'

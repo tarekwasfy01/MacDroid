@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""MacDroid • authorized ADB transport for USB and wireless debugging."""
+import argparse
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess as sp
+import sys
+import tempfile
+import uuid
+import zipfile
+
+parser = argparse.ArgumentParser()
+parser.add_argument('-s','--serial')
+parser.add_argument('--demo',action='store_true',help='Run an isolated simulation with test fixtures')
+parser.add_argument('action',choices=['devices','open','status','upload','probe','sdks','schemes',
+                                      'resolve','build','archive','cancel','log','download'])
+parser.add_argument('item',nargs='?')
+parser.add_argument('--scheme',default='')
+parser.add_argument('--sdk',choices=['iphoneos','macosx'],default='iphoneos')
+parser.add_argument('--configuration',default='Release')
+parser.add_argument('--deployment',default='')
+parser.add_argument('--root',type=Path)
+args = parser.parse_args()
+adb = [os.environ.get('ADB','adb')]
+if args.serial:
+    adb.extend(['-s',args.serial])
+if args.action=='devices':
+    sys.exit(sp.call(adb+['devices','-l']))
+if args.action=='open':
+    sys.exit(sp.call(adb+['shell','am','start','-n','dev.macdroid.s21/dev.idroid.panel.HomeActivity']))
+if args.demo:
+    print('SIMULATION · test fixtures only',file=sys.stderr)
+authority = 'content://dev.macdroid.s21.build/'
+transport = adb+['shell','-T','content']
+request = dict(action=args.action,id=args.item or '',scheme=args.scheme,sdk=args.sdk,
+               configuration=args.configuration,deployment=args.deployment,demo=args.demo)
+
+def upload():
+    if not args.item:
+        parser.error('Project path required')
+    path = Path(args.item).resolve(strict=True)
+    root = args.root.resolve(strict=True) if args.root else path.parent
+    if not path.is_dir() or path.suffix not in ('.xcodeproj','.xcworkspace') or root in (Path('/'),Path.home()):
+        parser.error('Choose a project in a dedicated source folder')
+    if root not in path.parents:
+        parser.error('Project must be inside --root')
+    project = path.relative_to(root).as_posix()
+    job = uuid.uuid4().hex
+    excluded = {'.git','.ssh','.secrets','DerivedData','build','node_modules','.aws','.gnupg'}
+    keys = {'.p8','.key','.pfx','.p12','.pem','.keychain','.keychain-db','.mobileprovision',
+            '.jks','.keystore','.provisionprofile','.cer'}
+    with tempfile.TemporaryFile() as temp:
+        with zipfile.ZipFile(temp,'w',zipfile.ZIP_DEFLATED) as archive:
+            for current,dirs,files in os.walk(root):
+                folder = Path(current)
+                dirs[:] = [n for n in dirs if n not in excluded and not n.startswith('.env')
+                           and not (folder/n).is_symlink()]
+                for name in files:
+                    file = folder/name
+                    if (name.startswith('.env') or file.suffix.lower() in keys or file.is_symlink()
+                            or name in ('id_rsa','id_ed25519') or not file.is_file()):
+                        continue
+                    archive.write(file,file.relative_to(root).as_posix())
+        temp.seek(0)
+        sha = hashlib.sha256()
+        for block in iter(lambda: temp.read(65536),b''):
+            sha.update(block)
+        temp.seek(0)
+        endpoint = authority+('demo-upload/' if args.demo else 'upload/')+job
+        sp.run(transport+['write','--uri',endpoint,'--user','0'],stdin=temp,check=True)
+    request.update(action='commit',id=job,project=project,sha256=sha.hexdigest())
+
+def receive(output):
+    payload = base64.urlsafe_b64encode(json.dumps(request).encode()).decode().rstrip('=')
+    cmd = transport+['read','--uri',authority+'rpc/'+payload,'--user','0']
+    tail = b''
+    with sp.Popen(cmd,stdout=sp.PIPE) as proc:
+        while True:
+            data = proc.stdout.read1(65536)
+            if not data:
+                break
+            tail += data
+            if len(tail)>40:
+                output.write(tail[:-40])
+                output.flush()
+                tail = tail[-40:]
+        match = re.search(rb'\nMACDROID_EXIT=(\d+)\n\Z',tail)
+        if proc.wait() or not match:
+            sys.stderr.buffer.write(tail)
+            raise SystemExit('Incomplete ADB response. Check the MacDroid version and connection.')
+        output.write(tail[:match.start()])
+        return int(match.group(1))
+
+if args.action=='upload':
+    upload()
+elif args.action not in ('status','probe','sdks') and not re.fullmatch('[a-f0-9]{32}',request['id']):
+    parser.error('Job ID required')
+if args.action in ('build','archive','resolve') and not args.scheme:
+    parser.error('--scheme required')
+if args.action=='download':
+    dest=Path(('SIMULATION-' if args.demo else '')+args.item+'.tar.gz')
+    with dest.open('xb') as f:
+        try:
+            code=receive(f)
+            if code:
+                f.seek(0)
+                raise SystemExit('No output available')
+        except BaseException:
+            dest.unlink()
+            raise
+    print(dest)
+else:
+    result=receive(sys.stdout.buffer)
+    print()
+    sys.exit(result)

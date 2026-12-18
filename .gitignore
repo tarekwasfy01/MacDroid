@@ -1,0 +1,15 @@
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+*.p8
+*.key
+*.pem
+*.mobileprovision
+*.provisionprofile
+.env*
+__pycache__/
+build/
+*.tar.gz
+!iDroid-v0.10.tar.gz

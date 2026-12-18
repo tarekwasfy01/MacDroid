@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Local-only fixture replacing the Android Binder transport for CLI tests."""
+import base64
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess as sp
+import sys
+import tarfile
+
+files=Path(os.environ['FIXTURE'])
+home=files/'simulation'
+uri=sys.argv[sys.argv.index('--uri')+1]
+suffix=uri.split('/')[-1]
+if 'write' in sys.argv:
+    assert '/demo-upload/' in uri
+    inbox=home/'inbox'
+    inbox.mkdir(parents=True,exist_ok=True)
+    with (inbox/(suffix+'.zip')).open('xb') as dest:
+        shutil.copyfileobj(sys.stdin.buffer,dest)
+    sys.exit(0)
+req=json.loads(base64.urlsafe_b64decode(suffix+'==='))
+assert req['demo']
+action=req['action']
+job=req['id']
+folder=home/'inbox'/job
+rc=0
+if action=='download':
+    result=home/'mac/root/Users/darwin/MacDroid'/job/(folder/'latest').read_text()
+    with tarfile.open(fileobj=sys.stdout.buffer,mode='w|gz') as archive:
+        archive.add(result/'SIMULATION.txt',arcname='SIMULATION.txt')
+elif action=='log':
+    sys.stdout.buffer.write((folder/'log').read_bytes())
+else:
+    keys=['project','sha256'] if action=='commit' else ['sdk','scheme','configuration','deployment']
+    rc=sp.call(['java','-cp',str(files/'classes'),'dev.idroid.panel.Driver',str(files),action,job]+[req[k] for k in keys])
+print('\nMACDROID_EXIT='+str(rc))

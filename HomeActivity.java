@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.idroid.panel;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+
+import android.os.StatFs;
+import android.provider.Settings;
+import android.view.View;
+import android.widget.*;
+import java.io.File;
+import java.util.Locale;
+
+public class HomeActivity extends Activity {
+    private LinearLayout column;
+    private static final int LIGHT = 0xfff1f5fb, GRAY = 0xffabbccc, MINT = 0xff74e4c0;
+    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+    private TextView line(String title, int size, int color, int gap) {
+        TextView t = new TextView(this);
+        t.setText(title);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        t.setPadding(0,dp(gap),0,0);
+        t.setLineSpacing(dp(2),1);
+        column.addView(t);
+        return t;
+    }
+    private void button(String text, boolean primary, View.OnClickListener click) {
+        TextView b = line(text,16,primary ? 0xff0a2423 : LIGHT,0);
+        b.setGravity(android.view.Gravity.CENTER);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(15));
+        bg.setColor(primary ? MINT : 0xff23354a);
+        b.setBackground(bg);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,dp(54));
+        p.topMargin = dp(14);
+        b.setLayoutParams(p);
+        b.setOnClickListener(click);
+    }
+    private String gb(long n) { return String.format(Locale.US,"%.1f GB",n/1e9); }
+    @Override protected void onResume() {
+        super.onResume();
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(0xff0e1929);
+        column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(dp(24),dp(48),dp(24),dp(46));
+        scroll.addView(column);
+        setContentView(scroll);
+        File home = Device.MAC.home(this);
+        boolean installed = Device.MAC.installed(this);
+        long free = new StatFs(home.getPath()).getAvailableBytes();
+        long needed = Setup.storageNeeded(this);
+        long missing = Math.max(0,needed-free);
+        TextView brand = line("MacDroid",32,LIGHT,0);
+        brand.setTypeface(Typeface.DEFAULT_BOLD);
+        brand.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        android.graphics.drawable.Drawable logo = getDrawable(R.drawable.launcher_macdroid);
+        logo.setBounds(0,0,dp(60),dp(60));
+        brand.setCompoundDrawables(logo,null,null,null);
+        brand.setCompoundDrawablePadding(dp(14));
+        line(Build.MODEL+"   /   Android "+Build.VERSION.RELEASE,15,GRAY,3);
+        line("MAC GUEST",13,MINT,30).setLetterSpacing(.12f);
+        line("macOS "+Device.MAC.version,25,LIGHT,5);
+        if (!installed) {
+            line(gb(free)+" free  ·  "+gb(needed)+" required",16,LIGHT,14);
+            ProgressBar bar = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+            bar.setProgress((int)Math.min(100,100*free/Math.max(1,needed)));
+            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));
+            column.addView(bar,-1,dp(24));
+            line(missing>0 ? "Free another "+gb(missing)+" to install macOS. Return here when ready." :
+                    "The setup assistant checks your device and guides you through installation.",16,GRAY,4);
+        } else line("System files found",16,MINT,8);
+        if (!installed && missing>0) button("Manage storage",true,v -> {
+            try { startActivity(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)); }
+            catch (android.content.ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+        });
+        button(installed ? "Start Mac" : "Open setup assistant",installed || missing==0,
+                v -> startActivity(new Intent(this,MainActivity.class)));
+        line("BUILD SERVER",13,MINT,30).setLetterSpacing(.12f);
+        boolean xcode = new File(home,"root/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild").isFile();
+        line(xcode ? "Xcode found · Check with the CLI" : "Xcode missing",20,LIGHT,5);
+        line("Connect via USB or wireless ADB. Run macdroid status on your Mac to check the connection. Xcode and SDKs are required separately.",15,GRAY,8);
+        File jobs = new File(getFilesDir(),"inbox");
+        String[] list = jobs.list((dir,name) -> name.matches("[a-f0-9]{32}"));
+        line("Uploaded projects   "+(list == null ? 0 : list.length),15,LIGHT,14);
+        File demos = new File(getFilesDir(),"simulation/inbox");
+        String[] reports = demos.list((dir,name) -> name.matches("[a-f0-9]{32}"));
+        if (reports != null && reports.length > 0) {
+            line("Simulation projects   "+reports.length,15,GRAY,8);
+        }
+        button("ADB settings",false,v -> {
+            try { startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
+            catch (android.content.ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+        });
+        button("Refresh status",false,v -> recreate());
+        line("MacDroid 0.3\nGPL-3.0-or-later",12,GRAY,28);
+    }
+}

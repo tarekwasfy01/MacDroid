@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.idroid.panel;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.security.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.zip.*;
+
+final class BuildEngine {
+    static final String DEVELOPER = "/Applications/Xcode.app/Contents/Developer";
+    static final String TOOL = DEVELOPER + "/usr/bin/xcodebuild";
+    static final String PROJECTS = "/Users/darwin/MacDroid/";
+    final File files, root, loader, inbox;
+    final boolean demo;
+    private final Map<String,Task> tasks = new ConcurrentHashMap<>();
+    private final Semaphore slot = new Semaphore(1, true);
+
+    BuildEngine(File files, File loader, boolean demo) {
+        this.demo = demo;
+        if (demo) files = new File(files,"simulation");
+        this.files = files;
+        this.loader = loader;
+        root = new File(files, "mac/root");
+        inbox = new File(files, "inbox");
+    }
+
+    File job(String id) throws IOException {
+        if (!id.matches("[0-9a-f]{32}")) throw new IOException("Invalid job ID");
+        return new File(inbox, id);
+    }
+
+    static void remove(File item) throws IOException {
+        if (Files.isDirectory(item.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            File[] children = item.listFiles();
+            if (children == null) throw new IOException("Cannot read directory");
+            for (File child : children) remove(child);
+        }
+        Files.deleteIfExists(item.toPath());
+    }
+
+    static String digest(File file) throws Exception {
+        MessageDigest sha = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = new FileInputStream(file)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = input.read(buf)) != -1) sha.update(buf,0,n);
+        }
+        StringBuilder text = new StringBuilder();
+        for (byte b : sha.digest()) text.append(String.format(Locale.ROOT,"%02x",b & 255));
+        return text.toString();
+    }
+
+    static File safe(File dir, String path) throws IOException {
+        File file = new File(dir, path);
+        if (path.startsWith("/") || path.contains("\\") || path.contains("\n") ||
+                Arrays.asList(path.split("/")).contains("..") ||
+                !file.getCanonicalPath().startsWith(dir.getCanonicalPath() + "/"))
+            throw new IOException("Unsafe path");
+        return file;
+    }
+
+    synchronized void commit(String id, String project, String checksum) throws Exception {
+        File dir = job(id);
+        File zip = new File(inbox, id+".zip");
+        if (dir.exists()) throw new IOException("Job already exists");
+        if (!digest(zip).equals(checksum)) {
+            Files.deleteIfExists(zip.toPath());
+            throw new IOException("Upload verification failed");
+        }
+        if (!(project.endsWith(".xcodeproj") || project.endsWith(".xcworkspace")))
+            throw new IOException("An Xcode project or workspace is required");
+        File stage = Files.createTempDirectory(inbox.toPath(),"incoming-").toFile();
+        try {
+            File source = new File(stage,"src");
+            Files.createDirectory(source.toPath());
+            long remaining = Math.min(4L<<30, files.getUsableSpace() - (512L<<20));
+            int entries = 0;
+            byte[] buf = new byte[65536];
+            try (ZipInputStream input = new ZipInputStream(new FileInputStream(zip))) {
+                ZipEntry entry;
+                while ((entry=input.getNextEntry()) != null) {
+                    if (++entries > 100000) throw new IOException("Too many files");
+                    File file = safe(source,entry.getName());
+                    if (entry.isDirectory()) {
+                        Files.createDirectories(file.toPath());
+                        continue;
+                    }
+                    Files.createDirectories(file.getParentFile().toPath());
+                    try (OutputStream out = Files.newOutputStream(file.toPath(), StandardOpenOption.CREATE_NEW)) {
+                        int n;
+                        while ((n=input.read(buf)) != -1) {
+                            remaining -= n;
+                            if (remaining < 0) throw new IOException("Storage limit reached");
+                            out.write(buf,0,n);
+                        }
+                    }
+                    if (entry.getName().endsWith(".sh"))
+                        file.setExecutable(true,true);
+                }
+            }
+            if (!safe(source,project).isDirectory()) throw new IOException("Project missing from upload");
+            Files.write(new File(stage,"project").toPath(),project.getBytes(StandardCharsets.UTF_8));
+            Files.move(stage.toPath(),dir.toPath(),StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            remove(stage);
+            Files.deleteIfExists(zip.toPath());
+        }
+    }
+
+    static final class Task {
+        volatile boolean cancelled;
+        volatile Process process;
+        String state() { return cancelled ? "stopping" : process == null ? "queued" : "running"; }
+        void cancel() {
+            cancelled = true;
+            Process p = process;
+            if (p != null) p.destroyForcibly();
+        }
+    }
+
+    String state(String id) {
+        Task t = tasks.get(id);
+        return t == null ? "idle" : t.state();
+    }
+
+    boolean cancel(String id) {
+        Task t = tasks.get(id);
+        if (t == null) return false;
+        t.cancel();
+        return true;
+    }
+
+    private int invoke(Task task, File scratch, List<String> args, OutputStream out,
+                       ByteArrayOutputStream capture) throws Exception {
+        if (demo) return DemoTools.invoke(task,root,args,out,capture);
+        List<String> cmd = new ArrayList<>(Arrays.asList(loader.getAbsolutePath(),
+                "--root",root.getAbsolutePath(),"--scratch",scratch.getAbsolutePath(),"--panel-port","0"));
+        cmd.addAll(args);
+        if (task.cancelled) return 130;
+        Process p = new ProcessBuilder(cmd).directory(root.getParentFile()).redirectErrorStream(true).start();
+        task.process = p;
+        try {
+            p.getOutputStream().close();
+            if (task.cancelled) p.destroyForcibly();
+            try (InputStream input = p.getInputStream()) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n=input.read(buf)) != -1) {
+                    if (capture != null && capture.size() < 65536) capture.write(buf,0,n);
+                    out.write(buf,0,n);
+                    out.flush();
+                }
+            }
+            int result = p.waitFor();
+            return task.cancelled ? 130 : result;
+        } finally {
+            if (p.isAlive()) p.destroyForcibly();
+            task.process = null;
+        }
+    }
+
+    int run(String action, String id, String sdk, String scheme, String configuration,
+            String deployment, OutputStream client) throws Exception {
+        if (!Arrays.asList("probe","sdks","build","resolve","schemes","archive").contains(action))
+            throw new IOException("Unknown action");
+        boolean global = action.equals("probe") || action.equals("sdks");
+        File dir = global ? null : job(id);
+        if (dir != null && !dir.isDirectory()) throw new IOException("Missing job");
+        if (!demo && !new File(root,"sbin/launchd").isFile()) throw new IOException("macOS guest missing");
+        if (!demo && !new File(root,TOOL).isFile()) throw new IOException("Xcode.app missing");
+        Files.createDirectories(files.toPath());
+        String key = global ? "probe" : id;
+        Task task = new Task();
+        if (tasks.putIfAbsent(key,task) != null) throw new IOException("Job already running");
+        boolean acquired = false;
+        File scratch = null;
+        try {
+            while (!(acquired = slot.tryAcquire(1,TimeUnit.SECONDS))) {
+                if (task.cancelled) return 130;
+            }
+            if (action.equals("archive") || action.equals("build"))
+                Files.deleteIfExists(new File(dir,"latest").toPath());
+            scratch = Files.createTempDirectory(files.toPath(),"worker-").toFile();
+            try (OutputStream log = new FileOutputStream(new File(global ? files : dir,"log"))) {
+                OutputStream stream = new OutputStream() {
+                    public void write(int b) throws IOException { log.write(b); client.write(b); }
+                    public void write(byte[] b,int off,int n) throws IOException {
+                        log.write(b,off,n);
+                        client.write(b,off,n);
+                    }
+                    public void flush() throws IOException { log.flush(); client.flush(); }
+                };
+                ByteArrayOutputStream version = new ByteArrayOutputStream();
+                int rc = invoke(task,scratch,Arrays.asList(TOOL,"-version"),stream,version);
+                if (rc != 0) return rc;
+                if (!demo && !version.toString("UTF-8").matches("(?ms).*^Xcode 27(?:[.]|$).*")) return 24;
+                if (action.equals("probe")) return 0;
+                if (action.equals("sdks")) return invoke(task,scratch,Arrays.asList(TOOL,"-showsdks"),stream,null);
+                String project = new String(Files.readAllBytes(new File(dir,"project").toPath()),StandardCharsets.UTF_8);
+                String base = PROJECTS+id;
+                File workspace = new File(root,base);
+                Files.createDirectories(workspace.toPath());
+                File source = new File(workspace,"src");
+                if (!source.exists()) Files.move(new File(dir,"src").toPath(),source.toPath(),StandardCopyOption.ATOMIC_MOVE);
+                if (!safe(source,project).isDirectory()) throw new IOException("Missing project");
+                String kind = project.endsWith(".xcworkspace") ? "-workspace" : "-project";
+                List<String> args = new ArrayList<>(Arrays.asList(TOOL,kind,base+"/src/"+project));
+                if (action.equals("schemes")) {
+                    Collections.addAll(args,"-list","-json");
+                    return invoke(task,scratch,args,stream,null);
+                }
+                boolean ios = sdk.equals("iphoneos");
+                if ((!ios && !sdk.equals("macosx")) || scheme.trim().isEmpty() ||
+                        scheme.startsWith("-") || configuration.startsWith("-"))
+                    throw new IOException("Check SDK, scheme and configuration");
+                Collections.addAll(args,"-scheme",scheme,"-configuration",configuration,"-sdk",sdk,
+                    "-destination","generic/platform="+(ios ? "iOS" : "macOS"),"-derivedDataPath",
+                    base+"/DerivedData","-jobs","2");
+                if (!deployment.isEmpty()) {
+                    if (!deployment.matches("[0-9]+([.][0-9]+){0,2}")) throw new IOException("Invalid deployment target");
+                    args.add((ios ? "IPHONEOS_DEPLOYMENT_TARGET=" : "MACOSX_DEPLOYMENT_TARGET=")+deployment);
+                }
+                if (action.equals("resolve")) {
+                    args.add("-resolvePackageDependencies");
+                    return invoke(task,scratch,args,stream,null);
+                }
+                String result = "results/"+UUID.randomUUID();
+                Files.createDirectories(new File(workspace,result).toPath());
+                String output = base+"/"+result;
+                Collections.addAll(args,"-resultBundlePath",output+"/Build.xcresult");
+                if (action.equals("archive")) Collections.addAll(args,"-archivePath",output+"/App.xcarchive","archive");
+                else Collections.addAll(args,"SYMROOT="+output+"/Products","CODE_SIGNING_ALLOWED=NO","build");
+                rc = invoke(task,scratch,args,stream,null);
+                if (rc == 0) Files.write(new File(dir,"latest").toPath(),result.getBytes(StandardCharsets.UTF_8));
+                return rc;
+            }
+        } finally {
+            if (acquired) slot.release();
+            tasks.remove(key,task);
+            if (scratch != null) remove(scratch);
+        }
+    }
+}

@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.idroid.panel;
+
+import android.content.*;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Binder;
+import android.os.ParcelFileDescriptor;
+import android.util.Base64;
+import org.json.JSONObject;
+import java.io.*;
+import java.util.concurrent.*;
+import java.nio.file.*;
+
+public final class BuildProvider extends ContentProvider {
+    private BuildEngine real, simulation;
+    private final ExecutorService pool = new ThreadPoolExecutor(0,12,30,TimeUnit.SECONDS,
+            new SynchronousQueue<>());
+    @Override public boolean onCreate() {
+        Context c = getContext();
+        File loader = new File(c.getApplicationInfo().nativeLibraryDir,"libikernel.so");
+        real = new BuildEngine(c.getFilesDir(),loader,false);
+        simulation = new BuildEngine(c.getFilesDir(),loader,true);
+        return true;
+    }
+    @Override public ParcelFileDescriptor openFile(Uri uri,String mode) throws FileNotFoundException {
+        if (Binder.getCallingUid() != 2000) throw new SecurityException("ADB shell required");
+        try {
+            if (mode.equals("w") || mode.equals("wt")) {
+                if (uri.getPathSegments().size()!=2) throw new IOException("Missing upload path");
+                String route = uri.getPathSegments().get(0);
+                BuildEngine engine = "demo-upload".equals(route) ? simulation : real;
+                if (engine == real && !"upload".equals(route))
+                    throw new IOException("Missing upload path");
+                String id = uri.getLastPathSegment();
+                File dir = engine.job(id);
+                Files.createDirectories(engine.inbox.toPath());
+                File zip = new File(engine.inbox,id+".zip");
+                if (dir.exists() || !zip.createNewFile()) throw new IOException("Job already exists");
+                return ParcelFileDescriptor.open(zip,ParcelFileDescriptor.MODE_WRITE_ONLY);
+            }
+            if (!mode.equals("r")) throw new IOException("Unsupported access mode");
+            JSONObject request = new JSONObject(new String(Base64.decode(uri.getLastPathSegment(),
+                    Base64.URL_SAFE | Base64.NO_WRAP),"UTF-8"));
+            ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createReliablePipe();
+            try {
+                pool.execute(() -> respond(request,pipe[1]));
+            } catch (RejectedExecutionException full) {
+                pipe[0].close();
+                pipe[1].close();
+                throw new IOException("Server busy");
+            }
+            return pipe[0];
+        } catch (Exception e) { throw new FileNotFoundException(e.toString()); }
+    }
+
+    private void respond(JSONObject req,ParcelFileDescriptor write) {
+        try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(write)) {
+            int rc = 1;
+            try {
+                rc = execute(req,out);
+            } catch (Exception e) {
+                out.write((e.toString()+"\n").getBytes("UTF-8"));
+            }
+            out.write(("\nMACDROID_EXIT="+rc+"\n").getBytes("UTF-8"));
+        } catch (IOException disconnected) {
+            android.util.Log.i("MacDroid","ADB disconnected");
+        }
+    }
+
+    private int execute(JSONObject req,OutputStream out) throws Exception {
+        BuildEngine engine = req.optBoolean("demo",false) ? simulation : real;
+        String action = req.getString("action");
+        String id = req.optString("id");
+        switch (action) {
+            case "status":
+                JSONObject state = new JSONObject();
+                state.put("simulation",engine.demo);
+                state.put("loader",engine.loader.isFile());
+                state.put("macOS",new File(engine.root,"sbin/launchd").isFile());
+                state.put("xcodebuild",new File(engine.root,BuildEngine.TOOL).isFile());
+                state.put("free_bytes",real.files.getUsableSpace());
+                state.put("needed_bytes",Setup.storageNeeded(getContext()));
+                state.put("state",engine.state(id));
+                out.write(state.toString().getBytes("UTF-8"));
+                return 0;
+            case "commit":
+                engine.commit(id,req.getString("project"),req.getString("sha256"));
+                out.write(id.getBytes("UTF-8"));
+                return 0;
+            case "cancel": return engine.cancel(id) ? 0 : 1;
+            case "log":
+                Files.copy(new File(engine.job(id),"log").toPath(),out);
+                return 0;
+            case "download":
+                File job = engine.job(id);
+                String latest = new String(Files.readAllBytes(new File(job,"latest").toPath()),"UTF-8");
+                File folder = BuildEngine.safe(new File(engine.root,BuildEngine.PROJECTS+id),latest);
+                Process tar = new ProcessBuilder("/system/bin/tar","-czf","-",".").directory(folder).start();
+                try (InputStream input = tar.getInputStream()) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n=input.read(buf)) != -1) out.write(buf,0,n);
+                    return tar.waitFor();
+                } finally { if (tar.isAlive()) tar.destroyForcibly(); }
+            default:
+                return engine.run(action,id,req.optString("sdk"),req.optString("scheme"),
+                        req.optString("configuration","Release"),req.optString("deployment"),out);
+        }
+    }
+
+    @Override public String getType(Uri uri) { return "application/octet-stream"; }
+    @Override public Cursor query(Uri u,String[] p,String s,String[] a,String order) { return null; }
+    @Override public Uri insert(Uri u,ContentValues values) { throw new UnsupportedOperationException(); }
+    @Override public int delete(Uri u,String s,String[] args) { throw new UnsupportedOperationException(); }
+    @Override public int update(Uri u,ContentValues v,String s,String[] args) { throw new UnsupportedOperationException(); }
+}

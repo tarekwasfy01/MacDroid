@@ -1,0 +1,55 @@
+SIMULATION · test fixtures only
+SIMULATION · test fixtures only
+SIMULATION · test fixtures only
+[SIMULATION] Xcode 27.2 (fixture)
+
+SIMULATION · test fixtures only
+[SIMULATION] Xcode 27.2 (fixture)
+[SIMULATION] iphoneos27.2 macosx27.2 appletvos27.2 watchos27.2 xros27.2
+
+SIMULATION · test fixtures only
+[SIMULATION] Xcode 27.2 (fixture)
+[SIMULATION] Schemes: Demo, Fail, Slow
+
+SIMULATION · test fixtures only
+[SIMULATION] Xcode 27.2 (fixture)
+[SIMULATION] Simulated dependency resolution
+
+SIMULATION · test fixtures only
+[SIMULATION] Xcode 27.2 (fixture)
+[SIMULATION] CompileSwift Demo
+[SIMULATION] CompileC Demo
+[SIMULATION] CompileAssetCatalog Demo
+[SIMULATION] Metal Demo
+[SIMULATION] Link Demo
+[SIMULATION] Test run complete
+
+SIMULATION · test fixtures only
+[SIMULATION] CompileSwift Demo
+SIMULATION · test fixtures only
+[SIMULATION] Xcode 27.2 (fixture)
+[SIMULATION] CompileSwift Demo
+[SIMULATION] CompileC Demo
+[SIMULATION] CompileAssetCatalog Demo
+[SIMULATION] Metal Demo
+[SIMULATION] Link Demo
+[SIMULATION] Test run complete
+
+SIMULATION · test fixtures only
+SIMULATION-abdcb587d09848a69a3234c858d986f4.tar.gz
+[SIMULATION] /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -workspace /Users/darwin/MacDroid/abdcb587d09848a69a3234c858d986f4/src/Demo.xcworkspace -scheme Demo -configuration Release -sdk macosx -destination generic/platform=macOS -derivedDataPath /Users/darwin/MacDroid/abdcb587d09848a69a3234c858d986f4/DerivedData -jobs 2 -resultBundlePath /Users/darwin/MacDroid/abdcb587d09848a69a3234c858d986f4/results/fcfbe71e-aed4-4f48-bbdd-4a3f223fc1e2/Build.xcresult -archivePath /Users/darwin/MacDroid/abdcb587d09848a69a3234c858d986f4/results/fcfbe71e-aed4-4f48-bbdd-4a3f223fc1e2/App.xcarchive archive
+SIMULATION · test fixtures only
+[SIMULATION] Xcode 27.2 (fixture)
+[SIMULATION] Demo.swift:1: error: simulated compiler error
+
+PASS: failed build cannot publish stale products
+[SIMULATION] Xcode 27.2 (fixture)
+[SIMULATION] CompileSwift Demo
+[SIMULATION] CompileC Demo
+[SIMULATION] CompileAssetCatalog Demo
+[SIMULATION] Metal Demo
+[SIMULATION] Link Demo
+[SIMULATION] Test run complete
+PASS: cancellation and queue progression
+PASS: simulated job isolation and real guest gate
+PASS: simulated CLI upload, SDKs, schemes, resolve, build, archive, logs and retrieval

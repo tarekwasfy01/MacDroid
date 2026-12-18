@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.idroid.panel;
+
+import java.io.*;
+import java.util.concurrent.*;
+import java.nio.file.*;
+
+public final class Driver {
+    public static void main(String[] args) throws Exception {
+        File files = new File(args[0]);
+        BuildEngine engine = new BuildEngine(files,new File(files,"absent"),true);
+        String action = args[1], id = args[2];
+        if (action.equals("commit")) {
+            engine.commit(id,args[3],args[4]);
+            System.out.print(id);
+        } else if (action.equals("concurrency")) {
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            try {
+                CountDownLatch started = new CountDownLatch(1);
+                OutputStream monitor = new ByteArrayOutputStream() {
+                    public synchronized void write(byte[] b,int off,int len) {
+                        super.write(b,off,len);
+                        if (toString().contains("CompileSwift")) started.countDown();
+                    }
+                };
+                Future<Integer> slow = pool.submit(() -> engine.run("build",id,"iphoneos","Slow","Debug","",monitor));
+                if (!started.await(10,TimeUnit.SECONDS)) throw new AssertionError("slow build missing");
+                Future<Integer> queued = pool.submit(() -> engine.run("build",args[3],"macosx","Demo","Debug","",System.out));
+                for (int i=0;i<50 && engine.state(args[3]).equals("idle");i++) Thread.sleep(10);
+                if (!engine.state(args[3]).equals("queued")) throw new AssertionError("queue missing");
+                if (!engine.cancel(id) || slow.get()!=130 || queued.get()!=0) throw new AssertionError("cancel or queue failed");
+                System.out.println("PASS: cancellation and queue progression");
+            } finally { pool.shutdownNow(); }
+        } else if (action.equals("gates")) {
+            BuildEngine real = new BuildEngine(files,new File(files,"absent"),false);
+            try {
+                real.run("probe","","","","","",System.out);
+                throw new AssertionError("Missing macOS accepted");
+            } catch (IOException expected) {
+                if (!expected.getMessage().equals("macOS guest missing")) throw expected;
+            }
+            if (real.job(id).exists()) throw new AssertionError("Simulation leaked into real workspace");
+            System.out.println("PASS: simulated job isolation and real guest gate");
+        } else {
+            System.exit(engine.run(action,id,args[3],args[4],args[5],args[6],System.out));
+        }
+    }
+}
