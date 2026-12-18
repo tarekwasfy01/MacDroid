@@ -1,8 +1,17 @@
 # MacDroid - XcodeServer
 
-**An Android-hosted remote Xcode build server, controlled from your Mac over ADB.** MacDroid combines an Android app, a device-local build service, and a Mac command-line client so an Android device can act as a compact remote build host for Apple-platform projects.
+**An Android Mac VM with an optional remote Xcode build-server mode.** MacDroid lets you use the guest interactively on the phone as a Mac VM, or control build jobs from your Mac over USB or wireless ADB. You can choose the hands-on VM experience or the remote Xcode workflow for the task at hand.
 
-The repository already includes the ADB-facing CLI, project-transfer flow, build-job queue, log and artifact retrieval, Android service integration, and an isolated end-to-end simulation. The next milestone is bringing up the dedicated macOS guest on the Galaxy S21 and validating each real Xcode 27 toolchain capability. This is a staged engineering project with a clear path toward a practical remote Xcode server.
+The repository includes the interactive guest launch flow, ADB-facing CLI, project transfer, build-job queue, log and artifact retrieval, Android service integration, and an isolated end-to-end simulation. Both use cases share the Android-hosted guest: open it on the phone for the regular Mac VM, or submit and manage build jobs from the Mac when you want the XcodeServer workflow. The next milestone is validating the guest and real Xcode 27 toolchain on the Galaxy S21.
+
+## Choose how to use MacDroid
+
+| Mode | How you use it | What it is for |
+| --- | --- | --- |
+| **Mac VM** | Open MacDroid on Android and start the Mac guest | Use the guest interactively with its on-device interface |
+| **XcodeServer** | Connect from your Mac with `tools/cli/macdroid` over ADB | Upload projects, request builds or archives, watch logs, cancel jobs, and retrieve results |
+
+Pick the mode that fits the session. The XcodeServer workflow builds on the same guest and does not replace the regular Mac VM experience. The streamlined headless server profile is a later optimization; the interactive VM path remains a core use case.
 
 ## How it fits together
 
@@ -24,14 +33,15 @@ The ADB transport avoids requiring a public network listener on the phone. The c
 
 | Area | Current state |
 | --- | --- |
+| Interactive Mac VM | Android app launches and guides setup of the on-device Mac guest |
+| Remote XcodeServer workflow | ADB provider and Mac CLI with project upload, status, SDK and scheme inspection, build/archive requests, logs, cancellation, and downloads |
 | Android app identity and English interface | MacDroid branding, custom logo, and upstream update prompts removed |
-| Remote control | ADB provider and Mac CLI with project upload, status, SDK and scheme inspection, build/archive requests, logs, cancellation, and downloads |
 | Job handling | Isolated job workspace, queued workers, output collection, and failure handling |
 | Workflow simulation | Full local fixture path exercises the client-to-job lifecycle without Apple tools |
 | Android target | Galaxy S21 is the initial target; on-device service and UI validation is the next integration milestone |
 | Real Xcode 27 execution | Planned target validation; the simulation does not claim a real Apple toolchain build |
 
-This foundation is designed to grow into a usable remote Xcode build server. The first target is a Mac guest running on Android; later work can refine unattended operation, resource use, signing, exports, and artifact delivery.
+MacDroid brings together a regular interactive Mac VM and an optional remote XcodeServer path. Later work can refine guest startup, unattended operation, resource use, signing, exports, and artifact delivery.
 
 ## Quick start
 
