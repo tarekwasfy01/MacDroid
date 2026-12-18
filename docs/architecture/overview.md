@@ -1,0 +1,36 @@
+# Architecture overview
+
+MacDroid - XcodeServer is organized as a client, a controlled transport, an Android app/service, and a dedicated macOS guest. The aim is to make the Android device a remote build host that can be driven naturally from a Mac workstation.
+
+```mermaid
+flowchart LR
+  M[Mac workstation] --> C[macdroid CLI]
+  C --> A[ADB over USB or paired Wi-Fi]
+  A --> P[Android build provider]
+  P --> Q[Job queue and isolated workspace]
+  Q --> G[Dedicated macOS guest]
+  G --> X[Xcode 27 and Apple SDKs]
+  X --> Q
+  Q --> A
+  A --> C
+  C --> M
+```
+
+## Components
+
+- `tools/cli/macdroid`: Mac-side command line for device discovery, status, project transfer, job control, log streaming, and artifact download.
+- `app/src/main/java/dev/macdroid/s21/BuildProvider.java`: Android entry point used by the authorized ADB shell caller. The provider does not open a TCP listener.
+- `BuildEngine.java`: job workspace, build request, queue, process supervision, logs, cancellation, and result handling.
+- `DemoTools.java`: explicit fixture path for exercising the CLI and job lifecycle without invoking Apple tools.
+- `HomeActivity.java`: Android-side user interface and device status.
+- `tools/android/prepare.py`: adapts the pinned upstream app tree to MacDroid identity and adds the build service.
+
+## Remote job lifecycle
+
+The client sends a request via Android's provider call mechanism, uploads sources to a per-job workspace, then polls status or streams logs. The service validates requests, separates job data, and runs its queue. Build and archive operations are delegated to `xcodebuild` inside the configured guest. Completed products are returned as downloadable artifacts over the same ADB channel.
+
+The current simulation exercises this contract and checks job isolation and failure behavior. A real guest run must validate process invocation, project compatibility, permissions, storage, and artifact integrity before the path is considered operational with Xcode 27.
+
+## Security and operations
+
+ADB pairing/USB authorization is the transport trust boundary. The app requires the DUMP permission on the provider, checks the caller UID, and accepts only the intended shell-side control flow. Treat uploaded Xcode projects as executable input because project build phases can run scripts. Use trusted computers and projects, and keep Apple signing material in the guest's protected credential store.

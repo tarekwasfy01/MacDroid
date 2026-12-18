@@ -1,0 +1,25 @@
+# Development and build setup
+
+## Workflow simulation
+
+Install JDK 17, Python 3.9 or later, and `tar`, then run:
+
+```sh
+bash tests/test.sh
+```
+
+This verifies the Mac CLI and Java build engine against the local ADB fixture. The simulation includes project upload, SDK/scheme queries, build and archive requests, logs, download, job failure, cancellation, queue operation, and workspace isolation. It never invokes Xcode.
+
+## Android source packaging inputs
+
+`tools/android/build.sh` packages the Android app outside the repository. It expects `SDK_WORK` to contain the local JDK 17, Android build tools, Android platform jar, official iDroid `base.apk`, and bundletool. `BUNDLETOOL` points to the pinned bundletool jar; `KEY_DIR` points to a private persistent Android signing-key directory. The script checks required input hashes and writes outputs under `outputs/`.
+
+The iDroid v0.10 source archive is supplied locally using `UPSTREAM_ARCHIVE`; see [upstream source instructions](../../upstream/iDroid/README.md). Never commit the archive, signing keys, Apple software, or generated packages.
+
+## Android integration checks
+
+The target device is the Galaxy S21. Connect through USB debugging or paired wireless debugging, install the app built from this checkout, then verify the service permission flow, caller authorization, UI status, and CLI `status`/`probe` output. Preserve device build logs with their date, OS build, model, and app revision so they can be compared over time.
+
+## Xcode guest checks
+
+Before enabling release packaging, verify a real Xcode 27 build on the target guest. Record the Xcode version and SDK list, then build a small Swift and Objective-C project, test asset-catalog handling, test Metal support where required, create an archive, and retrieve it to the Mac. The simulated test log is not acceptable as real-device evidence.

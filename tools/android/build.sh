@@ -1,6 +1,8 @@
 #!/bin/bash
+# Copyright (c) 2026 Tarek Wasfy
 set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
+repo_root=$(cd "$src/../.." && pwd)
 # Packaging is only enabled after a real, reviewed Xcode 27 test on the target.
 : "${XCODE_TEST_LOG:?Provide a verified device build log before packaging}"
 if grep -qi 'simulation' "$XCODE_TEST_LOG" || ! grep -Eq '^Xcode 27([.]|$)' "$XCODE_TEST_LOG" ||
@@ -18,11 +20,17 @@ jar="$PWD/android-37.0/android.jar"
 echo 'fe09ed677e39ade857a7fcdc4a50fac3e3dc64bb1caf2463c54512341d35998c  base.apk' | shasum -a 256 -c -
 build=$(mktemp -d "$PWD/build.XXXXXX")
 cd "$build"
-tar xzf "$src/iDroid-v0.10.tar.gz" --strip-components 1 --include '*/app/*'
-python3 "$src/prepare.py"
+upstream_archive="${UPSTREAM_ARCHIVE:-$repo_root/upstream/iDroid/iDroid-v0.10.tar.gz}"
+if [[ ! -f "$upstream_archive" ]]; then
+    echo "Pinned iDroid archive missing. See upstream/iDroid/README.md or set UPSTREAM_ARCHIVE." >&2
+    exit 1
+fi
+echo 'a8982624f8da6a81438487cfbbbec3ca5eb22d045c5250791803446433123c92  '"$upstream_archive" | shasum -a 256 -c -
+tar xzf "$upstream_archive" --strip-components 1 --include '*/app/*'
+python3 "$src/prepare.py" "$repo_root"
 mkdir classes hidden dex gen
 "$bt/aapt2" compile --dir app/res -o res.zip
-"$bt/aapt2" link --rename-manifest-package dev.macdroid.s21 -o app.apk -I "$jar" --manifest app/AndroidManifest.xml --java gen --version-code 4 --version-name 0.3 res.zip
+"$bt/aapt2" link --rename-manifest-package dev.macdroid.s21 -o app.apk -I "$jar" --manifest app/AndroidManifest.xml --java gen --version-code 1 --version-name 1.0.0 res.zip
 javac --release 8 -cp "$jar" -d hidden $(find app/hidden-api -name '*.java')
 javac --release 8 -cp "$jar:hidden:app/libs/runtime/*" -d classes $(find app/src gen -name '*.java')
 find classes -name '*.class' > dex.txt
@@ -40,7 +48,7 @@ fi
 java -jar "$bt/lib/apksigner.jar" sign --ks "$KEY_DIR/macdroid.jks" --ks-pass "file:$KEY_DIR/pass" --out MacDroid.apk aligned.apk
 java -jar "$bt/lib/apksigner.jar" verify MacDroid.apk
 mkdir -p module/manifest module/dex
-"$bt/aapt2" link --proto-format --rename-manifest-package dev.macdroid.s21 -o proto.zip -I "$jar" --manifest app/AndroidManifest.xml --version-code 4 --version-name 0.3 res.zip
+"$bt/aapt2" link --proto-format --rename-manifest-package dev.macdroid.s21 -o proto.zip -I "$jar" --manifest app/AndroidManifest.xml --version-code 1 --version-name 1.0.0 res.zip
 unzip -qo proto.zip -d module
 mv module/AndroidManifest.xml module/manifest/
 cp dex/*.dex module/dex/
@@ -50,4 +58,5 @@ java -jar "$bundletool" build-bundle --modules=module.zip --output=MacDroid.aab
 jarsigner -keystore "$KEY_DIR/macdroid.jks" -storepass:file "$KEY_DIR/pass" MacDroid.aab local
 jarsigner -verify MacDroid.aab
 java -jar "$bundletool" validate --bundle=MacDroid.aab
-cp MacDroid.apk MacDroid.aab "$src/../"
+mkdir -p "$repo_root/outputs"
+cp MacDroid.apk MacDroid.aab "$repo_root/outputs/"

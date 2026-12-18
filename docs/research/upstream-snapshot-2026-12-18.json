@@ -1,0 +1,436 @@
+[
+  {
+    "repo": "Droid-VM/macOS-DroidVM",
+    "sha": "68afa90f8a39b41d1dfbfc30572a0a3b71986007",
+    "branch": "main",
+    "branches": [
+      "macOS",
+      "main",
+      "wip/hackintosh"
+    ],
+    "releases": [
+      "install-27.2-758240cd107d4486",
+      "inputs-27.2-44c8129b6cb7bc7c"
+    ],
+    "issues": [
+      [
+        4,
+        "Building and deploying without a Mac: Linux-only flow (setup-env.py + product.py), and Windows/WSL2?"
+      ]
+    ],
+    "src": "scripts/boot-cycle.sh"
+  },
+  {
+    "repo": "Droid-VM/DroidVM",
+    "sha": "3561ea8dba1119356211413507f6765f5ef0d582",
+    "branch": "master",
+    "branches": [
+      "dev",
+      "feat/uvc-vpu-webui",
+      "feature/dynamic-memory",
+      "master",
+      "pr/usb",
+      "pr/3d-accel"
+    ],
+    "releases": [
+      "dev",
+      "0.0.6"
+    ],
+    "issues": [
+      [
+        121,
+        "[GenieZone] UEFI boot (EDK2) hangs with black screen — direct Linux boot works fine"
+      ],
+      [
+        120,
+        "[GPU] Vulkan (System) host driver cannot load the Mali ICD — linker namespace blocks /vendor/lib64/hw; GfxStream aborts; no libvulkan.so in prebuilts"
+      ],
+      [
+        119,
+        "[GenieZone/MTK] Venus blob memory sharing fails with EFAULT — no virgl contexts available to guest (llvmpipe fallback)"
+      ]
+    ],
+    "src": "app/src/main/cpp/console/main.cpp"
+  },
+  {
+    "repo": "lmxxf/macos-on-snapdragon",
+    "sha": "60f2b12949a95f5fd93aeeeb760633474bc1494c",
+    "branch": "main",
+    "branches": [
+      "main"
+    ],
+    "releases": [],
+    "issues": [],
+    "src": "macos_snapdragon.py"
+  },
+  {
+    "repo": "merckhung/macos_gg_qemu",
+    "sha": "73df4019d0ff4f4457fa9f6e34b31e28b2b13700",
+    "branch": "main",
+    "branches": [
+      "main"
+    ],
+    "releases": [],
+    "issues": [],
+    "src": "tools/vm.py"
+  },
+  {
+    "repo": "crisazas/DarwinKMS",
+    "sha": "55d27349a4f00b7f583ce1e9e1ca2bb75523fb6f",
+    "branch": "main",
+    "branches": [
+      "codex/macos-container-extension",
+      "codex/macos-xpc-responsibility",
+      "feat/aks-csops-hardening",
+      "feat/csops-platform-binary",
+      "feat/device-identity",
+      "feat/mac-touch-toggle"
+    ],
+    "releases": [
+      "v0.1.0-alpha.1"
+    ],
+    "issues": [],
+    "src": "kernel/main.cpp"
+  },
+  {
+    "repo": "tiann/iDroid",
+    "sha": "d88e53e3f71d352cbad2a67e937218cae2fcfec9",
+    "branch": "main",
+    "branches": [
+      "abi-tests",
+      "app-feedback-chooser",
+      "app-notice-alignment",
+      "chore/ci-fewer-runs",
+      "ci/apk-gpu-lib-stays-fresh",
+      "ci/fq-cleanups"
+    ],
+    "releases": [
+      "beta",
+      "v0.10"
+    ],
+    "issues": [
+      [
+        3545,
+        "iPhone at 2×: the status bar and Home Screen are laid out wrongly (Wi-Fi on the left, battery percentage twice, battery short of the right edge)"
+      ],
+      [
+        3544,
+        "Terrible optimization on MediaTek processors."
+      ],
+      [
+        3541,
+        "Boot up"
+      ]
+    ],
+    "src": "kernel/main.cpp"
+  },
+  {
+    "repo": "akshaynexus/OneiOS",
+    "sha": "dbc9655bc15f3086108547c3c317cb32687dbbd6",
+    "branch": "main",
+    "branches": [
+      "a56gpu/release-kernel-a56",
+      "a56ios16/release-kernel-a56",
+      "aod/hold-on-power-off",
+      "audio/ikernel-microphone",
+      "audit/s26-ultra-backport-parity",
+      "backport/galaxy-s25-thermal-and-gpu-defaults"
+    ],
+    "releases": [
+      "v0.1.96",
+      "v0.1.95"
+    ],
+    "issues": [
+      [
+        397,
+        "Someone port one ios for a17"
+      ],
+      [
+        396,
+        "[app-report] SM-F946B (q5q) · Android 17 (CP2A.260605.016.F946BXXU7HZIJ): Galaxy Z Fold5 (SM-F946B, SM8550), unfolded. Follow-up to 38"
+      ],
+      [
+        388,
+        "[app-report] SM-S936B (pa2q) · Android 17 (CP2A.260605.016.S936BXXUDDZJB): The liquid glass has several bugs and performance issues; th"
+      ]
+    ],
+    "src": "kernel/build-macos.sh"
+  },
+  {
+    "repo": "darlinghq/darling",
+    "sha": "1dc61695f3b5a731ecdb3bf99ba6fa1ca75270e2",
+    "branch": "master",
+    "branches": [
+      "accelerate-vdsp-vforce-sdk",
+      "add-submodule-update-workflow",
+      "alternative-mldr-exec",
+      "android",
+      "app-store-connect-upload",
+      "appkit"
+    ],
+    "releases": [
+      "v0.1.20260608",
+      "v0.1.20260222"
+    ],
+    "issues": [],
+    "src": "tools/macos-toolchain-probe/run.sh"
+  },
+  {
+    "repo": "UniXNU/UniXNU",
+    "sha": "d85c45e84d3f24dda380e03fcc55a92b5a17f526",
+    "branch": "main",
+    "branches": [
+      "main"
+    ],
+    "releases": [],
+    "issues": [
+      [
+        392,
+        "Core home for three device-side XNU patches: stack alignment shift, lockdown_mode_state_public, 47-bit TTBR0 on native 4 KiB pages"
+      ],
+      [
+        375,
+        "TB375FC (MT6897): looking for Boot 161 vendor_boot / desktop bring-up artifacts or maintainer contact"
+      ]
+    ],
+    "src": "scripts/macos_account.py"
+  },
+  {
+    "repo": "yzddmr6/onepluspad-2pro-macos",
+    "sha": "43924be7749f865430edbfbf91ecc5a96e1469f3",
+    "branch": "main",
+    "branches": [
+      "dev",
+      "main"
+    ],
+    "releases": [
+      "v0.13.0",
+      "v0.12.3"
+    ],
+    "issues": [
+      [
+        395,
+        "一加平板3（OnePlus Pad 2 Pro 国际版）可以安装这个吗？ - 提问"
+      ],
+      [
+        393,
+        "[Design] Support native Windows host flashing in tools/install (for WSL2 builds)"
+      ],
+      [
+        389,
+        "[Bug] Detached BLE keyboard lacks the attached Mac key layout (magnifier as fn, Command/Option, Esc)"
+      ]
+    ],
+    "src": "tools/boot-hook.py"
+  },
+  {
+    "repo": "CrossDarwin/macOS-ForSheng",
+    "sha": "ca57db73c066162323e77156a9f0f1d72b1de4ff",
+    "branch": "26.5",
+    "branches": [
+      "26.5"
+    ],
+    "releases": [
+      "sheng-recovery-218fdcce-preview1",
+      "sheng-build-inputs-21H461-v1"
+    ],
+    "issues": [],
+    "src": "scripts/inspect_macos26.py"
+  },
+  {
+    "repo": "sqlsec/Snapdragon-Hackintosh",
+    "sha": "1fd0881cf3725dd4e17eef552c2ece32276b5a60",
+    "branch": "main",
+    "branches": [
+      "main"
+    ],
+    "releases": [],
+    "issues": [
+      [
+        21,
+        "SnapI2CHID：#17 之后 flushPendingReports() 可被工作循环和电源线程同时执行（唤醒瞬间重复/乱序上报）"
+      ],
+      [
+        19,
+        "[83ED / 26C60] App Store iOS / iPadOS 应用可安装但无法启动，FairPlay -42004 → EAUTH 80 → LaunchServices -10671"
+      ],
+      [
+        7,
+        "Porting to x1p chip"
+      ]
+    ],
+    "src": "tools/backup-boot.sh"
+  },
+  {
+    "repo": "Snapintosh/Snapintosh",
+    "sha": "940eeb95ba637528dc45ba098e6b8091163dd489",
+    "branch": "main",
+    "branches": [
+      "main"
+    ],
+    "releases": [],
+    "issues": [
+      [
+        8,
+        "Feature Request / Support: Add support for Snapdragon X2 Elite X2E-94-100 variant (ASUS Zenbook A16)"
+      ]
+    ],
+    "src": "probes/bootfb.py"
+  },
+  {
+    "repo": "xtool-org/xtool",
+    "sha": "8c65edfb55d29bdadb8b854a0915400955f61c0c",
+    "branch": "main",
+    "branches": [
+      "09-09-docs_update_contributor_guide",
+      "09-25-build_use_swiftbuild_for_xtool_workspace_lsp",
+      "actool",
+      "aea-extraction",
+      "appex-docs",
+      "appimage-update"
+    ],
+    "releases": [
+      "2.0.0-beta.4",
+      "1.25.1"
+    ],
+    "issues": [
+      [
+        525,
+        "Intermittent HTTP 502 Bad Gateway from mac-ani.jkcoxson.com during provisioning and signing on Linux"
+      ],
+      [
+        524,
+        "Capacitojs Capability"
+      ],
+      [
+        523,
+        "Password login still fails with HTTP 503 from GsService2 on 1.25.0 (follow-up to #510)"
+      ]
+    ],
+    "src": "macOS/XToolMac/XToolMac.swift"
+  },
+  {
+    "repo": "theos/theos",
+    "sha": "bdd2cd1d2fb7b749d43e4bd97df2e36fa2343bdd",
+    "branch": "master",
+    "branches": [
+      "dhowett/dev/experimental-rebased",
+      "dhowett/dev/instance-target",
+      "dhowett/dev/syntel",
+      "dhowett/dev/testing",
+      "kabiroberai/arch-schemas",
+      "kirb/break-stuff"
+    ],
+    "releases": [
+      "2.5",
+      "2.4"
+    ],
+    "issues": [
+      [
+        895,
+        "[Bug]:installation on rootless ios"
+      ],
+      [
+        891,
+        "[Bug]: update-alternatives is not installed on artix, failing install"
+      ],
+      [
+        874,
+        "[Bug]: Homebrew install is requested on 10.11, even though it does not support the version anymor"
+      ]
+    ],
+    "src": "extras/ci/macos-setup.sh"
+  },
+  {
+    "repo": "swiftlang/swift",
+    "sha": "a379b19b088c8831e6f15ccc5769fa718072849a",
+    "branch": "main",
+    "branches": [
+      "4.1-dont-hardcode-numbers-in-objc-block-sil",
+      "5.0-dont-hardcode-numbers-in-objc-block-sil",
+      "5.4",
+      "6.4-iterable-with-throws-escapable",
+      "6.4.x-xfail-tests",
+      "105255151"
+    ],
+    "releases": [
+      "swift-6.4.4-RELEASE",
+      "swift-6.4.3-RELEASE"
+    ],
+    "issues": [
+      [
+        95705,
+        "Cannot drop Sendable through a generic"
+      ],
+      [
+        95704,
+        "Failed to produce diagnostic for expression with invalid sendable conversion"
+      ]
+    ],
+    "src": "test/TBD/main.swift"
+  },
+  {
+    "repo": "llvm/llvm-project",
+    "sha": "d8c0ae01f67cec1e0e6e609f4c5ac64605013700",
+    "branch": "main",
+    "branches": [
+      "main",
+      "release/1.0.x",
+      "release/1.1.x",
+      "release/1.2.x",
+      "release/1.3.x",
+      "release/1.4.x"
+    ],
+    "releases": [
+      "llvmorg-23.1.8",
+      "llvmorg-23.1.7"
+    ],
+    "issues": [
+      [
+        254335,
+        "[AMDGPU][GlobalISel] sext_inreg i64 from 33..63 bits selects S_BFE_I64 with an IMPLICIT_DEF high dword"
+      ],
+      [
+        254333,
+        "[GlobalISel] Crash-on-valid when a call result has `align 4294967296`: the G_ASSERT_ALIGN immediate becomes 0"
+      ],
+      [
+        254332,
+        "[X86] isGuaranteedNotToBeUndefOrPoisonForTargetNode - add MOVSHDUP/MOVSLDUP/MOVDDUP handling"
+      ]
+    ],
+    "src": ".ci/monolithic-macos.sh"
+  },
+  {
+    "repo": "Leviidev/Henge",
+    "sha": "86c81d05745541f23ee6d1bc8c253d2c689aa5ba",
+    "branch": "main",
+    "branches": [
+      "feat/cosmetic-info",
+      "fix/pvg-hash-coverage",
+      "main",
+      "perf/dense-translator-cache",
+      "perf/hoist-exit-check",
+      "stage1/apple-account"
+    ],
+    "releases": [
+      "0.3",
+      "0.2"
+    ],
+    "issues": [
+      [
+        254,
+        "Successfully ran macOS Ventura on iOS 16.1.2 after a few edits."
+      ],
+      [
+        253,
+        "Add İOS 15 Support"
+      ],
+      [
+        252,
+        "[Bug] Magenta rectangles appearing on macOS UI buttons, wallpapers and application windows — Metal texture row alignment errors"
+      ]
+    ],
+    "src": "host/main.c"
+  }
+]

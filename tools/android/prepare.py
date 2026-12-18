@@ -1,10 +1,13 @@
+# Copyright (c) 2026 Tarek Wasfy
 from pathlib import Path
 import shutil
 import sys
 import re
+repo_root = Path(sys.argv[1]).resolve()
 app = Path('app')
 src = app/'src/dev/idroid/panel'
-shutil.copy(Path(__file__).with_name('HomeActivity.java'),src)
+authored = repo_root/'app/src/main/java/dev/macdroid/s21'
+shutil.copy(authored/'HomeActivity.java',src)
 def change(path, old, new):
     data = path.read_text()
     assert old in data,old
@@ -12,7 +15,7 @@ def change(path, old, new):
 change(src/'Device.java','d = PHONE;', 'd = MAC;')
 change(src/'Device.java','{PHONE, PAD, MAC, WATCH}', '{MAC}')
 manifest = app/'AndroidManifest.xml'
-change(manifest,'android:label="iDroid"','android:label="MacDroid"')
+change(manifest,'android:label="iDroid"','android:label="MacDroid - XcodeServer"')
 change(manifest,'@mipmap/ic_launcher','@drawable/macdroid')
 for suffix in ['logs','files','privilege','settings','shizuku']:
     change(manifest,'dev.idroid.panel.'+suffix,'dev.macdroid.s21.'+suffix)
@@ -28,7 +31,7 @@ manifest.write_text(data.replace('        <activity\n            android:name=".
 '''+launcher+'''        </activity>
         <activity
             android:name=".MainActivity"'''))
-shutil.copy(Path(__file__).with_name('macdroid.xml'),app/'res/drawable')
+shutil.copy(repo_root/'tools/android/macdroid.xml',app/'res/drawable')
 adaptive = app/'res/drawable-v26'
 adaptive.mkdir(exist_ok=True)
 (adaptive/'launcher_macdroid.xml').write_text("""<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
@@ -37,7 +40,7 @@ adaptive.mkdir(exist_ok=True)
 </adaptive-icon>""")
 change(manifest,'@drawable/macdroid','@drawable/launcher_macdroid')
 for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java']:
-    shutil.copy(Path(__file__).with_name(name),src)
+    shutil.copy(authored/name,src)
 change(manifest,'</application>', '''    <provider android:name=".BuildProvider" android:authorities="dev.macdroid.s21.build"
             android:exported="true" android:grantUriPermissions="false" android:permission="android.permission.DUMP"/>
     </application>''')
@@ -51,7 +54,7 @@ for name in ['MainActivity.java', 'SetupActivity.java']:
     path.write_text(re.sub(r'^ +UpdateCheck\.onLaunch.*\n','',path.read_text(),flags=re.M))
 for name in ['UpdateSite.java','UpdateFeed.java','UpdateCheck.java']:
     (src/name).unlink()
-shutil.copy(Path(__file__).with_name('AppInfo.java'),src)
+shutil.copy(authored/'AppInfo.java',src)
 change(src/'ExitReport.java','UpdateCheck.currentVersion','AppInfo.currentVersion')
 change(src/'ExitReport.java','"iDroid "', '"MacDroid "')
 change(src/'FirmwareDownload.java','members iDroid needs','members MacDroid needs')
@@ -92,7 +95,7 @@ for path in (app/'res').glob('values*/*.xml'):
     for key, value in {
         'settings_cat_about':'About MacDroid',
         'welcome_body':'Set up a separate Mac guest on your Android device.',
-        'about_body':'MacDroid runs an experimental macOS guest and accepts build requests from an authorized ADB connection.',
+        'about_body':'MacDroid - XcodeServer turns an Android device into a remote Xcode build host controlled from your Mac over authorized ADB.',
         'about_firmware':'Apple software is supplied separately and subject to its own license. MacDroid is independent of Apple and Google.'
     }.items():
         text = re.sub('(<string name="'+key+'">).*?(</string>)',r'\g<1>'+value+r'\g<2>',text,flags=re.S)

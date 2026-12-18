@@ -1,11 +1,12 @@
 # Roadmap
 
-- [x] English UI, custom logo and removal of upstream update controls
-- [x] ADB CLI and simulated build workflow
-- [x] Local Java compilation and simulation tests
-- [ ] Verify Android provider and UI on the Galaxy S21
-- [ ] Install macOS guest with sufficient free storage
-- [ ] Verify original Xcode 27 execution and SDK builds on target
-- [ ] Verify archives, export, signing and artifact retrieval
-- [ ] Package and validate APK and AAB after real Xcode test
-- [ ] Evaluate minimal headless server profile against full build suite
+- [x] MacDroid - XcodeServer branding, English interface, custom logo, and independent release controls
+- [x] ADB CLI for Mac, project transfer, remote job control, logs, cancellation, and artifact retrieval
+- [x] Build queue, isolated job workspaces, result handling, and end-to-end simulation fixture
+- [x] Research notes, architecture guide, development instructions, and organized upstream notices
+- [ ] Integrate and validate the Android provider and UI on the Galaxy S21
+- [ ] Prepare the dedicated macOS guest and validate resource requirements
+- [ ] Run real Xcode 27 checks for tool startup and SDK builds on the target
+- [ ] Validate archives, export, signing, and artifact retrieval
+- [ ] Package and validate APK and AAB for the first 1.0.0 release after a successful real Xcode 27 build
+- [ ] Evaluate a streamlined headless Xcode server profile against the complete build suite

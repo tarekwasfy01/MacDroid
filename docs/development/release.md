@@ -1,0 +1,9 @@
+# Release preparation
+
+The first planned app release is **1.0.0**. Its Android version code is `1`; the APK and AAB build paths use the same release version.
+
+MacDroid - XcodeServer is intended to provide remote Xcode build service from an Android-hosted macOS guest. Before producing 1.0.0 packages, complete an actual Xcode 27 build on the target device and retain the device log, job record, and retrieved artifact as evidence. The source packaging script checks for a real Xcode 27 build marker and rejects simulation transcripts as an additional guard.
+
+Release validation should confirm app identity, provider authorization, project upload, real tool discovery, Swift/Objective-C compilation, assets, archive generation, artifact retrieval, signing, and repeated execution. Then build and validate both APK and AAB. Never include Apple software, user projects, signing credentials, or device-specific secrets in the repository or release artifact.
+
+The 1.0.0 label describes the planned first release. It does not claim that the real Xcode 27 target test has already passed.

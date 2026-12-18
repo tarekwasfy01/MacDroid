@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Tarek Wasfy
 """Local-only fixture replacing the Android Binder transport for CLI tests."""
 import base64
 import json

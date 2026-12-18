@@ -1,6 +1,6 @@
 # The iDroid name and picture
 
-iDroid's code is free software under the GNU GPL, version 3 or later ([LICENSE](LICENSE)).
+iDroid's code is free software under the GNU GPL, version 3 or later (see [the upstream license text](../../licenses/upstream/iDroid-GPL-3.0-or-later.txt)).
 The GPL is a copyright license: it lets anyone use, change and pass on the code. It gives
 no right to the project's name and picture. As section 7(e) of the GPL allows, this is an
 additional term on the whole of iDroid: **its license grants no rights under trademark

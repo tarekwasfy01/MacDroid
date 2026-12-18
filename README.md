@@ -1,45 +1,86 @@
-# MacDroid 0.3 — source preview
+# MacDroid - XcodeServer
 
-This revision targets a dedicated Mac guest on Android. The Android screens default to English. The app removes upstream release prompts, automatic update requests, beta settings, release downloads and matching search entries. The firmware installation flow remains available. It requires separate Apple software. The standard setup expects 65 GB of free storage before installing the guest. Build data and a user-supplied Xcode installation need additional space.
+**An Android-hosted remote Xcode build server, controlled from your Mac over ADB.** MacDroid combines an Android app, a device-local build service, and a Mac command-line client so an Android device can act as a compact remote build host for Apple-platform projects.
 
-## Verification
+The repository already includes the ADB-facing CLI, project-transfer flow, build-job queue, log and artifact retrieval, Android service integration, and an isolated end-to-end simulation. The next milestone is bringing up the dedicated macOS guest on the Galaxy S21 and validating each real Xcode 27 toolchain capability. This is a staged engineering project with a clear path toward a practical remote Xcode server.
 
-Run `bash tests/test.sh` with JDK 17, Python 3.9 or later and tar. The test runs the real CLI with a local transport fixture and the Java build engine. It covers compilation requests, uploads, log streaming, an archive request, a downloaded simulation report, failed jobs, cancellation, queue progression and separation from the real workspace. The fixture replaces Android Binder and ADB. It does not run Apple tools or generate an app. See simulation.log.
+## How it fits together
 
-Android resources linked to a directory and the Java sources compiled against API 37. The compiler emitted Kotlin annotation and deprecation warnings. Testing the new Android provider, UI and real Xcode jobs on the phone is pending. The installed 0.2 app uses its earlier CLI. Keep that pairing until the upgrade.
-
-## New CLI for a future 0.3 installation
-
-The Android provider checks the caller UID and requires the DUMP permission. It accepts requests from the authorized ADB shell and exposes no TCP listener. Use trusted computers and projects only. Xcode projects may execute build scripts. Install Android Platform Tools, put adb on PATH and connect by USB or paired wireless debugging. Use -s SERIAL before the action to select a device. status returns JSON.
-
-```sh
-./macdroid devices
-./macdroid status
-./macdroid probe
-./macdroid sdks
-JOB=$(./macdroid upload "/path/to/App.xcworkspace")
-./macdroid schemes "$JOB"
-./macdroid resolve "$JOB" --scheme App
-./macdroid build "$JOB" --scheme App --sdk iphoneos --deployment 17.0
-./macdroid status "$JOB"
-./macdroid log "$JOB"
-./macdroid download "$JOB"
+```text
+Mac workstation
+  └── macdroid CLI ── ADB over USB or wireless debugging ──┐
+                                                          ▼
+Android app + authorized build provider + job queue
+                                                          │
+                                                          ▼
+Dedicated macOS guest ── Xcode 27 / SDKs ── build outputs
+                                                          │
+Mac workstation ◀──────── logs, archives, artifacts ─────┘
 ```
 
-Use archive instead of build for project-configured signing. Use cancel JOB in another terminal for a running request. Use --demo before each action for an isolated simulation with the Demo, Fail and Slow schemes. The demo output archive contains SIMULATION.txt. Downloaded archives use exclusive file creation. Move an existing download before repeating the same job.
+The ADB transport avoids requiring a public network listener on the phone. The client can upload a project, inspect the guest and installed SDKs, resolve schemes, start build or archive jobs, follow logs, cancel jobs, and retrieve results. USB and paired wireless ADB are supported transport modes.
 
-Upload copies the parent folder or an explicit --root, skipping symlinks, common credentials and build directories. Use a dedicated source folder. The worker checks /Applications/Xcode.app and Xcode major version 27. It uses a separate loader session with two build workers. Full XPC and keychain support, headless builds, IPA export and app delivery are unverified. The queue is in memory. Simulation results cannot establish real tool availability.
+## Current capabilities
 
-## Release requirements
+| Area | Current state |
+| --- | --- |
+| Android app identity and English interface | MacDroid branding, custom logo, and upstream update prompts removed |
+| Remote control | ADB provider and Mac CLI with project upload, status, SDK and scheme inspection, build/archive requests, logs, cancellation, and downloads |
+| Job handling | Isolated job workspace, queued workers, output collection, and failure handling |
+| Workflow simulation | Full local fixture path exercises the client-to-job lifecycle without Apple tools |
+| Android target | Galaxy S21 is the initial target; on-device service and UI validation is the next integration milestone |
+| Real Xcode 27 execution | Planned target validation; the simulation does not claim a real Apple toolchain build |
 
-Do not package before a complete real Xcode 27 build on the target. build.sh requires a reviewed device log via XCODE_TEST_LOG and rejects simulation logs. This text check is an additional safeguard. Verify artifact identity and provenance separately. APK and AAB packaging paths are untested. No store submission has been made.
+This foundation is designed to grow into a usable remote Xcode build server. The first target is a Mac guest running on Android; later work can refine unattended operation, resource use, signing, exports, and artifact delivery.
 
-The release script expects SDK_WORK with JDK 17 under jdk-17*/Contents/Home, Android build tools 36 under android-16, android-37.0/android.jar and the official v0.10 APK named base.apk. BUNDLETOOL points to Google's bundletool 1.18.3 jar. KEY_DIR is a private persistent directory containing the existing Android signing key and password files. No credentials are included.
+## Quick start
 
-## Upstream attribution and notices
+Connect the Android device with USB debugging or paired wireless debugging. Install Android Platform Tools and put `adb` on your Mac's `PATH`.
 
-MacDroid is based on [tiann/iDroid v0.10](https://github.com/tiann/iDroid/tree/v0.10) under GPL-3.0-or-later. The source archive and license are included at the repository root. Read [upstream notices](upstream-notices/README.md) before redistribution. The upstream trademark notice is preserved in the same folder. MacDroid uses a distinct app name, package identifier and original logo.
+```sh
+./tools/cli/macdroid devices
+./tools/cli/macdroid status
+./tools/cli/macdroid probe
+./tools/cli/macdroid sdks
 
-## Attribution
+JOB=$(./tools/cli/macdroid upload "/path/to/App.xcworkspace")
+./tools/cli/macdroid schemes "$JOB"
+./tools/cli/macdroid resolve "$JOB" --scheme App
+./tools/cli/macdroid build "$JOB" --scheme App --sdk iphoneos --deployment 17.0
+./tools/cli/macdroid log "$JOB"
+./tools/cli/macdroid download "$JOB"
+```
 
-Based on [tiann/iDroid v0.10](https://github.com/tiann/iDroid/tree/v0.10), GPL-3.0-or-later. See LICENSE and the original source archive. MacDroid changes dated December 19, 2026 include the app identity and logo, guest selection, setup controls, removal of upstream updating, the ADB provider, job engine, CLI and simulation. The build references native files and assets from the [upstream release](https://github.com/tiann/iDroid/releases/tag/v0.10). Preserve component licenses and notices. Apple's [Xcode and SDKs agreement](https://www.apple.com/legal/sla/docs/xcode.pdf) restricts execution to Apple-branded hardware running macOS.
+Use `-s SERIAL` to choose a device when more than one ADB target is connected. Use `archive` for the project-configured archive workflow, or `cancel JOB` from another terminal to stop a running job. Add `--demo` to an action to exercise it against fixture data; demo output is explicitly marked as simulation.
+
+## Development and verification
+
+Run the workflow simulation with JDK 17, Python 3.9 or later, and `tar`:
+
+```sh
+bash tests/test.sh
+```
+
+The test uses a local ADB/Binder fixture and Java job engine. It covers project upload, SDK and scheme discovery, build/archive requests, streamed logs, downloads, failed jobs, cancellation, queue progression, and separation from the real workspace. It does not launch Apple tools or produce a real Xcode build. The recorded fixture transcript is in [simulation evidence](docs/testing/evidence/simulation.log).
+
+See [development setup](docs/development/build.md), [architecture](docs/architecture/overview.md), [research findings](docs/research/README.md), and the [project roadmap](ROADMAP.md).
+
+## Upstream and licensing
+
+MacDroid builds on the open-source Android guest project [tiann/iDroid v0.10](https://github.com/tiann/iDroid/tree/v0.10), licensed under GPL-3.0-or-later. The upstream archive is intentionally not stored in this repository; [upstream instructions and attribution](upstream/iDroid/README.md) identify the pinned source and explain how a developer can obtain it locally. The upstream GPL, dependency license bundle, AEA MIT license, and trademark notice are included in [the license index](licenses/README.md). MacDroid has its own app name, package identifier, CLI, service, and logo.
+
+The Xcode guest and Apple SDKs are separate software governed by Apple's terms. Read the [release notes](docs/development/release.md) before creating distributable packages.
+
+## Project structure
+
+```text
+app/src/main/java/dev/macdroid/s21/  Android app and build service
+docs/                                Research, architecture, development, evidence
+licenses/                            MacDroid and upstream license texts
+tests/                               Workflow fixtures and tests
+tools/android/                       Android preparation and packaging scripts
+tools/cli/                           Mac-side ADB client
+upstream/iDroid/                     Upstream references, retrieval, and notices
+```
+
+MacDroid-authored source files include a `Copyright (c) 2026 Tarek Wasfy` notice. Upstream files retain their original attribution and license notices.

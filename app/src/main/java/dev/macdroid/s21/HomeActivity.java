@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 Tarek Wasfy
 package dev.idroid.panel;
 
 import android.app.Activity;
@@ -57,7 +58,7 @@ public class HomeActivity extends Activity {
         long free = new StatFs(home.getPath()).getAvailableBytes();
         long needed = Setup.storageNeeded(this);
         long missing = Math.max(0,needed-free);
-        TextView brand = line("MacDroid",32,LIGHT,0);
+        TextView brand = line("MacDroid - XcodeServer",28,LIGHT,0);
         brand.setTypeface(Typeface.DEFAULT_BOLD);
         brand.setGravity(android.view.Gravity.CENTER_VERTICAL);
         android.graphics.drawable.Drawable logo = getDrawable(R.drawable.launcher_macdroid);
@@ -84,8 +85,8 @@ public class HomeActivity extends Activity {
                 v -> startActivity(new Intent(this,MainActivity.class)));
         line("BUILD SERVER",13,MINT,30).setLetterSpacing(.12f);
         boolean xcode = new File(home,"root/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild").isFile();
-        line(xcode ? "Xcode found · Check with the CLI" : "Xcode missing",20,LIGHT,5);
-        line("Connect via USB or wireless ADB. Run macdroid status on your Mac to check the connection. Xcode and SDKs are required separately.",15,GRAY,8);
+        line(xcode ? "Xcode found · Check with the CLI" : "Prepare Xcode in the Mac guest",20,LIGHT,5);
+        line("Control remote build jobs from your Mac over USB or wireless ADB. Run macdroid status to check the connection and guest readiness.",15,GRAY,8);
         File jobs = new File(getFilesDir(),"inbox");
         String[] list = jobs.list((dir,name) -> name.matches("[a-f0-9]{32}"));
         line("Uploaded projects   "+(list == null ? 0 : list.length),15,LIGHT,14);
@@ -99,6 +100,6 @@ public class HomeActivity extends Activity {
             catch (android.content.ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
         });
         button("Refresh status",false,v -> recreate());
-        line("MacDroid 0.3\nGPL-3.0-or-later",12,GRAY,28);
+        line("MacDroid - XcodeServer 1.0.0\nGPL-3.0-or-later",12,GRAY,28);
     }
 }
