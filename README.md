@@ -62,7 +62,7 @@ JOB=$(./tools/cli/macdroid upload "/path/to/App.xcworkspace")
 ./tools/cli/macdroid download "$JOB"
 ```
 
-Use `-s SERIAL` to choose a device when more than one ADB target is connected. Use `archive` for the project-configured archive workflow, or `cancel JOB` from another terminal to stop a running job. Add `--demo` to an action to exercise it against fixture data; demo output is explicitly marked as simulation.
+Use `-s SERIAL` to choose a device when more than one ADB target is connected. The current transport requires ADB, whether USB or Android Wireless Debugging; an authenticated network server for LAN and VPN access is planned and is not implemented yet. Use `archive` for the project-configured archive workflow, or `cancel JOB` from another terminal to stop a running job. Add `--demo` to an action to exercise it against fixture data; demo output is explicitly marked as simulation. See [network access design](docs/architecture/network-access.md).
 
 ## Development and verification
 

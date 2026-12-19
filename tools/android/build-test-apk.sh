@@ -1,0 +1,48 @@
+#!/bin/bash
+# Copyright (c) 2026 Tarek Wasfy
+set -euo pipefail
+repo_root=$(cd "$(dirname "$0")/../.." && pwd)
+sdk_work="${SDK_WORK:?Set SDK_WORK to the external Android/JDK build workspace}"
+upstream_archive="${UPSTREAM_ARCHIVE:?Set UPSTREAM_ARCHIVE to the pinned iDroid v0.10 source archive}"
+key_dir="${KEY_DIR:?Set KEY_DIR to the existing private MacDroid signing-key directory}"
+for path in "$sdk_work/android-16/aapt2" "$sdk_work/android-16/zipalign" \
+            "$sdk_work/android-16/lib/d8.jar" "$sdk_work/android-16/lib/apksigner.jar" \
+            "$sdk_work/android-37.0/android.jar" "$sdk_work/base.apk" \
+            "$upstream_archive" "$key_dir/macdroid.jks" "$key_dir/pass"; do
+    [[ -e "$path" ]] || { echo "Missing required input: $path" >&2; exit 2; }
+done
+echo 'fe09ed677e39ade857a7fcdc4a50fac3e3dc64bb1caf2463c54512341d35998c  '"$sdk_work/base.apk" | shasum -a 256 -c -
+echo 'a8982624f8da6a81438487cfbbbec3ca5eb22d045c5250791803446433123c92  '"$upstream_archive" | shasum -a 256 -c -
+export JAVA_HOME
+JAVA_HOME=$(echo "$sdk_work"/jdk-17*/Contents/Home)
+export PATH="$JAVA_HOME/bin:$PATH"
+build=$(mktemp -d "$sdk_work/build-test.XXXXXX")
+trap 'rm -rf "$build"' EXIT
+cd "$build"
+tar xzf "$upstream_archive" --strip-components 1 --include '*/app/*'
+python3 "$repo_root/tools/android/prepare.py" "$repo_root"
+mkdir classes hidden dex gen
+"$sdk_work/android-16/aapt2" compile --dir app/res -o res.zip
+"$sdk_work/android-16/aapt2" link --rename-manifest-package dev.macdroid.s21 -o app.apk \
+    -I "$sdk_work/android-37.0/android.jar" --manifest app/AndroidManifest.xml --java gen \
+    --version-code 4 --version-name 1.0.0-test res.zip
+javac --release 8 -cp "$sdk_work/android-37.0/android.jar" -d hidden $(find app/hidden-api -name '*.java')
+javac --release 8 -cp "$sdk_work/android-37.0/android.jar:hidden:app/libs/runtime/*" \
+    -d classes $(find app/src gen -name '*.java')
+find classes -name '*.class' > dex.txt
+ls app/libs/runtime/*.jar >> dex.txt
+java -cp "$sdk_work/android-16/lib/d8.jar" com.android.tools.r8.D8 \
+    --lib "$sdk_work/android-37.0/android.jar" --min-api 26 --output dex @dex.txt
+unzip -qo "$sdk_work/base.apk" 'assets/*' 'lib/*'
+zip -qr app.apk assets lib
+zip -qj app.apk dex/classes.dex
+"$sdk_work/android-16/zipalign" -f 4 app.apk aligned.apk
+java -jar "$sdk_work/android-16/lib/apksigner.jar" sign \
+    --ks "$key_dir/macdroid.jks" --ks-pass "file:$key_dir/pass" \
+    --out MacDroid-1.0.0-test.apk aligned.apk
+java -jar "$sdk_work/android-16/lib/apksigner.jar" verify --verbose MacDroid-1.0.0-test.apk
+"$sdk_work/android-16/aapt2" dump badging MacDroid-1.0.0-test.apk | sed -n '1p'
+mkdir -p "$repo_root/outputs"
+cp MacDroid-1.0.0-test.apk "$repo_root/outputs/"
+echo "Private S21 test APK: $repo_root/outputs/MacDroid-1.0.0-test.apk"
+echo 'No AAB or release artifact was created.'

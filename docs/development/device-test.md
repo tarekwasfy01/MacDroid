@@ -19,17 +19,17 @@ ADB="/path/to/platform-tools/adb" ANDROID_SERIAL="DEVICE-SERIAL" \
 
 The preflight is read-only. It prints the model, Android version, user, free `/data`, installed app versions, provider availability, and smoke-project location. Do not start a firmware download unless the phone has the actual free storage the installer reports.
 
-## 2. Try the currently installed app
+## 2. Try the currently installed test app
 
-Open MacDroid from the S21 and check the home screen and interactive **Mac VM** / **XcodeServer** selection. The currently installed MacDroid 0.2 does not contain the new build provider, so its CLI provider test is expected to report that the provider is unavailable. This is a useful baseline for checking the app launch and device UI, but it does not exercise current source changes.
+Open MacDroid from the S21 and check the home screen and interactive **Mac VM** / **XcodeServer** selection. The installed `1.0.0-test` package includes the current source, mode selection, and ADB build provider.
 
 ## 3. Test the current source build
 
-An updated install needs a newly built APK. The configured 1.0.0 package uses version code 4, above the installed app's code 3. The existing private MacDroid signing key matches the installed MacDroid APK certificate, so an update can preserve the app and its private data. The separate upstream iDroid app uses a different signer and remains installed as a distinct package.
+The private `1.0.0-test` APK uses version code 4 and the existing MacDroid signing key, updating version 0.2 in place while preserving MacDroid's private data. The separate upstream iDroid app remains installed as a distinct package.
 
-The Android source tree compiles and the local Android packaging inputs pass `tools/android/build-preflight.sh`. The packaging script still stops before packaging unless it receives evidence of a real Xcode 27 build on the target. `docs/development/release.md` records that gate. No debug/test APK has been generated as part of this preparation.
+The Android source tree compiles and the local Android packaging inputs pass `tools/android/build-preflight.sh`. A private test-only APK was built and installed at the user's request. No AAB or release package was created. The regular APK/AAB release script still requires evidence of a real Xcode 27 build on the target; see `docs/development/release.md`.
 
-Once an authorized test APK is available, the short UI pass is:
+The short UI pass is:
 
 1. Install/update MacDroid and launch it.
 2. Select **Mac VM**, confirm it stays selected after closing and reopening the app, and verify the setup/guest action remains available.

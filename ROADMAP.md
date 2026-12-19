@@ -6,12 +6,14 @@
 - [x] Galaxy S21 read-only preflight, pinned Android packaging inputs, and a documented hands-on test checklist
 - [x] Compile the full adapted Android Java source tree and exercise the smoke project through the remote-job simulation
 - [x] ADB CLI for Mac, project transfer, remote job control, logs, cancellation, and artifact retrieval
+- [ ] Authenticated network server and Mac CLI transport for all remote job functions over LAN and owner-managed VPN; retain ADB over USB/Wi-Fi as a supported transport
 - [x] Build queue, isolated job workspaces, result handling, and end-to-end simulation fixture
 - [x] Cross-SDK smoke project for Swift, Objective-C, asset catalogs, Metal, and archive requests
 - [x] Read-only XcodeServer profile report for firmware pruning, headless launch, simulator targets, and storage
 - [x] Research notes, architecture guide, development instructions, and organized upstream notices
 - [ ] Integrate and validate the Android provider and UI on the Galaxy S21
 - [ ] Prepare the dedicated macOS guest and validate resource requirements
+- [ ] Measure peak firmware-install storage and reduce temporary footprint safely before revising the free-space threshold
 - [ ] Evaluate real USB-C external-volume support for guest firmware and build data; retain accurate free-space checks until the storage path is verified
 - [ ] Run real Xcode 27 checks for tool startup and SDK builds on the target
 - [ ] Validate archives, export, signing, and artifact retrieval

@@ -14,6 +14,8 @@ This verifies the Mac CLI and Java build engine against the local ADB fixture. T
 
 `tools/android/build-preflight.sh` validates packaging inputs without producing an app. `tools/android/build.sh` packages the Android app outside the repository. It expects `SDK_WORK` to contain the local JDK 17, Android build tools, Android platform jar, official iDroid `base.apk`, and bundletool. `BUNDLETOOL` points to the pinned bundletool jar; `KEY_DIR` points to a private persistent Android signing-key directory. The script checks required input hashes and writes outputs under `outputs/`.
 
+For an explicitly requested private S21 test, `tools/android/build-test-apk.sh` builds and signs only `outputs/MacDroid-1.0.0-test.apk` with version code 4. It does not create an AAB; it is separate from the release packaging path.
+
 The iDroid v0.10 source archive is supplied locally using `UPSTREAM_ARCHIVE`; see [upstream source instructions](../../upstream/iDroid/README.md). Never commit the archive, signing keys, Apple software, or generated packages.
 
 ## Android integration checks
