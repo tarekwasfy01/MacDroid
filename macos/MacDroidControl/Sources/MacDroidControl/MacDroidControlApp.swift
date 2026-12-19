@@ -76,6 +76,7 @@ final class ControlModel: ObservableObject {
         output = "Running: macdroid \((prefix + [action] + arguments).joined(separator: " "))\n"
         let executable = cliPath
         let command = prefix + [action] + arguments
+        let withholdOutput = ["server-start", "network-start", "network-info"].contains(action)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result: (String, Int32)
             do {
@@ -87,18 +88,34 @@ final class ControlModel: ObservableObject {
                 process.standardOutput = pipe
                 process.standardError = pipe
                 try process.run()
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                var captured = Data()
+                while let data = try pipe.fileHandleForReading.read(upToCount: 8192), !data.isEmpty {
+                    if captured.count < 262_144 {
+                        captured.append(data.prefix(262_144 - captured.count))
+                    }
+                    if !withholdOutput {
+                        let chunk = String(decoding: data, as: UTF8.self)
+                        DispatchQueue.main.async { [weak self] in self?.appendLive(chunk) }
+                    }
+                }
                 process.waitUntilExit()
-                result = (String(decoding: data, as: UTF8.self), process.terminationStatus)
+                result = (String(decoding: captured, as: UTF8.self), process.terminationStatus)
             } catch {
                 result = ("Could not run MacDroid CLI: \(error.localizedDescription)", 1)
             }
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.busy = false
-                self.consume(result.0, status: result.1, action: action)
+                self.consume(result.0, status: result.1, action: action, alreadyDisplayed: !withholdOutput)
             }
         }
+    }
+
+    private func appendLive(_ text: String) {
+        guard !text.isEmpty else { return }
+        let safeText = text.replacingOccurrences(of: token, with: token.isEmpty ? "" : "[token stored in Keychain]")
+        output += safeText
+        if output.count > 500_000 { output = String(output.suffix(500_000)) }
     }
 
     func chooseCLI() {
@@ -126,8 +143,8 @@ final class ControlModel: ObservableObject {
         }
     }
 
-    private func consume(_ text: String, status: Int32, action: String) {
-        if action == "server-start" || action == "network-start" {
+    private func consume(_ text: String, status: Int32, action: String, alreadyDisplayed: Bool = false) {
+        if action == "server-start" || action == "network-start" || action == "network-info" {
             for line in text.components(separatedBy: .newlines) {
                 if line.hasPrefix("https://") { serverURL = line.trimmingCharacters(in: .whitespaces) }
                 if line.hasPrefix("Bearer token:") { token = line.replacingOccurrences(of: "Bearer token:", with: "").trimmingCharacters(in: .whitespaces) }
@@ -144,7 +161,8 @@ final class ControlModel: ObservableObject {
         }
         let safeText = text
             .replacingOccurrences(of: token, with: token.isEmpty ? "" : "[token stored in Keychain]")
-        output += safeText + (status == 0 ? "\nFinished successfully.\n" : "\nExited with status \(status).\n")
+        if !alreadyDisplayed { output += safeText }
+        output += status == 0 ? "\nFinished successfully.\n" : "\nExited with status \(status).\n"
     }
 
     private func saveToken(_ value: String) {
