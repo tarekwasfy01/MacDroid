@@ -55,6 +55,8 @@ public class HomeActivity extends Activity {
         setContentView(scroll);
         File home = Device.MAC.home(this);
         boolean installed = Device.MAC.installed(this);
+        File storageOverride = new File(home,"setup-ignore-space");
+        boolean tryWithCurrentStorage = storageOverride.isFile();
         long free = new StatFs(home.getPath()).getAvailableBytes();
         long needed = Setup.storageNeeded(this);
         long missing = Math.max(0,needed-free);
@@ -81,19 +83,35 @@ public class HomeActivity extends Activity {
         line("MAC GUEST",13,MINT,30).setLetterSpacing(.12f);
         line("macOS "+Device.MAC.version,25,LIGHT,5);
         if (!installed) {
-            line(gb(free)+" free  ·  "+gb(needed)+" required",16,LIGHT,14);
+            line(gb(free)+" free  ·  "+gb(needed)+(tryWithCurrentStorage ? " recommended peak" : " peak estimate"),16,LIGHT,14);
             ProgressBar bar = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
             bar.setProgress((int)Math.min(100,100*free/Math.max(1,needed)));
             bar.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));
             column.addView(bar,-1,dp(24));
-            line(missing>0 ? "Free another "+gb(missing)+" to install macOS. Return here when ready." :
-                    "The setup assistant checks your device and guides you through installation.",16,GRAY,4);
+            line(missing>0 ? (tryWithCurrentStorage
+                    ? "Trying with current storage. Downloads can resume; if installation runs out of space, free more and retry."
+                    : "The installer estimates another "+gb(missing)+" may be needed at peak. You can free space or try with current storage.")
+                    : "The setup assistant checks your device and guides you through installation.",16,GRAY,4);
         } else line("System files found",16,MINT,8);
         if (!installed && missing>0) button("Manage storage",true,v -> {
             try { startActivity(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)); }
             catch (android.content.ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
         });
-        button(installed ? "Start Mac" : "Open setup assistant",installed || missing==0,
+        if (!installed && missing>0 && !tryWithCurrentStorage) button("Try with current storage",false,v -> {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Continue with limited storage?")
+                    .setMessage("MacDroid will use the actual free space. Firmware downloads can resume after running out of space. If the install stage runs out of space, it must be retried after freeing more storage and will start that stage again.")
+                    .setNegativeButton("Cancel",null)
+                    .setPositiveButton("Continue",(dialog,which) -> {
+                        try {
+                            storageOverride.createNewFile();
+                            recreate();
+                        } catch (java.io.IOException error) {
+                            Toast.makeText(this,"Could not save the storage choice",Toast.LENGTH_LONG).show();
+                        }
+                    }).show();
+        });
+        button(installed ? "Start Mac" : "Open setup assistant",installed || missing==0 || tryWithCurrentStorage,
                 v -> startActivity(new Intent(this,MainActivity.class)));
         line("XCODE SERVER",13,MINT,30).setLetterSpacing(.12f);
         boolean xcode = new File(home,"root/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild").isFile();

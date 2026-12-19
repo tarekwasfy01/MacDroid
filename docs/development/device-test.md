@@ -23,6 +23,8 @@ The preflight is read-only. It prints the model, Android version, user, free `/d
 
 Open MacDroid from the S21 and check the home screen and interactive **Mac VM** / **XcodeServer** selection. The installed `1.0.0-test` package includes the current source, mode selection, and ADB build provider.
 
+When free storage is below the firmware peak estimate, **Try with current storage** offers an explicit confirmation to bypass the preflight threshold. The app still reports measured free bytes. Firmware downloads resume from saved chunks after a storage-full failure; the firmware install phase currently restarts from its beginning after failure. Do not treat this option as evidence that the full guest and Xcode will fit.
+
 ## 3. Test the current source build
 
 The private `1.0.0-test` APK uses version code 4 and the existing MacDroid signing key, updating version 0.2 in place while preserving MacDroid's private data. The separate upstream iDroid app remains installed as a distinct package.

@@ -6,9 +6,9 @@ The upstream iDroid v0.10 setup computes a real free-space requirement for downl
 
 A sparse image or a fabricated capacity value would change only what the installer reports. It would not reserve blocks or provide somewhere for the firmware and expanded files to go. If the measured peak can be safely lowered, change the downloader/install sequence and calculate peak live bytes from actual files; do not lower the guard by assumption. Later Xcode data and build products need additional real capacity.
 
-## Existing test hook
+## User-selected low-storage attempt
 
-Upstream includes a `setup-ignore-space` marker next to the guest root for testing the setup guide on a device with insufficient storage. It bypasses capacity checks; it does not provision a disk. Keep it confined to disposable UI/workflow tests. Do not enable it for a real firmware download or installation on a device without the required physical space.
+Upstream includes a `setup-ignore-space` marker next to the guest root. MacDroid exposes this as an explicit **Try with current storage** choice after a confirmation that explains the risk. This skips only the preflight threshold; it does not fabricate capacity or reserve space. Downloads are chunked and can resume after `ENOSPC`. The install stage currently starts over after a failure and removes its incomplete staging tree, so after freeing space the user must retry that stage. Keep the actual `StatFs` free-space value visible and report storage errors clearly.
 
 MacDroid's `--demo` mode remains the safe way to test remote build-job flows without launching Apple tools or consuming guest storage.
 
