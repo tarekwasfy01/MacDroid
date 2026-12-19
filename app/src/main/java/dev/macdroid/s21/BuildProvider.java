@@ -107,6 +107,16 @@ public final class BuildProvider extends ContentProvider {
                 });
                 out.write("macOS guest start requested\n".getBytes("UTF-8"));
                 return 0;
+            case "guest-restart":
+                if (engine.demo) throw new IOException("Guest control is unavailable in simulation");
+                if (!Kernel.hasFirmware(getContext())) throw new IOException("macOS firmware is not installed");
+                guestControl.execute(() -> {
+                    Context app=getContext().getApplicationContext();
+                    Kernel.restart(app);
+                    Kernel.boot(app);
+                });
+                out.write("macOS guest restart requested\n".getBytes("UTF-8"));
+                return 0;
             case "guest-stop":
                 if (engine.demo) throw new IOException("Guest control is unavailable in simulation");
                 guestControl.execute(Kernel::shutdown);

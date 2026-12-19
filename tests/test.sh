@@ -12,6 +12,7 @@ echo fixture > "$FIXTURE/source/Demo.xcworkspace/contents.xcworkspacedata"
 touch "$FIXTURE/source/omit.p8"
 javac --release 8 -d "$FIXTURE/classes" app/src/main/java/dev/macdroid/s21/BuildEngine.java app/src/main/java/dev/macdroid/s21/DemoTools.java tests/java/Driver.java
 cli="$PWD/tools/cli/macdroid"
+"$cli" --help | grep -q 'guest-restart'
 cd "$FIXTURE"
 demo() { "$cli" --demo "$@"; }
 driver() { java -cp classes dev.idroid.panel.Driver "$FIXTURE" "$@"; }

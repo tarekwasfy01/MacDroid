@@ -18,6 +18,8 @@ After installing a build containing the current provider and selecting **XcodeSe
 ```sh
 ./tools/cli/macdroid guest-status
 ./tools/cli/macdroid guest-start
+./tools/cli/macdroid guest-restart
+./tools/cli/macdroid guest-stop
 ./tools/cli/macdroid server-profile
 ./tools/cli/macdroid probe
 ./tools/cli/macdroid sdks
@@ -25,7 +27,7 @@ After installing a build containing the current provider and selecting **XcodeSe
 
 `server-profile` reports the macOS root, Xcode binary, applied firmware-pruning stamp, panel setting, simulator-runtime data directories, and available storage. It is a read-only inventory. `probe` verifies the actual Xcode major version, and `sdks` checks the SDK list.
 
-`guest-start` and `guest-stop` call the upstream guest boot/shutdown lifecycle through the authorized provider; `guest-status` reports firmware, guest process state, and Xcode presence. These actions work through either ADB or the authenticated HTTPS RPC after the listener is running. Start the listener itself through ADB using the commands below. The HTTPS API is intended for a private LAN or owner-managed VPN.
+`guest-start`, `guest-restart`, and `guest-stop` call the upstream guest lifecycle through the authorized provider; `guest-status` reports firmware, guest process state, and Xcode presence. These actions work through either ADB or the authenticated HTTPS RPC after the listener is running. Start the listener itself through ADB using the commands below. The HTTPS API is intended for a private LAN or owner-managed VPN.
 
 Manage the HTTPS listener from the Mac over USB or wireless ADB:
 

@@ -2,7 +2,7 @@
 
 ## Current state
 
-MacDroid now includes an opt-in TLS server on port `8765` and a Mac CLI transport that do not require ADB. The app's **Network access** control starts and stops the listener and shows LAN/VPN URLs, a random bearer token, and the SHA-256 certificate pin. The API reuses the app's existing build provider and job engine. The on-device network-server UI and endpoint still need live testing on the Galaxy S21 before this is considered production-ready.
+MacDroid includes an opt-in TLS server on port `8765` and a Mac CLI transport for build and guest control. The app's **Network access** control starts and stops the listener and shows LAN/VPN URLs, a random bearer token, and the SHA-256 certificate pin. ADB remains the recovery path to start or stop the listener when the network is unavailable. The API reuses the app's existing build provider and job engine. The current source still needs live regression testing on the Galaxy S21 before it is considered production-ready.
 
 ## Intended remote transport
 
@@ -16,6 +16,7 @@ Required safeguards before enabling it:
 - Authorize every request, limit upload sizes and concurrent requests, validate paths and project archives, and keep build secrets out of logs.
 - Keep XcodeServer mode gating for real builds; demo requests remain visibly marked as simulation.
 - The Mac CLI accepts `--server`, `--token`, and `--pin` (or `MACDROID_TOKEN` and `MACDROID_CERT_PIN`). All remote operations—project upload, SDK/scheme discovery, resolution, build, archive, cancellation, status/profile, log streaming, and artifact download—use the network API; `-s SERIAL` remains the ADB option.
+- `guest-status`, `guest-start`, `guest-restart`, and `guest-stop` operate the macOS guest through ADB or authenticated HTTPS. `network-status`, `network-start`, and `network-stop` manage the listener over ADB so a stopped listener can be recovered from the Mac.
 
 ## Validation gate
 
