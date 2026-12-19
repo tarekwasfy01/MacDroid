@@ -1,6 +1,6 @@
 # MacDroid Control for macOS
 
-MacDroid Control is a native SwiftUI companion for the XcodeServer CLI. It can start and stop the server, manage the guest, upload projects, inspect schemes, build, archive, export an IPA, browse jobs, retrieve logs/artifacts, clean job storage, cancel builds, and inspect or trim simulator data.
+MacDroid Control is a native SwiftUI companion for the XcodeServer CLI. It can inspect ADB devices, start and stop XcodeServer and the guest, inspect the server/network profile, manage HTTPS pairing, upload projects, inspect schemes and SDKs, probe Xcode, build, archive, export an IPA, browse jobs, retrieve logs/artifacts, clean job storage, cancel builds, and inspect or trim simulator data.
 
 The app invokes the checked-in Mac CLI without a shell. The pairing bearer token is stored in the macOS Keychain; the HTTPS certificate pin and endpoint are stored in the app's preferences. The app does not bundle signing keys or provisioning profiles.
 
@@ -13,9 +13,9 @@ On a Mac with Xcode command line tools and Swift 5.9 or later:
 open "outputs/MacDroid Control.app"
 ```
 
-The app bundles `tools/cli/macdroid`. ADB actions require Android Platform Tools on the Mac and an authorized phone. The first server start requires the Android local-network permission to have been granted once in MacDroid. Select ADB transport to bootstrap the HTTPS server; the app stores the returned pairing token in Keychain and then switches to HTTPS.
+The app bundles `tools/cli/macdroid`. ADB actions require Android Platform Tools on the Mac and an authorized phone. The first server start requires the Android local-network permission to have been granted once in MacDroid. Select ADB transport and use **Start XcodeServer** to bootstrap the HTTPS server; the app stores the returned pairing token in Keychain and switches to HTTPS. In HTTPS mode, the ADB recovery controls remain available for server startup, shutdown, and pairing/network status if the listener is unreachable.
 
-The `trim-simulators` action is destructive and permanently removes installed simulator runtime data. Review the plan before applying it. It keeps Xcode, SDKs, frameworks, and macOS system files.
+The current minimal server profile avoids launching the interactive panel for build workers, prunes selected nonessential launchd jobs during guest preparation, excludes simulator build destinations, and offers `trim-simulators` to remove installed simulator runtime data after an Xcode 27 version check. Review the plan before applying it. The trim action keeps Xcode, SDKs, frameworks, and macOS system files. Broader system-file removal is not enabled because the guest has not passed real Xcode 27 build validation and Xcode relies on system services and frameworks.
 
 ## Limits
 

@@ -201,6 +201,17 @@ struct ControlView: View {
                         TextField("https://phone-ip:8765", text: $model.serverURL)
                         SecureField("Pairing bearer token", text: $model.token)
                         SecureField("SHA-256 certificate pin", text: $model.certificatePin)
+                        HStack {
+                            Button("Server status") { model.run("server-status") }
+                            Button("Start XcodeServer via ADB") { model.run("server-start", network: false) }
+                            Button("Stop XcodeServer via ADB") { model.run("server-stop", network: false) }
+                        }
+                        HStack {
+                            Button("Network status") { model.run("network-status", network: false) }
+                            Button("Network details") { model.run("network-info", network: false) }
+                            Button("Start network via ADB") { model.run("network-start", network: false) }
+                            Button("Stop network via ADB") { model.run("network-stop", network: false) }
+                        }
                     } else {
                         TextField("ADB serial (optional)", text: $model.serial)
                         HStack {
@@ -209,16 +220,17 @@ struct ControlView: View {
                             Button("Server status") { model.run("server-status") }
                             Button("Stop XcodeServer") { model.run("server-stop") }
                         }
+                        HStack {
+                            Button("Network status") { model.run("network-status") }
+                            Button("Network details") { model.run("network-info") }
+                            Button("Start network") { model.run("network-start") }
+                            Button("Stop network") { model.run("network-stop") }
+                            Button("Server profile") { model.run("server-profile") }
+                        }
                     }
                     if model.useNetwork {
                         TextField("ADB serial for recovery", text: $model.serial)
-                        HStack {
-                            Button("Server status") { model.run("server-status") }
-                            Button("Start server") { model.run("server-start") }
-                            Button("Start via ADB") { model.run("server-start", network: false) }
-                            Button("Stop server") { model.run("server-stop") }
-                            Button("Refresh pairing") { model.run("network-info") }
-                        }
+                        Button("Server profile") { model.run("server-profile") }
                     }
                     HStack {
                         Button("Start Mac VM") { model.run("guest-start") }
