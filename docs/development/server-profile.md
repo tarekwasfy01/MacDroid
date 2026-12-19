@@ -27,7 +27,7 @@ After installing a build containing the current provider and selecting **XcodeSe
 
 `server-profile` reports the macOS root, Xcode binary, applied firmware-pruning stamp, panel setting, simulator-runtime data directories, and available storage. It is a read-only inventory. `probe` verifies the actual Xcode major version, and `sdks` checks the SDK list.
 
-`guest-start`, `guest-restart`, and `guest-stop` call the upstream guest lifecycle through the authorized provider; `guest-status` reports firmware, guest process state, and Xcode presence. These actions work through either ADB or the authenticated HTTPS RPC after the listener is running. Start the listener itself through ADB using the commands below. The HTTPS API is intended for a private LAN or owner-managed VPN.
+`guest-start`, `guest-restart`, and `guest-stop` call the upstream guest lifecycle through the authorized provider; `guest-status` reports firmware, guest process state, and Xcode presence. These actions work through either ADB or the authenticated HTTPS RPC after the listener is running. The interactive desktop is separate from build execution: Xcode workers start on demand with the panel disabled, so `server-start` does not boot the desktop. The HTTPS API is intended for a private LAN or owner-managed VPN.
 
 Manage the HTTPS listener from the Mac over USB or wireless ADB:
 
@@ -41,7 +41,7 @@ Manage the HTTPS listener from the Mac over USB or wireless ADB:
 ./tools/cli/macdroid server-stop
 ```
 
-Starting from a stopped state requires ADB because the HTTPS listener cannot receive its own start request. `network-start` and `server-start` print the pairing URL, bearer token, and certificate pin; `network-info` prints them again while the service is running. On Android 16 and newer, grant MacDroid Local network access once in the app before using the Mac command. Save the token locally and keep it private. When the listener is available, `server-start`, `server-status`, and `server-stop` also work over the authenticated network connection.
+Starting from a stopped state requires ADB because the HTTPS listener cannot receive its own start request. `network-start` and `server-start` print the pairing URL, bearer token, and certificate pin; `network-info` prints them again while the service is running. On Android 16 and newer, grant MacDroid Local network access once in the app before using the Mac command. Save the token locally and keep it private. `server-stop` cancels active builds, stops any interactive guest session, then closes the listener after the response returns. When the listener is available, server lifecycle commands also work over authenticated HTTPS.
 
 ## Test order for both modes
 

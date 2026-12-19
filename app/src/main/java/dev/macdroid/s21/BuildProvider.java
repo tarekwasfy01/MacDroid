@@ -132,9 +132,10 @@ public final class BuildProvider extends ContentProvider {
                 JSONObject server = new JSONObject();
                 server.put("mode",serverMode() ? "xcode_server" : "mac_vm");
                 server.put("network",NetworkBuildService.isRunning(getContext()));
-                server.put("guest",Kernel.panelAnswers(getContext()) ? "running" : "stopped");
-                server.put("firmware",Kernel.hasFirmware(getContext()));
+                server.put("interactiveGuest",Kernel.panelAnswers(getContext()) ? "running" : "stopped");
+                server.put("macOSRoot",new File(engine.root,"sbin/launchd").isFile());
                 server.put("xcodebuild",new File(engine.root,BuildEngine.TOOL).isFile());
+                server.put("activeBuilds",engine.activeTasks());
                 out.write(server.toString().getBytes("UTF-8"));
                 return 0;
             case "server-start":
@@ -145,14 +146,14 @@ public final class BuildProvider extends ContentProvider {
                                 android.content.pm.PackageManager.PERMISSION_GRANTED)
                     throw new IOException("Grant MacDroid Local network access once in the app before starting the server from the Mac");
                 String pairing=startNetworkAndGetPairingInfo();
-                guestControl.execute(() -> Kernel.boot(getContext().getApplicationContext()));
-                out.write(("XcodeServer and macOS guest start requested\n"+pairing+"\n")
+                out.write(("XcodeServer started; headless build workers start on demand\n"+pairing+"\n")
                         .getBytes("UTF-8"));
                 return 0;
             case "server-stop":
                 if (engine.demo) throw new IOException("Server control is unavailable in simulation");
                 Context app=getContext().getApplicationContext();
                 guestControl.execute(() -> {
+                    real.cancelAll();
                     Kernel.shutdown();
                     new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
                             () -> NetworkBuildService.stop(app),2000);

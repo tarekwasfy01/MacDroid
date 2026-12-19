@@ -135,6 +135,14 @@ final class BuildEngine {
         return true;
     }
 
+    int cancelAll() {
+        int count=tasks.size();
+        for (Task task:tasks.values()) task.cancel();
+        return count;
+    }
+
+    int activeTasks() { return tasks.size(); }
+
     private int invoke(Task task, File scratch, List<String> args, OutputStream out,
                        ByteArrayOutputStream capture) throws Exception {
         if (demo) return DemoTools.invoke(task,root,args,out,capture);
