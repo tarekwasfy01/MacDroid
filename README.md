@@ -84,7 +84,7 @@ Place an `ExportOptions.plist` beside the uploaded project in its source folder 
 
 For optional storage trimming, inspect `trim-plan` first. `trim-simulators` checks the guest's Xcode 27 version before deleting only installed CoreSimulator runtime data and volumes. It leaves Xcode, SDKs, macOS system files, and frameworks intact; simulator build destinations are already disabled.
 
-Use `-s SERIAL` to choose a device when more than one ADB target is connected. With ADB attached, `server-start` starts the network endpoint and returns pairing credentials. Xcode build workers start headlessly on demand; `guest-start` launches the interactive Mac VM separately. `server-stop` cancels active builds, shuts down any guest session, then stops the endpoint. Save the token and certificate pin locally and keep them private:
+Use `-s SERIAL` to choose a device when more than one ADB target is connected. With ADB attached, `server-start` selects XcodeServer mode, starts the network endpoint, and returns pairing credentials—no mode-selection tap is needed. Xcode build workers start headlessly on demand; `guest-start` launches the interactive Mac VM separately. `server-stop` cancels active builds, shuts down any guest session, then stops the endpoint. Save the token and certificate pin locally and keep them private:
 
 ```sh
 MACDROID_TOKEN="<pairing-token>" MACDROID_CERT_PIN="<sha256-pin>" \

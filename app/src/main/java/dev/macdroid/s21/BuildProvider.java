@@ -10,6 +10,7 @@ import android.os.ParcelFileDescriptor;
 import android.util.Base64;
 import org.json.JSONObject;
 import java.io.*;
+import java.util.Arrays;
 import java.util.concurrent.*;
 import java.nio.file.*;
 
@@ -91,7 +92,13 @@ public final class BuildProvider extends ContentProvider {
         BuildEngine engine = req.optBoolean("demo",false) ? simulation : real;
         String action = req.getString("action");
         String id = req.optString("id");
-        if (!engine.demo && !"status".equals(action) && !serverMode()) {
+        if (!engine.demo && "server-start".equals(action))
+            getContext().getSharedPreferences("macdroid",Context.MODE_PRIVATE).edit()
+                    .putString("mode","xcode_server").apply();
+        boolean modeIndependent=Arrays.asList("status","server-status","server-start","server-stop",
+                "network-status","network-stop","network-info","guest-status","guest-start",
+                "guest-restart","guest-stop").contains(action);
+        if (!engine.demo && !modeIndependent && !serverMode()) {
             out.write("Select XcodeServer mode in MacDroid before starting remote jobs.\n".getBytes("UTF-8"));
             return 77;
         }

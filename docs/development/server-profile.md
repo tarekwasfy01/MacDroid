@@ -13,7 +13,7 @@ This keeps the interactive Mac VM mode available while offering a low-overhead r
 
 ## Inspect the profile from the Mac
 
-After installing a build containing the current provider and selecting **XcodeServer** in MacDroid, connect over ADB and run:
+After installing a build containing the current provider, connect over ADB and run:
 
 ```sh
 ./tools/cli/macdroid guest-status
@@ -27,7 +27,7 @@ After installing a build containing the current provider and selecting **XcodeSe
 
 `server-profile` reports the macOS root, Xcode binary, applied firmware-pruning stamp, panel setting, simulator-runtime data directories, and available storage. It is a read-only inventory. `probe` verifies the actual Xcode major version, and `sdks` checks the SDK list.
 
-`guest-start`, `guest-restart`, and `guest-stop` call the upstream guest lifecycle through the authorized provider; `guest-status` reports firmware, guest process state, and Xcode presence. These actions work through either ADB or the authenticated HTTPS RPC after the listener is running. The interactive desktop is separate from build execution: Xcode workers start on demand with the panel disabled, so `server-start` does not boot the desktop. The HTTPS API is intended for a private LAN or owner-managed VPN.
+`server-start` selects XcodeServer mode automatically, starts the HTTPS listener, and returns pairing details; it can bootstrap from either Mac VM or XcodeServer selection. `guest-start`, `guest-restart`, and `guest-stop` call the upstream guest lifecycle through the authorized provider; `guest-status` reports firmware, guest process state, and Xcode presence. These actions work through either ADB or authenticated HTTPS after the listener is running. The interactive desktop is separate from build execution: Xcode workers start on demand with the panel disabled, so `server-start` does not boot the desktop. The HTTPS API is intended for a private LAN or owner-managed VPN.
 
 Manage the HTTPS listener from the Mac over USB or wireless ADB:
 
