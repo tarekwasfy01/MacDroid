@@ -118,6 +118,10 @@ public final class BuildProvider extends ContentProvider {
                 return 0;
             case "network-start":
                 if (engine.demo) throw new IOException("Network server control is unavailable in simulation");
+                if (android.os.Build.VERSION.SDK_INT>=36 &&
+                        getContext().checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=
+                                android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    throw new IOException("Grant MacDroid Local network access once in the app before starting the server from the Mac");
                 NetworkBuildService.start(getContext());
                 out.write("Network server start requested\n".getBytes("UTF-8"));
                 return 0;

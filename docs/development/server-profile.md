@@ -36,7 +36,7 @@ Manage the HTTPS listener from the Mac over USB or wireless ADB:
 ./tools/cli/macdroid guest-stop
 ```
 
-Starting requires ADB because a stopped HTTPS listener cannot receive its own start request. After it starts, use the displayed pairing credentials for normal build control over the network.
+Starting requires ADB because a stopped HTTPS listener cannot receive its own start request. On Android 16 and newer, grant MacDroid Local network access once in the app before using the Mac command. After it starts, use the displayed pairing credentials for normal build control over the network.
 
 ## Test order for both modes
 
