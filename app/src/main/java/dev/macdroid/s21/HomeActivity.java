@@ -19,6 +19,7 @@ import java.io.File;
 import java.util.Locale;
 
 public class HomeActivity extends Activity {
+    private static final int REQUEST_NETWORK_ACCESS=7301;
     private LinearLayout column;
     private ProgressBar transferBar, transferSpinner;
     private TextView transferText, transferDetail, installAction;
@@ -149,6 +150,7 @@ public class HomeActivity extends Activity {
             try { startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
             catch (android.content.ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
         });
+        button("Network access",false,v -> showNetworkAccess());
         button("Refresh status",false,v -> recreate());
         button("Check for updates",false,v -> {
             Toast.makeText(this,"Checking GitHub releases…",Toast.LENGTH_SHORT).show();
@@ -213,6 +215,56 @@ public class HomeActivity extends Activity {
         } catch (RuntimeException error) {
             Toast.makeText(this,"Could not start the firmware download: "+error.getMessage(),Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void showNetworkAccess() {
+        if (!NetworkBuildService.isRunning(this)) {
+            new android.app.AlertDialog.Builder(this).setTitle("Start MacDroid network server?")
+                    .setMessage("Starts an authenticated HTTPS job endpoint on this phone. Connect from the same LAN or an owner-managed VPN. Do not expose the port directly to the public internet.")
+                    .setNegativeButton("Cancel",null)
+                    .setPositiveButton("Start server",(dialog,which) -> {
+                        if (Build.VERSION.SDK_INT>=36 && checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                            requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"},REQUEST_NETWORK_ACCESS);
+                        else startNetworkServer();
+                    }).show();
+        } else showNetworkAccessInfo(false);
+    }
+
+    private void startNetworkServer() {
+        try {
+            NetworkBuildService.start(this);
+            progressHandler.postDelayed(() -> showNetworkAccessInfo(true),1500);
+        } catch (RuntimeException error) {
+            Toast.makeText(this,"Could not start network access: "+error.getMessage(),Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if (requestCode==REQUEST_NETWORK_ACCESS) {
+            if (grantResults.length>0 && grantResults[0]==android.content.pm.PackageManager.PERMISSION_GRANTED) startNetworkServer();
+            else Toast.makeText(this,"Local network permission is required for Network access",Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showNetworkAccessInfo(boolean justStarted) {
+        if (!NetworkBuildService.isRunning(this)) {
+            Toast.makeText(this,"Network server did not start. Check the app log.",Toast.LENGTH_LONG).show();
+            return;
+        }
+        String info=NetworkBuildService.pairingInfo(this);
+        String guide="MacDroid network access for Codex / Mac CLI\n\n"+info+
+                "\n\nSet MACDROID_TOKEN and MACDROID_CERT_PIN from the values above, then run:\n"+
+                "./tools/cli/macdroid --server https://<phone-ip>:8765 status\n\n"+
+                "Use the same options for upload, schemes, resolve, build, archive, cancel, log, and download. Select XcodeServer mode in the app before real build jobs. Keep the token private. Remote access from another network requires the phone and Mac to share a private VPN such as WireGuard or Tailscale.";
+        new android.app.AlertDialog.Builder(this).setTitle(justStarted?"Network server is ready":"Network access")
+                .setMessage(info+"\n\nUse a listed address on the same LAN or VPN. Select XcodeServer mode before real build jobs. The bearer token grants build access; share it only with a trusted Mac/Codex session.")
+                .setNeutralButton("Share Codex guide",(dialog,which) -> {
+                    Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,guide);
+                    startActivity(Intent.createChooser(share,"Share MacDroid connection guide"));
+                })
+                .setNegativeButton("Stop server",(dialog,which) -> NetworkBuildService.stop(this))
+                .setPositiveButton("Done",null).show();
     }
 
     private void refreshTransferProgress() {

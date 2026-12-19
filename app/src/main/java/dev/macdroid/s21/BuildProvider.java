@@ -14,6 +14,7 @@ import java.util.concurrent.*;
 import java.nio.file.*;
 
 public final class BuildProvider extends ContentProvider {
+    private static volatile BuildProvider active;
     private BuildEngine real, simulation;
     private final ExecutorService pool = new ThreadPoolExecutor(0,12,30,TimeUnit.SECONDS,
             new SynchronousQueue<>());
@@ -22,6 +23,7 @@ public final class BuildProvider extends ContentProvider {
                 .getString("mode","mac_vm"));
     }
     @Override public boolean onCreate() {
+        active = this;
         Context c = getContext();
         File loader = new File(c.getApplicationInfo().nativeLibraryDir,"libikernel.so");
         real = new BuildEngine(c.getFilesDir(),loader,false);
@@ -119,6 +121,37 @@ public final class BuildProvider extends ContentProvider {
                 return engine.run(action,id,req.optString("sdk"),req.optString("scheme"),
                         req.optString("configuration","Release"),req.optString("deployment"),out);
         }
+    }
+
+    /** Shared authenticated-network entry point; it reuses the provider's engines and job queue. */
+    static int executeNetwork(JSONObject request,OutputStream output) throws Exception {
+        BuildProvider provider=active;
+        if (provider==null) throw new IOException("Build provider is not ready");
+        return provider.execute(request,output);
+    }
+
+    /** Store a bounded network upload in the same inbox used by the ADB provider. */
+    static void uploadNetwork(String id,InputStream input,long length,boolean demo) throws Exception {
+        BuildProvider provider=active;
+        if (provider==null) throw new IOException("Build provider is not ready");
+        if (!id.matches("[a-f0-9]{32}") || length<1 || length>1024L*1024*1024)
+            throw new IOException("Invalid job ID or project archive size");
+        if (!demo && !provider.serverMode()) throw new IOException("Select XcodeServer mode in MacDroid first");
+        BuildEngine engine=demo?provider.simulation:provider.real;
+        File directory=engine.job(id);
+        Files.createDirectories(engine.inbox.toPath());
+        File zip=new File(engine.inbox,id+".zip");
+        if (directory.exists() || !zip.createNewFile()) throw new IOException("Job already exists");
+        boolean complete=false;
+        try (OutputStream out=new FileOutputStream(zip)) {
+            byte[] buffer=new byte[65536]; long remaining=length;
+            while (remaining>0) {
+                int n=input.read(buffer,0,(int)Math.min(buffer.length,remaining));
+                if (n<0) throw new EOFException("Project upload ended early");
+                out.write(buffer,0,n); remaining-=n;
+            }
+            complete=true;
+        } finally { if (!complete) zip.delete(); }
     }
 
     @Override public String getType(Uri uri) { return "application/octet-stream"; }

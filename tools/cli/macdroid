@@ -4,10 +4,12 @@
 import argparse
 import base64
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
 import re
+import ssl
 import subprocess as sp
 import sys
 import tempfile
@@ -25,20 +27,82 @@ parser.add_argument('--sdk',choices=['iphoneos','macosx'],default='iphoneos')
 parser.add_argument('--configuration',default='Release')
 parser.add_argument('--deployment',default='')
 parser.add_argument('--root',type=Path)
+parser.add_argument('--server',help='Paired MacDroid HTTPS server URL (LAN or private VPN)')
+parser.add_argument('--token',default=os.environ.get('MACDROID_TOKEN'),help='Pairing bearer token; prefer MACDROID_TOKEN')
+parser.add_argument('--pin',default=os.environ.get('MACDROID_CERT_PIN'),help='SHA-256 certificate pin; prefer MACDROID_CERT_PIN')
 args = parser.parse_args()
 adb = [os.environ.get('ADB','adb')]
 if args.serial:
     adb.extend(['-s',args.serial])
 if args.action=='devices':
+    if args.server: parser.error('devices is an ADB-only action')
     sys.exit(sp.call(adb+['devices','-l']))
 if args.action=='open':
+    if args.server: parser.error('open is an ADB-only action')
     sys.exit(sp.call(adb+['shell','am','start','-n','dev.macdroid.s21/dev.idroid.panel.HomeActivity']))
+if args.server and (not args.token or not args.pin):
+    parser.error('--server requires --token and --pin (or MACDROID_TOKEN and MACDROID_CERT_PIN)')
 if args.demo:
     print('SIMULATION · test fixtures only',file=sys.stderr)
 authority = 'content://dev.macdroid.s21.build/'
 transport = adb+['shell','-T','content']
 request = dict(action=args.action,id=args.item or '',scheme=args.scheme,sdk=args.sdk,
                configuration=args.configuration,deployment=args.deployment,demo=args.demo)
+
+def network_connection():
+    from urllib.parse import urlsplit
+    target=urlsplit(args.server)
+    if target.scheme!='https' or not target.hostname or target.path not in ('','/'):
+        parser.error('--server must be an HTTPS origin such as https://192.168.1.20:8765')
+    conn=http.client.HTTPSConnection(target.hostname,target.port or 443,timeout=300,
+            context=ssl._create_unverified_context())
+    conn.connect()
+    cert=conn.sock.getpeercert(binary_form=True)
+    actual=hashlib.sha256(cert).hexdigest().upper()
+    expected=re.sub('[^0-9A-Fa-f]','',args.pin).upper()
+    if len(expected)!=64 or actual!=expected:
+        conn.close()
+        raise SystemExit('TLS certificate pin mismatch; check the phone pairing screen.')
+    return conn,target
+
+def network_upload(job,temp):
+    conn,target=network_connection()
+    temp.seek(0,os.SEEK_END); size=temp.tell(); temp.seek(0)
+    route='/demo-upload/' if args.demo else '/upload/'
+    conn.putrequest('PUT',route+job)
+    conn.putheader('Authorization','Bearer '+args.token)
+    conn.putheader('Content-Type','application/zip')
+    conn.putheader('Content-Length',str(size))
+    conn.endheaders()
+    while True:
+        block=temp.read(65536)
+        if not block: break
+        conn.send(block)
+    response=conn.getresponse(); body=response.read(); status=response.status; conn.close()
+    if status!=201: raise SystemExit('Network upload failed: '+body.decode(errors='replace'))
+
+def network_receive(output):
+    conn,target=network_connection()
+    conn.request('POST','/rpc',body=json.dumps(request).encode(),headers={
+        'Authorization':'Bearer '+args.token,'Content-Type':'application/json'})
+    response=conn.getresponse()
+    if response.status!=200:
+        message=response.read().decode(errors='replace'); conn.close()
+        raise SystemExit('Network request failed: '+message)
+    tail=b''
+    while True:
+        block=response.read(65536)
+        if not block: break
+        tail+=block
+        if len(tail)>40:
+            output.write(tail[:-40]); output.flush(); tail=tail[-40:]
+    conn.close()
+    match=re.search(rb'\nMACDROID_EXIT=(\d+)\n\Z',tail)
+    if not match:
+        sys.stderr.buffer.write(tail)
+        raise SystemExit('Incomplete MacDroid network response.')
+    output.write(tail[:match.start()])
+    return int(match.group(1))
 
 def upload():
     if not args.item:
@@ -71,11 +135,16 @@ def upload():
         for block in iter(lambda: temp.read(65536),b''):
             sha.update(block)
         temp.seek(0)
-        endpoint = authority+('demo-upload/' if args.demo else 'upload/')+job
-        sp.run(transport+['write','--uri',endpoint,'--user','0'],stdin=temp,check=True)
+        if args.server:
+            network_upload(job,temp)
+        else:
+            endpoint = authority+('demo-upload/' if args.demo else 'upload/')+job
+            sp.run(transport+['write','--uri',endpoint,'--user','0'],stdin=temp,check=True)
     request.update(action='commit',id=job,project=project,sha256=sha.hexdigest())
 
 def receive(output):
+    if args.server:
+        return network_receive(output)
     payload = base64.urlsafe_b64encode(json.dumps(request).encode()).decode().rstrip('=')
     cmd = transport+['read','--uri',authority+'rpc/'+payload,'--user','0']
     tail = b''

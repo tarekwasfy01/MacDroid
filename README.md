@@ -1,6 +1,6 @@
 # MacDroid - XcodeServer
 
-**An Android Mac VM with an optional remote Xcode build-server mode.** MacDroid lets you use the guest interactively on the phone as a Mac VM, or control build jobs from your Mac over USB or wireless ADB. You can choose the hands-on VM experience or the remote Xcode workflow for the task at hand.
+**An Android Mac VM with an optional remote Xcode build-server mode.** MacDroid lets you use the guest interactively on the phone as a Mac VM, or control build jobs from your Mac over USB/wireless ADB or authenticated HTTPS over LAN/private VPN.
 
 The repository includes the interactive guest launch flow, ADB-facing CLI, project transfer, build-job queue, log and artifact retrieval, Android service integration, and an isolated end-to-end simulation. Both use cases share the Android-hosted guest: open it on the phone for the regular Mac VM, or submit and manage build jobs from the Mac when you want the XcodeServer workflow. The next milestone is validating the guest and real Xcode 27 toolchain on the Galaxy S21.
 
@@ -9,7 +9,7 @@ The repository includes the interactive guest launch flow, ADB-facing CLI, proje
 | Mode | How you use it | What it is for |
 | --- | --- | --- |
 | **Mac VM** | Open MacDroid on Android and start the Mac guest | Use the guest interactively with its on-device interface |
-| **XcodeServer** | Connect from your Mac with `tools/cli/macdroid` over ADB | Upload projects, request builds or archives, watch logs, cancel jobs, and retrieve results |
+| **XcodeServer** | Connect from your Mac with `tools/cli/macdroid` over ADB or the app's paired HTTPS server | Upload projects, request builds or archives, watch logs, cancel jobs, and retrieve results |
 
 Choose the mode in the app before using it. Mac VM is the default and keeps the interactive guest experience available. Selecting XcodeServer enables real remote build requests from the authorized ADB shell; the CLI status command reports the active mode. Demo jobs remain available for workflow simulation. Both modes use the same guest, so XcodeServer adds remote build control without replacing the regular Mac VM experience. Its build worker already runs without the interactive panel and excludes simulator SDK destinations; the profile report describes the current trimming and storage footprint.
 
@@ -27,7 +27,7 @@ Dedicated macOS guest ── Xcode 27 / SDKs ── build outputs
 Mac workstation ◀──────── logs, archives, artifacts ─────┘
 ```
 
-The ADB transport avoids requiring a public network listener on the phone. The client can upload a project, inspect the guest and installed SDKs, resolve schemes, start build or archive jobs, follow logs, cancel jobs, and retrieve results. USB and paired wireless ADB are supported transport modes.
+The authenticated HTTPS transport shares the same project upload, SDK/scheme inspection, resolve, build/archive, logs, cancellation, and artifact download operations as ADB. Start it from **Network access** in the app, then use the displayed URL, bearer token, and certificate pin with `--server`, `--token`, and `--pin` (or `MACDROID_TOKEN` and `MACDROID_CERT_PIN`). For use from another network, connect the phone and Mac to an owner-managed VPN. Do not expose the port directly to the internet. See the [network access guide](docs/architecture/network-access.md).
 
 The home screen shows live firmware download/install progress and offers a confirmed attempt below the estimated storage peak. Firmware download chunks resume after storage errors; a failed firmware install phase restarts after space is freed. The GitHub updater checks the latest release when the repository is publicly readable, and opens the release page for user-confirmed Android installation. This repository is currently private, so automatic release metadata checks require a future authenticated feed or a public release source. In-place updates signed with the same app key preserve Android app data, including the installed guest.
 
@@ -36,7 +36,7 @@ The home screen shows live firmware download/install progress and offers a confi
 | Area | Current state |
 | --- | --- |
 | Interactive Mac VM | Android app installs and launches the on-device Mac guest directly from the home screen |
-| Remote XcodeServer workflow | ADB provider and Mac CLI with project upload, status, SDK and scheme inspection, build/archive requests, logs, cancellation, and downloads |
+| Remote XcodeServer workflow | ADB and authenticated TLS network provider with project upload, status, SDK/scheme inspection, build/archive requests, logs, cancellation, and downloads |
 | Android app identity and English interface | MacDroid branding, custom logo, direct install flow, and MacDroid release-check UI |
 | Job handling | Isolated job workspace, queued workers, output collection, and failure handling |
 | Workflow simulation | Full local fixture path exercises the client-to-job lifecycle without Apple tools |
@@ -64,7 +64,14 @@ JOB=$(./tools/cli/macdroid upload "/path/to/App.xcworkspace")
 ./tools/cli/macdroid download "$JOB"
 ```
 
-Use `-s SERIAL` to choose a device when more than one ADB target is connected. The current transport requires ADB, whether USB or Android Wireless Debugging; an authenticated network server for LAN and VPN access is planned and is not implemented yet. Use `archive` for the project-configured archive workflow, or `cancel JOB` from another terminal to stop a running job. Add `--demo` to an action to exercise it against fixture data; demo output is explicitly marked as simulation. See [network access design](docs/architecture/network-access.md).
+Use `-s SERIAL` to choose a device when more than one ADB target is connected. For the HTTPS server, start **Network access** in the app, then set the token and certificate pin shown there:
+
+```sh
+MACDROID_TOKEN="<pairing-token>" MACDROID_CERT_PIN="<sha256-pin>" \
+  ./tools/cli/macdroid --server "https://<phone-ip>:8765" status
+```
+
+The same options work for `upload`, `schemes`, `resolve`, `build`, `archive`, `cancel`, `log`, and `download`. Use `archive` for the project-configured workflow. Add `--demo` to an action to exercise it against fixture data; demo output is explicitly marked as simulation. Network access is intended for a private LAN or VPN, not a public port-forward.
 
 ## Development and verification
 

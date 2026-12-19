@@ -2,11 +2,11 @@
 
 ## Current state
 
-The Mac-side client currently calls the Android build provider through ADB. This works over USB and Android Wireless Debugging, but the client still requires ADB and Android's exported content provider. There is no standalone MacDroid network server endpoint in the app yet.
+MacDroid now includes an opt-in TLS server on port `8765` and a Mac CLI transport that do not require ADB. The app's **Network access** control starts and stops the listener and shows LAN/VPN URLs, a random bearer token, and the SHA-256 certificate pin. The API reuses the app's existing build provider and job engine. The on-device network-server UI and endpoint still need live testing on the Galaxy S21 before this is considered production-ready.
 
 ## Intended remote transport
 
-Add an opt-in, foreground **network server** mode so a Mac can submit and control jobs directly over a network without ADB. It must support both the local LAN and a private VPN address so an owner can operate the complete service while away from home. Keep the existing ADB transport for setup and recovery. The endpoint must expose the same job operations and use the same `BuildEngine`, queue, job IDs, project filtering, and result format so all transports behave consistently.
+The foreground **network server** supports direct LAN access and private VPN addresses so the owner can operate the complete service while away from home. ADB remains available for setup and recovery. Both transports use the same `BuildEngine`, queue, job IDs, project filtering, and result format.
 
 Required safeguards before enabling it:
 
@@ -15,8 +15,8 @@ Required safeguards before enabling it:
 - Support direct private-LAN access and access over an owner-managed VPN (such as WireGuard or Tailscale). Do not enable router port forwarding or UPnP automatically. A public relay is a separate future option and would require end-to-end encryption, explicit pairing, rate limits, revocation, and a documented relay trust model.
 - Authorize every request, limit upload sizes and concurrent requests, validate paths and project archives, and keep build secrets out of logs.
 - Keep XcodeServer mode gating for real builds; demo requests remain visibly marked as simulation.
-- Make the Mac CLI accept a paired server URL and credential through protected local configuration or environment variables, while preserving `-s SERIAL` for ADB. All existing remote operations—project upload, SDK/scheme discovery, resolution, build, archive, cancellation, status/profile, log streaming, and artifact download—must work over the network API.
+- The Mac CLI accepts `--server`, `--token`, and `--pin` (or `MACDROID_TOKEN` and `MACDROID_CERT_PIN`). All remote operations—project upload, SDK/scheme discovery, resolution, build, archive, cancellation, status/profile, log streaming, and artifact download—use the network API; `-s SERIAL` remains the ADB option.
 
 ## Validation gate
 
-Exercise pairing, reconnects, rejected and revoked clients, project upload, status/profile, SDK/scheme discovery, resolve, build, archive, cancellation, log streaming, and artifact download over both LAN and VPN paths. Test that disabling the server closes the listener and that a network interruption does not corrupt a queued job. Document the threat model before calling remote access production-ready.
+Exercise pairing, reconnects, rejected clients, project upload, status/profile, SDK/scheme discovery, resolve, build, archive, cancellation, log streaming, and artifact download over both LAN and VPN paths. Test that disabling the server closes the listener and that a network interruption does not corrupt a queued job. The current implementation rotates its bearer token each time the server starts; test token revocation and interface changes. Document the threat model before calling remote access production-ready.

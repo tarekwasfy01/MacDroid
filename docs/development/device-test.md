@@ -27,6 +27,8 @@ When free storage is below the firmware peak estimate, **Try with current storag
 
 **Check for updates** is at the bottom of the home screen. It checks GitHub releases automatically at most every six hours and prompts before opening a release. The repository currently remains private; verify the manual browser fallback and do not expect unauthenticated automatic release metadata to work until a public feed or safe sign-in flow exists.
 
+To test remote networking, choose **XcodeServer**, tap **Network access → Start server**, then share the Codex guide. On a paired Mac in the same LAN or VPN, set `MACDROID_TOKEN` and `MACDROID_CERT_PIN` from the phone and run `tools/cli/macdroid --server https://<phone-ip>:8765 status`. Check that a wrong token is rejected, a wrong pin fails before the request, stopping the server closes the port, and project upload/status/log/download work over HTTPS. Do not copy the bearer token into a repository or commit it.
+
 ## 3. Test the current source build
 
 The private `1.0.0-test` APK uses version code 4 and the existing MacDroid signing key, updating version 0.2 in place while preserving MacDroid's private data. The separate upstream iDroid app remains installed as a distinct package.

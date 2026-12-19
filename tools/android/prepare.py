@@ -41,9 +41,12 @@ adaptive.mkdir(exist_ok=True)
 change(manifest,'@drawable/macdroid','@drawable/launcher_macdroid')
 for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java']:
     shutil.copy(authored/name,src)
+shutil.copy(authored/'NetworkBuildService.java',src)
 change(src/'DownloadService.java', '''                        if (!cancelled) installing.run();''', '''                        if (!cancelled && installing.run()) Setup.markDone(this);''')
+change(manifest,'<application','<uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>\n    <application')
 change(manifest,'</application>', '''    <provider android:name=".BuildProvider" android:authorities="dev.macdroid.s21.build"
             android:exported="true" android:grantUriPermissions="false" android:permission="android.permission.DUMP"/>
+    <service android:name=".NetworkBuildService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
     </application>''')
 for pref in ['KEY','GUEST_KEY']:
     change(src/'AppLanguage.java','getString('+pref+', "")','getString('+pref+', "en-US")')
