@@ -143,6 +143,37 @@ final class BuildEngine {
 
     int activeTasks() { return tasks.size(); }
 
+    int listJobs(OutputStream out) throws Exception {
+        File[] entries=inbox.listFiles(File::isDirectory);
+        int count=0;
+        if (entries!=null) for (File entry:entries) {
+            String id=entry.getName();
+            if (!id.matches("[0-9a-f]{32}")) continue;
+            File project=new File(entry,"project"), latestFile=new File(entry,"latest");
+            String projectName=project.isFile()
+                    ? new String(Files.readAllBytes(project.toPath()),StandardCharsets.UTF_8).trim() : "unknown";
+            String latest=latestFile.isFile()
+                    ? new String(Files.readAllBytes(latestFile.toPath()),StandardCharsets.UTF_8).trim() : "none";
+            out.write(("job="+id+" state="+state(id)+" project="+projectName+" latest="+latest+"\n")
+                    .getBytes(StandardCharsets.UTF_8));
+            count++;
+        }
+        out.write(("jobs="+count+" active="+tasks.size()+"\n").getBytes(StandardCharsets.UTF_8));
+        return 0;
+    }
+
+    void clean(String id) throws Exception {
+        File dir=job(id);
+        synchronized (tasks) {
+            if (tasks.containsKey(id)) throw new IOException("Cancel or wait for the job before cleaning it");
+            if (!dir.isDirectory()) throw new IOException("Missing job");
+            File workspace=safe(root,PROJECTS.substring(1)+id);
+            remove(dir);
+            if (Files.exists(workspace.toPath(),LinkOption.NOFOLLOW_LINKS)) remove(workspace);
+            Files.deleteIfExists(new File(inbox,id+".zip").toPath());
+        }
+    }
+
     private int invoke(Task task, File scratch, List<String> args, OutputStream out,
                        ByteArrayOutputStream capture) throws Exception {
         if (demo) return DemoTools.invoke(task,root,args,out,capture);
@@ -263,6 +294,17 @@ final class BuildEngine {
         if (action.equals("server-profile")) return serverProfile(client);
         if (action.equals("trim-plan")) return trimSimulatorData(false,client);
         if (action.equals("trim-simulators")) return trimSimulatorData(true,client);
+        if (action.equals("jobs")) return listJobs(client);
+        if (action.equals("cancel-all")) {
+            int count=cancelAll();
+            client.write(("cancelled="+count+"\n").getBytes(StandardCharsets.UTF_8));
+            return 0;
+        }
+        if (action.equals("clean")) {
+            clean(id);
+            client.write(("cleaned="+id+"\n").getBytes(StandardCharsets.UTF_8));
+            return 0;
+        }
         if (!Arrays.asList("probe","sdks","build","resolve","schemes","archive","export").contains(action))
             throw new IOException("Unknown action");
         boolean global = action.equals("probe") || action.equals("sdks");
@@ -273,7 +315,10 @@ final class BuildEngine {
         Files.createDirectories(files.toPath());
         String key = global ? "probe" : id;
         Task task = new Task();
-        if (tasks.putIfAbsent(key,task) != null) throw new IOException("Job already running");
+        synchronized (tasks) {
+            if (dir != null && !dir.isDirectory()) throw new IOException("Missing job");
+            if (tasks.putIfAbsent(key,task) != null) throw new IOException("Job already running");
+        }
         boolean acquired = false;
         File scratch = null;
         try {

@@ -15,7 +15,7 @@ Required safeguards before enabling it:
 - Support direct private-LAN access and access over an owner-managed VPN (such as WireGuard or Tailscale). Do not enable router port forwarding or UPnP automatically. A public relay is a separate future option and would require end-to-end encryption, explicit pairing, rate limits, revocation, and a documented relay trust model.
 - Authorize every request, limit upload sizes and concurrent requests, validate paths and project archives, and keep build secrets out of logs.
 - Keep XcodeServer mode gating for real builds; demo requests remain visibly marked as simulation.
-- The Mac CLI accepts `--server`, `--token`, and `--pin` (or `MACDROID_TOKEN` and `MACDROID_CERT_PIN`). All remote operations—project upload, SDK/scheme discovery, resolution, build, archive, cancellation, status/profile, log streaming, and artifact download—use the network API; `-s SERIAL` remains the ADB option.
+- The Mac CLI accepts `--server`, `--token`, and `--pin` (or `MACDROID_TOKEN` and `MACDROID_CERT_PIN`). Remote operations include project upload, SDK/scheme discovery, resolution, build/archive/export, job listing, individual or all-job cancellation, cleanup, status/profile, log streaming, and artifact download; `-s SERIAL` remains the ADB option.
 - `guest-status`, `guest-start`, `guest-restart`, and `guest-stop` operate the macOS guest through ADB or authenticated HTTPS. `network-status`, `network-start`, and `network-stop` manage the listener over ADB so a stopped listener can be recovered from the Mac.
 
 ## Validation gate

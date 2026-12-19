@@ -76,9 +76,13 @@ JOB=$(./tools/cli/macdroid upload "/path/to/App.xcworkspace")
 ./tools/cli/macdroid build "$JOB" --scheme App --sdk iphoneos --deployment 17.0
 ./tools/cli/macdroid archive "$JOB" --scheme App --sdk iphoneos --deployment 17.0
 ./tools/cli/macdroid export "$JOB"
+./tools/cli/macdroid jobs
 ./tools/cli/macdroid log "$JOB"
 ./tools/cli/macdroid download "$JOB"
+./tools/cli/macdroid clean "$JOB"
 ```
+
+Use `cancel-all` to stop all active jobs. `clean JOB` deletes that job's uploaded project, derived data, archives, and exported artifacts to reclaim guest storage.
 
 Place an `ExportOptions.plist` beside the uploaded project in its source folder for IPA export. The archive must already exist for that job. Distribution signing requires the matching Apple signing identity and provisioning profile to be installed in the guest; MacDroid does not package or transmit private signing keys. Export is local only and rejects an Apple upload destination.
 
@@ -91,7 +95,7 @@ MACDROID_TOKEN="<pairing-token>" MACDROID_CERT_PIN="<sha256-pin>" \
   ./tools/cli/macdroid --server "https://<phone-ip>:8765" status
 ```
 
-The same options work for `upload`, `schemes`, `resolve`, `build`, `archive`, `export`, `cancel`, `log`, and `download`. Add `--demo` to an action to exercise it against fixture data; demo output is explicitly marked as simulation. Network access is intended for a private LAN or VPN, not a public port-forward.
+The same options work for `upload`, `schemes`, `resolve`, `build`, `archive`, `export`, `jobs`, `cancel`, `cancel-all`, `clean`, `log`, and `download`. Add `--demo` to an action to exercise it against fixture data; demo output is explicitly marked as simulation. Network access is intended for a private LAN or VPN, not a public port-forward.
 
 ## Development and verification
 

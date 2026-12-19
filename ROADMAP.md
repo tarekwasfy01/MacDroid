@@ -14,6 +14,7 @@
 - [x] Start, stop, and inspect the HTTPS build listener from the Mac through authorized USB/wireless ADB
 - [x] Start, restart, stop, and inspect the macOS guest through ADB or authenticated HTTPS RPC
 - [x] Combined headless XcodeServer start/status/stop commands, on-demand build workers, and first-run pairing details returned to the Mac CLI
+- [x] Remote job inventory, cancel-all, and per-job cleanup for guest storage reclamation
 - [x] Live-test S21 HTTPS pairing, certificate pinning, authenticated CLI status, and unauthenticated rejection on the same LAN
 - [x] Build queue, isolated job workspaces, result handling, and end-to-end simulation fixture
 - [x] Cross-SDK smoke project for Swift, Objective-C, asset catalogs, Metal, and archive requests

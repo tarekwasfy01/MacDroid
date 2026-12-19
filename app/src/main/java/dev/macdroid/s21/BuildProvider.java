@@ -206,6 +206,14 @@ public final class BuildProvider extends ContentProvider {
                 out.write(id.getBytes("UTF-8"));
                 return 0;
             case "cancel": return engine.cancel(id) ? 0 : 1;
+            case "cancel-all":
+                out.write(("cancelled="+engine.cancelAll()+"\n").getBytes("UTF-8"));
+                return 0;
+            case "jobs": return engine.listJobs(out);
+            case "clean":
+                engine.clean(id);
+                out.write(("cleaned="+id+"\n").getBytes("UTF-8"));
+                return 0;
             case "log":
                 Files.copy(new File(engine.job(id),"log").toPath(),out);
                 return 0;

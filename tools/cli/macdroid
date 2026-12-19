@@ -20,7 +20,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('-s','--serial')
 parser.add_argument('--demo',action='store_true',help='Run an isolated simulation with test fixtures')
 parser.add_argument('action',choices=['devices','open','status','upload','probe','sdks','schemes',
-                                      'resolve','build','archive','export','cancel','log','download','server-profile',
+                                      'resolve','build','archive','export','cancel','cancel-all','jobs','clean','log','download','server-profile',
                                       'network-status','network-info','network-start','network-stop',
                                       'guest-status','guest-start','guest-restart','guest-stop',
                                       'server-status','server-start','server-stop',
@@ -173,7 +173,7 @@ def receive(output):
 
 if args.action=='upload':
     upload()
-elif args.action not in ('status','probe','sdks','server-profile','network-status','network-info','network-start','network-stop',
+elif args.action not in ('status','probe','sdks','server-profile','network-status','network-info','network-start','network-stop','jobs','cancel-all',
                          'guest-status','guest-start','guest-restart','guest-stop',
                          'server-status','server-start','server-stop','trim-plan','trim-simulators') and not re.fullmatch('[a-f0-9]{32}',request['id']):
     parser.error('Job ID required')

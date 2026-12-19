@@ -16,13 +16,14 @@ cat > "$FIXTURE/source/ExportOptions.plist" <<'PLIST'
 PLIST
 javac --release 8 -d "$FIXTURE/classes" app/src/main/java/dev/macdroid/s21/BuildEngine.java app/src/main/java/dev/macdroid/s21/DemoTools.java tests/java/Driver.java
 cli="$PWD/tools/cli/macdroid"
-"$cli" --help | grep -q 'server-start'
+"$cli" --help | grep -q 'cancel-all'
 cd "$FIXTURE"
 demo() { "$cli" --demo "$@"; }
 driver() { java -cp classes dev.idroid.panel.Driver "$FIXTURE" "$@"; }
 id=$(demo upload "source/Demo App.xcodeproj")
 second=$(demo upload source/Demo.xcworkspace)
 [[ ! -e simulation/inbox/$id/src/omit.p8 ]]
+demo jobs | grep "job=$id"
 demo probe
 demo sdks
 demo server-profile | grep '^profileReady=true'
@@ -58,4 +59,8 @@ demo build "$id" --scheme Fail || rc=$?
 echo 'PASS: failed build cannot publish stale products'
 driver concurrency "$id" "$second"
 driver gates "$id"
+demo cancel-all | grep '^cancelled=0$'
+demo clean "$second"
+[[ ! -e "simulation/inbox/$second" ]]
+[[ ! -e "simulation/mac/root/Users/darwin/MacDroid/$second" ]]
 echo 'PASS: simulated CLI upload, SDKs, schemes, resolve, build, archive, logs and retrieval'
