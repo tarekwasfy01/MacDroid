@@ -6,4 +6,6 @@ The [Galaxy S21 integration snapshot](s21-current-device.md) records the current
 
 The [Galaxy S21 wireless server smoke test](s21-network-smoke.md) records a live HTTPS, certificate-pin, authentication, and CLI status check from the Mac over the same Wi-Fi LAN.
 
+The [Galaxy S21 install storage observation](s21-install-storage-observation.md) records the incomplete firmware install attempt and the loss of wireless ADB before its final outcome could be confirmed.
+
 When device tests are run, add a concise report containing date, app revision, S21 model/build, guest configuration, command, outcome, and artifact checksum. Remove personal identifiers, Wi-Fi addresses, pairing codes, project contents, and credentials before adding evidence. Separate simulated, host-only, device, and real Xcode results explicitly.
