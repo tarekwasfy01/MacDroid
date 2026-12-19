@@ -12,13 +12,13 @@ This verifies the Mac CLI and Java build engine against the local ADB fixture. T
 
 ## Android source packaging inputs
 
-`tools/android/build.sh` packages the Android app outside the repository. It expects `SDK_WORK` to contain the local JDK 17, Android build tools, Android platform jar, official iDroid `base.apk`, and bundletool. `BUNDLETOOL` points to the pinned bundletool jar; `KEY_DIR` points to a private persistent Android signing-key directory. The script checks required input hashes and writes outputs under `outputs/`.
+`tools/android/build-preflight.sh` validates packaging inputs without producing an app. `tools/android/build.sh` packages the Android app outside the repository. It expects `SDK_WORK` to contain the local JDK 17, Android build tools, Android platform jar, official iDroid `base.apk`, and bundletool. `BUNDLETOOL` points to the pinned bundletool jar; `KEY_DIR` points to a private persistent Android signing-key directory. The script checks required input hashes and writes outputs under `outputs/`.
 
 The iDroid v0.10 source archive is supplied locally using `UPSTREAM_ARCHIVE`; see [upstream source instructions](../../upstream/iDroid/README.md). Never commit the archive, signing keys, Apple software, or generated packages.
 
 ## Android integration checks
 
-The target device is the Galaxy S21. Connect through USB debugging or paired wireless debugging, install the app built from this checkout, and choose **Mac VM** or **XcodeServer** in the home screen. Verify that real provider requests are gated until XcodeServer is selected, while status checks and demo jobs remain available in either mode. Then verify caller authorization, UI status, and CLI `status`, `server-profile`, `probe`, and `sdks` output. The headless guest profile and its limits are described in [XcodeServer test profile](server-profile.md). Preserve device build logs with their date, OS build, model, and app revision so they can be compared over time.
+The target device is the Galaxy S21. Start with the read-only [device test checklist](device-test.md) and `tools/android/device-preflight.sh`. Connect through USB debugging or paired wireless debugging, install the app built from this checkout, and choose **Mac VM** or **XcodeServer** in the home screen. Verify that real provider requests are gated until XcodeServer is selected, while status checks and demo jobs remain available in either mode. Then verify caller authorization, UI status, and CLI `status`, `server-profile`, `probe`, and `sdks` output. The headless guest profile and its limits are described in [XcodeServer test profile](server-profile.md). Preserve device build logs with their date, OS build, model, and app revision so they can be compared over time.
 
 ## Xcode guest checks
 

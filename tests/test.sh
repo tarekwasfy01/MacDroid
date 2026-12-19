@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Tarek Wasfy
 set -euo pipefail
 cd "$(dirname "$0")/.."
+REPO_ROOT=$PWD
 export FIXTURE=$(mktemp -d)
 trap 'rm -rf "$FIXTURE"' EXIT
 export ADB="$PWD/tests/adb-fixture"
@@ -28,6 +29,14 @@ demo log "$id" | grep CompileSwift
 demo archive "$second" --scheme Demo --sdk macosx
 demo download "$second"
 tar xOf "SIMULATION-$second.tar.gz" SIMULATION.txt | grep -- '-archivePath'
+smoke=$(demo upload "$REPO_ROOT/fixtures/xcode/SmokeApp.xcodeproj" --root "$REPO_ROOT/fixtures/xcode")
+demo schemes "$smoke"
+demo resolve "$smoke" --scheme MacDroidSmoke --sdk iphoneos
+demo build "$smoke" --scheme MacDroidSmoke --sdk iphoneos --deployment 17.0
+demo build "$smoke" --scheme MacDroidSmoke --sdk macosx --deployment 14.0
+demo archive "$smoke" --scheme MacDroidSmoke --sdk iphoneos --deployment 17.0
+demo download "$smoke"
+tar xOf "SIMULATION-$smoke.tar.gz" SIMULATION.txt | grep -- 'SmokeApp.xcodeproj'
 rc=0
 demo build "$id" --scheme Fail || rc=$?
 [[ $rc == 65 && ! -e simulation/inbox/$id/latest ]]

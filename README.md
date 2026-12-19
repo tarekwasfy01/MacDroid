@@ -72,6 +72,8 @@ Run the workflow simulation with JDK 17, Python 3.9 or later, and `tar`:
 bash tests/test.sh
 ```
 
+For a connected phone, `tools/android/device-preflight.sh` reports the current app/provider and storage state without installing anything. `tools/android/build-preflight.sh` verifies the external Android/JDK inputs without packaging; APK/AAB packaging remains gated on a real Xcode 27 device build.
+
 The test uses a local ADB/Binder fixture and Java job engine. It covers project upload, SDK and scheme discovery, build/archive requests, streamed logs, downloads, failed jobs, cancellation, queue progression, and separation from the real workspace. It does not launch Apple tools or produce a real Xcode build. The recorded fixture transcript is in [simulation evidence](docs/testing/evidence/simulation.log).
 
 The ready-to-upload smoke project at [fixtures/xcode](fixtures/xcode/README.md) covers Swift, Objective-C, asset catalogs, Metal, generic iOS builds, and macOS builds without simulator destinations. See [development setup](docs/development/build.md), the [XcodeServer test profile](docs/development/server-profile.md), [architecture](docs/architecture/overview.md), [research findings](docs/research/README.md), and the [project roadmap](ROADMAP.md).

@@ -38,3 +38,5 @@ The profile intentionally does not delete macOS system apps, frameworks, XPC ser
 ## Smoke-project validation status
 
 The checked-in project structure, shared-scheme XML, and asset-catalog JSON pass local format checks. A host build attempt with Xcode 26.5 stopped before project loading because the Intel Mac's `IDESimulatorFoundation` plug-in required an ARM64e `CoreSimulator` binary. This is a host toolchain mismatch, not a result from the S21 guest. It also shows why the simulator app and runtimes must be distinguished from Xcode's own plug-in/framework dependencies. The fixture still needs to be built by original Xcode 27 inside the prepared guest.
+
+The full Android Java source tree, including the selected modes and profile report, has compiled from the pinned upstream v0.10 tree against Android API 37. The local workflow simulation also exercises the smoke project's upload, scheme lookup, dependency resolution, generic iOS/macOS build requests, archive request, and result download. These are source and protocol checks; neither starts Xcode in the phone's guest.

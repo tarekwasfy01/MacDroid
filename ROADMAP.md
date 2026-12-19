@@ -3,6 +3,8 @@
 - [x] MacDroid - XcodeServer branding, English interface, custom logo, and independent release controls
 - [x] Selectable interactive Mac VM and XcodeServer modes in the app, with remote jobs gated by the selected mode
 - [x] Headless XcodeServer launch settings, simulator-free SDK targets, and profile inspection command
+- [x] Galaxy S21 read-only preflight, pinned Android packaging inputs, and a documented hands-on test checklist
+- [x] Compile the full adapted Android Java source tree and exercise the smoke project through the remote-job simulation
 - [x] ADB CLI for Mac, project transfer, remote job control, logs, cancellation, and artifact retrieval
 - [x] Build queue, isolated job workspaces, result handling, and end-to-end simulation fixture
 - [x] Cross-SDK smoke project for Swift, Objective-C, asset catalogs, Metal, and archive requests
