@@ -163,8 +163,39 @@ final class BuildEngine {
         }
     }
 
+    int serverProfile(OutputStream out) throws Exception {
+        File launchd = new File(root,"sbin/launchd");
+        File xcodebuild = new File(root,TOOL);
+        File pruneStamp = new File(root,"System/Library/xpc/.launchd.pruned");
+        String pruneVersion = pruneStamp.isFile()
+                ? new String(Files.readAllBytes(pruneStamp.toPath()),StandardCharsets.UTF_8).trim() : "missing";
+        List<String> simulatorData = new ArrayList<>();
+        for (String relative : Arrays.asList(
+                "Library/Developer/CoreSimulator/Profiles/Runtimes",
+                "Library/Developer/CoreSimulator/Volumes")) {
+            if (new File(root,relative).isDirectory()) simulatorData.add(relative);
+        }
+        String report = "simulation="+demo+"\n"+
+                "profile=fwprep-trimmed + panel-off + no-simulator-target\n"+
+                "macOSGuestPresent="+launchd.isFile()+"\n"+
+                "xcodebuildPresent="+xcodebuild.isFile()+"\n"+
+                "macOSPruningStamp="+pruneVersion+"\n"+
+                "interactivePanel=false\n"+
+                "loaderPanelPort=0\n"+
+                "simulatorBuilds=false\n"+
+                "simulatorRuntimeDataDirs="+(simulatorData.isEmpty() ? "none" : String.join(",",simulatorData))+"\n"+
+                "activeBuildSlots=1\n"+
+                "compilerJobs=2\n"+
+                "freeBytes="+files.getUsableSpace()+"\n";
+        boolean ready = demo || (launchd.isFile() && xcodebuild.isFile() && pruneVersion.startsWith("mac-"));
+        report += "profileReady="+ready+"\n"+"xcodeVersionVerified=false\n";
+        out.write(report.getBytes(StandardCharsets.UTF_8));
+        return ready ? 0 : 24;
+    }
+
     int run(String action, String id, String sdk, String scheme, String configuration,
             String deployment, OutputStream client) throws Exception {
+        if (action.equals("server-profile")) return serverProfile(client);
         if (!Arrays.asList("probe","sdks","build","resolve","schemes","archive").contains(action))
             throw new IOException("Unknown action");
         boolean global = action.equals("probe") || action.equals("sdks");

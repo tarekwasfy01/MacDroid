@@ -1,0 +1,40 @@
+# XcodeServer test profile
+
+MacDroid prepares the server path as a lightweight execution profile on the same macOS guest used by Mac VM mode. It is not a second, destructive macOS installation.
+
+## What is already minimized
+
+- The pinned iDroid firmware preparation code prunes a set of hardware-specific, cloud, telemetry, and background startup jobs from the macOS launchd configuration. It records the applied revision at `System/Library/xpc/.launchd.pruned`.
+- The Android build worker starts the guest loader with `--panel-port 0`, so remote jobs do not start the interactive panel bridge.
+- The Mac CLI accepts only `iphoneos` and `macosx` SDKs. Builds use generic iOS or macOS destinations, so simulator builds are excluded.
+- The queue runs one remote build at a time; each Xcode invocation uses two compiler jobs to limit memory use on the S21.
+
+This keeps the interactive Mac VM mode available while offering a low-overhead remote build path. System frameworks, launchd, XPC, Foundation, Security, and the Xcode installation remain intact because the real Xcode 27 workload has not yet been validated on the device.
+
+## Inspect the profile from the Mac
+
+After installing a build containing the current provider and selecting **XcodeServer** in MacDroid, connect over ADB and run:
+
+```sh
+./tools/cli/macdroid server-profile
+./tools/cli/macdroid probe
+./tools/cli/macdroid sdks
+```
+
+`server-profile` reports the macOS root, Xcode binary, applied firmware-pruning stamp, panel setting, simulator-runtime data directories, and available storage. It is a read-only inventory. `probe` verifies the actual Xcode major version, and `sdks` checks the SDK list.
+
+## Test order for both modes
+
+1. Select **Mac VM**, prepare the guest, and verify its ordinary interactive launch.
+2. Select **XcodeServer** and verify `server-profile`, `probe`, and `sdks` through ADB.
+3. Upload the small smoke project, resolve its scheme, and build for generic `iphoneos` and `macosx` destinations.
+4. Verify Swift, Objective-C, asset-catalog, and Metal build phases, archive creation, log streaming, cancellation, and artifact download.
+5. Record memory, disk use, build duration, and loader output. Compare the same guest in interactive and panel-off modes.
+
+## Further trimming
+
+The profile intentionally does not delete macOS system apps, frameworks, XPC services, or Xcode contents. Simulator runtimes are reported for later evaluation, while simulator build destinations are already disabled. Any additional removal should be an explicit, reversible step after the real Xcode 27 smoke build confirms which files are optional. This preserves a clear recovery path for both Mac VM and server use.
+
+## Smoke-project validation status
+
+The checked-in project structure, shared-scheme XML, and asset-catalog JSON pass local format checks. A host build attempt with Xcode 26.5 stopped before project loading because the Intel Mac's `IDESimulatorFoundation` plug-in required an ARM64e `CoreSimulator` binary. This is a host toolchain mismatch, not a result from the S21 guest. It also shows why the simulator app and runtimes must be distinguished from Xcode's own plug-in/framework dependencies. The fixture still needs to be built by original Xcode 27 inside the prepared guest.

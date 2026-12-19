@@ -95,6 +95,7 @@ public final class BuildProvider extends ContentProvider {
                 state.put("state",engine.state(id));
                 out.write(state.toString().getBytes("UTF-8"));
                 return 0;
+            case "server-profile": return engine.serverProfile(out);
             case "commit":
                 engine.commit(id,req.getString("project"),req.getString("sha256"));
                 out.write(id.getBytes("UTF-8"));

@@ -1,0 +1,65 @@
+// !$*UTF8*$!
+// Copyright (c) 2026 Tarek Wasfy
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		111111111111111111111101 /* SmokeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222201 /* SmokeApp.swift */; };
+		111111111111111111111102 /* SmokeProbe.m in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222203 /* SmokeProbe.m */; };
+		111111111111111111111103 /* SmokeKernel.metal in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222204 /* SmokeKernel.metal */; };
+		111111111111111111111104 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222205 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		222222222222222222222201 /* SmokeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeApp.swift; sourceTree = "<group>"; };
+		222222222222222222222202 /* SmokeProbe.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SmokeProbe.h; sourceTree = "<group>"; };
+		222222222222222222222203 /* SmokeProbe.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SmokeProbe.m; sourceTree = "<group>"; };
+		222222222222222222222204 /* SmokeKernel.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = SmokeKernel.metal; sourceTree = "<group>"; };
+		222222222222222222222205 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = SmokeApp/Assets.xcassets; sourceTree = "<group>"; };
+		222222222222222222222206 /* SmokeApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SmokeApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		333333333333333333333301 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		444444444444444444444401 = {isa = PBXGroup; children = (444444444444444444444402 /* Sources */, 222222222222222222222205 /* Assets.xcassets */, 444444444444444444444403 /* Products */, ); sourceTree = "<group>"; };
+		444444444444444444444402 /* Sources */ = {isa = PBXGroup; children = (222222222222222222222201 /* SmokeApp.swift */, 222222222222222222222202 /* SmokeProbe.h */, 222222222222222222222203 /* SmokeProbe.m */, 222222222222222222222204 /* SmokeKernel.metal */, ); path = SmokeApp/Sources; sourceTree = "<group>"; };
+		444444444444444444444403 /* Products */ = {isa = PBXGroup; children = (222222222222222222222206 /* SmokeApp.app */, ); name = Products; sourceTree = "<group>"; };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		555555555555555555555501 /* SmokeApp */ = {isa = PBXNativeTarget; buildConfigurationList = 666666666666666666666602 /* Build configuration list for PBXNativeTarget "SmokeApp" */; buildPhases = (777777777777777777777701 /* Sources */, 333333333333333333333301 /* Frameworks */, 888888888888888888888801 /* Resources */, ); buildRules = (); dependencies = (); name = SmokeApp; productName = SmokeApp; productReference = 222222222222222222222206 /* SmokeApp.app */; productType = "com.apple.product-type.application"; };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		999999999999999999999901 /* Project object */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600; TargetAttributes = {555555555555555555555501 = {CreatedOnToolsVersion = 16.0; }; }; }; buildConfigurationList = 666666666666666666666601 /* Build configuration list for PBXProject "SmokeApp" */; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base, ); mainGroup = 444444444444444444444401; productRefGroup = 444444444444444444444403; projectDirPath = ""; projectRoot = ""; targets = (555555555555555555555501 /* SmokeApp */, ); };
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		888888888888888888888801 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (111111111111111111111104 /* Assets.xcassets in Resources */, ); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		777777777777777777777701 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (111111111111111111111101 /* SmokeApp.swift in Sources */, 111111111111111111111102 /* SmokeProbe.m in Sources */, 111111111111111111111103 /* SmokeKernel.metal in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		AAAAAAAABBBBBBBBBBBBBBBB /* Debug project */ = {isa = XCBuildConfiguration; buildSettings = {CLANG_ENABLE_MODULES = YES; CODE_SIGNING_ALLOWED = NO; SDKROOT = auto; }; name = Debug; };
+		AAAAAAAABBBBBBBBBBBBBBBC /* Release project */ = {isa = XCBuildConfiguration; buildSettings = {CLANG_ENABLE_MODULES = YES; CODE_SIGNING_ALLOWED = NO; SDKROOT = auto; }; name = Release; };
+		AAAAAAAABBBBBBBBBBBBBBBD /* Debug target */ = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = SmokeAccent; CODE_SIGNING_ALLOWED = NO; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; MACOSX_DEPLOYMENT_TARGET = 14.0; PRODUCT_BUNDLE_IDENTIFIER = dev.macdroid.smoke; PRODUCT_NAME = "$(TARGET_NAME)"; SUPPORTED_PLATFORMS = "iphoneos macosx"; SWIFT_OBJC_BRIDGING_HEADER = "SmokeApp/Sources/SmokeProbe.h"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		AAAAAAAABBBBBBBBBBBBBBBE /* Release target */ = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = SmokeAccent; CODE_SIGNING_ALLOWED = NO; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; MACOSX_DEPLOYMENT_TARGET = 14.0; PRODUCT_BUNDLE_IDENTIFIER = dev.macdroid.smoke; PRODUCT_NAME = "$(TARGET_NAME)"; SUPPORTED_PLATFORMS = "iphoneos macosx"; SWIFT_OBJC_BRIDGING_HEADER = "SmokeApp/Sources/SmokeProbe.h"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		666666666666666666666601 /* Build configuration list for PBXProject "SmokeApp" */ = {isa = XCConfigurationList; buildConfigurations = (AAAAAAAABBBBBBBBBBBBBBBB /* Debug project */, AAAAAAAABBBBBBBBBBBBBBBC /* Release project */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		666666666666666666666602 /* Build configuration list for PBXNativeTarget "SmokeApp" */ = {isa = XCConfigurationList; buildConfigurations = (AAAAAAAABBBBBBBBBBBBBBBD /* Debug target */, AAAAAAAABBBBBBBBBBBBBBBE /* Release target */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+
+	};
+	rootObject = 999999999999999999999901 /* Project object */;
+}

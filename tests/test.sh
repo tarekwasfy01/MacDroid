@@ -19,6 +19,8 @@ second=$(demo upload source/Demo.xcworkspace)
 [[ ! -e simulation/inbox/$id/src/omit.p8 ]]
 demo probe
 demo sdks
+demo server-profile | grep '^profileReady=true'
+demo server-profile | grep '^simulatorBuilds=false'
 demo schemes "$id"
 demo resolve "$second" --scheme Demo
 demo build "$id" --scheme Demo --deployment 17.0

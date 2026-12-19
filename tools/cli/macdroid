@@ -18,7 +18,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('-s','--serial')
 parser.add_argument('--demo',action='store_true',help='Run an isolated simulation with test fixtures')
 parser.add_argument('action',choices=['devices','open','status','upload','probe','sdks','schemes',
-                                      'resolve','build','archive','cancel','log','download'])
+                                      'resolve','build','archive','cancel','log','download','server-profile'])
 parser.add_argument('item',nargs='?')
 parser.add_argument('--scheme',default='')
 parser.add_argument('--sdk',choices=['iphoneos','macosx'],default='iphoneos')
@@ -98,7 +98,7 @@ def receive(output):
 
 if args.action=='upload':
     upload()
-elif args.action not in ('status','probe','sdks') and not re.fullmatch('[a-f0-9]{32}',request['id']):
+elif args.action not in ('status','probe','sdks','server-profile') and not re.fullmatch('[a-f0-9]{32}',request['id']):
     parser.error('Job ID required')
 if args.action in ('build','archive','resolve') and not args.scheme:
     parser.error('--scheme required')

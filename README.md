@@ -11,7 +11,7 @@ The repository includes the interactive guest launch flow, ADB-facing CLI, proje
 | **Mac VM** | Open MacDroid on Android and start the Mac guest | Use the guest interactively with its on-device interface |
 | **XcodeServer** | Connect from your Mac with `tools/cli/macdroid` over ADB | Upload projects, request builds or archives, watch logs, cancel jobs, and retrieve results |
 
-Choose the mode in the app before using it. Mac VM is the default and keeps the interactive guest experience available. Selecting XcodeServer enables real remote build requests from the authorized ADB shell; the CLI status command reports the active mode. Demo jobs remain available for workflow simulation. Both modes use the same guest, so XcodeServer adds remote build control without replacing the regular Mac VM experience. A streamlined headless server profile is a later optimization.
+Choose the mode in the app before using it. Mac VM is the default and keeps the interactive guest experience available. Selecting XcodeServer enables real remote build requests from the authorized ADB shell; the CLI status command reports the active mode. Demo jobs remain available for workflow simulation. Both modes use the same guest, so XcodeServer adds remote build control without replacing the regular Mac VM experience. Its build worker already runs without the interactive panel and excludes simulator SDK destinations; the profile report describes the current trimming and storage footprint.
 
 ## How it fits together
 
@@ -50,6 +50,7 @@ Connect the Android device with USB debugging or paired wireless debugging. Inst
 ```sh
 ./tools/cli/macdroid devices
 ./tools/cli/macdroid status
+./tools/cli/macdroid server-profile
 ./tools/cli/macdroid probe
 ./tools/cli/macdroid sdks
 
@@ -73,7 +74,7 @@ bash tests/test.sh
 
 The test uses a local ADB/Binder fixture and Java job engine. It covers project upload, SDK and scheme discovery, build/archive requests, streamed logs, downloads, failed jobs, cancellation, queue progression, and separation from the real workspace. It does not launch Apple tools or produce a real Xcode build. The recorded fixture transcript is in [simulation evidence](docs/testing/evidence/simulation.log).
 
-See [development setup](docs/development/build.md), [architecture](docs/architecture/overview.md), [research findings](docs/research/README.md), and the [project roadmap](ROADMAP.md).
+The ready-to-upload smoke project at [fixtures/xcode](fixtures/xcode/README.md) covers Swift, Objective-C, asset catalogs, Metal, generic iOS builds, and macOS builds without simulator destinations. See [development setup](docs/development/build.md), the [XcodeServer test profile](docs/development/server-profile.md), [architecture](docs/architecture/overview.md), [research findings](docs/research/README.md), and the [project roadmap](ROADMAP.md).
 
 ## Upstream and licensing
 
