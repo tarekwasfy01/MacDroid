@@ -35,10 +35,13 @@ Manage the HTTPS listener from the Mac over USB or wireless ADB:
 ./tools/cli/macdroid network-status
 ./tools/cli/macdroid network-start
 ./tools/cli/macdroid network-stop
-./tools/cli/macdroid guest-stop
+./tools/cli/macdroid network-info
+./tools/cli/macdroid server-status
+./tools/cli/macdroid server-start
+./tools/cli/macdroid server-stop
 ```
 
-Starting requires ADB because a stopped HTTPS listener cannot receive its own start request. On Android 16 and newer, grant MacDroid Local network access once in the app before using the Mac command. After it starts, use the displayed pairing credentials for normal build control over the network.
+Starting from a stopped state requires ADB because the HTTPS listener cannot receive its own start request. `network-start` and `server-start` print the pairing URL, bearer token, and certificate pin; `network-info` prints them again while the service is running. On Android 16 and newer, grant MacDroid Local network access once in the app before using the Mac command. Save the token locally and keep it private. When the listener is available, `server-start`, `server-status`, and `server-stop` also work over the authenticated network connection.
 
 ## Test order for both modes
 

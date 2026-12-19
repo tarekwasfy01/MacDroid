@@ -27,6 +27,12 @@ public final class BuildProvider extends ContentProvider {
         return "xcode_server".equals(getContext().getSharedPreferences("macdroid",Context.MODE_PRIVATE)
                 .getString("mode","mac_vm"));
     }
+    private String startNetworkAndGetPairingInfo() throws Exception {
+        if (!NetworkBuildService.isRunning(getContext())) NetworkBuildService.start(getContext());
+        for (int i=0;i<50 && !NetworkBuildService.isRunning(getContext());i++) Thread.sleep(100);
+        if (!NetworkBuildService.isRunning(getContext())) throw new IOException("Network server did not start");
+        return NetworkBuildService.pairingInfo(getContext());
+    }
     @Override public boolean onCreate() {
         active = this;
         Context c = getContext();
@@ -122,9 +128,44 @@ public final class BuildProvider extends ContentProvider {
                 guestControl.execute(Kernel::shutdown);
                 out.write("macOS guest stop requested\n".getBytes("UTF-8"));
                 return 0;
+            case "server-status":
+                JSONObject server = new JSONObject();
+                server.put("mode",serverMode() ? "xcode_server" : "mac_vm");
+                server.put("network",NetworkBuildService.isRunning(getContext()));
+                server.put("guest",Kernel.panelAnswers(getContext()) ? "running" : "stopped");
+                server.put("firmware",Kernel.hasFirmware(getContext()));
+                server.put("xcodebuild",new File(engine.root,BuildEngine.TOOL).isFile());
+                out.write(server.toString().getBytes("UTF-8"));
+                return 0;
+            case "server-start":
+                if (engine.demo) throw new IOException("Server control is unavailable in simulation");
+                if (!Kernel.hasFirmware(getContext())) throw new IOException("macOS firmware is not installed");
+                if (android.os.Build.VERSION.SDK_INT>=36 &&
+                        getContext().checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=
+                                android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    throw new IOException("Grant MacDroid Local network access once in the app before starting the server from the Mac");
+                String pairing=startNetworkAndGetPairingInfo();
+                guestControl.execute(() -> Kernel.boot(getContext().getApplicationContext()));
+                out.write(("XcodeServer and macOS guest start requested\n"+pairing+"\n")
+                        .getBytes("UTF-8"));
+                return 0;
+            case "server-stop":
+                if (engine.demo) throw new IOException("Server control is unavailable in simulation");
+                Context app=getContext().getApplicationContext();
+                guestControl.execute(() -> {
+                    Kernel.shutdown();
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                            () -> NetworkBuildService.stop(app),2000);
+                });
+                out.write("macOS guest shutdown and XcodeServer stop requested\n".getBytes("UTF-8"));
+                return 0;
             case "network-status":
                 out.write(("networkServerRunning="+NetworkBuildService.isRunning(getContext())+"\n")
                         .getBytes("UTF-8"));
+                return 0;
+            case "network-info":
+                if (!NetworkBuildService.isRunning(getContext())) throw new IOException("Network server is not running");
+                out.write(NetworkBuildService.pairingInfo(getContext()).getBytes("UTF-8"));
                 return 0;
             case "network-start":
                 if (engine.demo) throw new IOException("Network server control is unavailable in simulation");
@@ -132,8 +173,7 @@ public final class BuildProvider extends ContentProvider {
                         getContext().checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=
                                 android.content.pm.PackageManager.PERMISSION_GRANTED)
                     throw new IOException("Grant MacDroid Local network access once in the app before starting the server from the Mac");
-                NetworkBuildService.start(getContext());
-                out.write("Network server start requested\n".getBytes("UTF-8"));
+                out.write((startNetworkAndGetPairingInfo()+"\n").getBytes("UTF-8"));
                 return 0;
             case "network-stop":
                 if (engine.demo) throw new IOException("Network server control is unavailable in simulation");

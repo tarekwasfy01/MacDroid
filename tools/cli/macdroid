@@ -21,8 +21,9 @@ parser.add_argument('-s','--serial')
 parser.add_argument('--demo',action='store_true',help='Run an isolated simulation with test fixtures')
 parser.add_argument('action',choices=['devices','open','status','upload','probe','sdks','schemes',
                                       'resolve','build','archive','cancel','log','download','server-profile',
-                                      'network-status','network-start','network-stop',
-                                      'guest-status','guest-start','guest-restart','guest-stop'])
+                                      'network-status','network-info','network-start','network-stop',
+                                      'guest-status','guest-start','guest-restart','guest-stop',
+                                      'server-status','server-start','server-stop'])
 parser.add_argument('item',nargs='?')
 parser.add_argument('--scheme',default='')
 parser.add_argument('--sdk',choices=['iphoneos','macosx'],default='iphoneos')
@@ -171,8 +172,9 @@ def receive(output):
 
 if args.action=='upload':
     upload()
-elif args.action not in ('status','probe','sdks','server-profile','network-status','network-start','network-stop',
-                         'guest-status','guest-start','guest-restart','guest-stop') and not re.fullmatch('[a-f0-9]{32}',request['id']):
+elif args.action not in ('status','probe','sdks','server-profile','network-status','network-info','network-start','network-stop',
+                         'guest-status','guest-start','guest-restart','guest-stop',
+                         'server-status','server-start','server-stop') and not re.fullmatch('[a-f0-9]{32}',request['id']):
     parser.error('Job ID required')
 if args.action in ('build','archive','resolve') and not args.scheme:
     parser.error('--scheme required')

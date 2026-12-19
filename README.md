@@ -52,6 +52,9 @@ Connect the Android device with USB debugging or paired wireless debugging. Inst
 ```sh
 ./tools/cli/macdroid devices
 ./tools/cli/macdroid status
+./tools/cli/macdroid server-status
+./tools/cli/macdroid server-start
+./tools/cli/macdroid server-stop
 ./tools/cli/macdroid guest-status
 ./tools/cli/macdroid guest-start
 ./tools/cli/macdroid guest-restart
@@ -59,6 +62,8 @@ Connect the Android device with USB debugging or paired wireless debugging. Inst
 ./tools/cli/macdroid server-profile
 ./tools/cli/macdroid network-status
 ./tools/cli/macdroid network-start
+./tools/cli/macdroid network-info
+./tools/cli/macdroid network-stop
 ./tools/cli/macdroid probe
 ./tools/cli/macdroid sdks
 
@@ -70,7 +75,7 @@ JOB=$(./tools/cli/macdroid upload "/path/to/App.xcworkspace")
 ./tools/cli/macdroid download "$JOB"
 ```
 
-Use `-s SERIAL` to choose a device when more than one ADB target is connected. For the HTTPS server, start **Network access** in the app, then set the token and certificate pin shown there:
+Use `-s SERIAL` to choose a device when more than one ADB target is connected. With ADB attached, `server-start` starts both the guest and network service and prints the current pairing token and certificate pin. Save them locally and keep them private:
 
 ```sh
 MACDROID_TOKEN="<pairing-token>" MACDROID_CERT_PIN="<sha256-pin>" \

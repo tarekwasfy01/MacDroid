@@ -259,8 +259,9 @@ public class HomeActivity extends Activity {
         String info=NetworkBuildService.pairingInfo(this);
         String guide="MacDroid network access for Codex / Mac CLI\n\n"+info+
                 "\n\nSet MACDROID_TOKEN and MACDROID_CERT_PIN from the values above, then run:\n"+
-                "./tools/cli/macdroid --server https://<phone-ip>:8765 status\n\n"+
-                "Control the guest with guest-status, guest-start, guest-restart, and guest-stop. Use the same options for upload, schemes, resolve, build, archive, cancel, log, and download. Select XcodeServer mode in the app before real build jobs. Keep the token private. Remote access from another network requires the phone and Mac to share a private VPN such as WireGuard or Tailscale.";
+                "./tools/cli/macdroid --server https://<phone-ip>:8765 server-status\n"+
+                "./tools/cli/macdroid --server https://<phone-ip>:8765 server-start\n\n"+
+                "Use server-start/status/stop for the full XcodeServer lifecycle. Guest-only controls are guest-status, guest-start, guest-restart, and guest-stop. Use the same options for upload, schemes, resolve, build, archive, cancel, log, and download. Select XcodeServer mode in the app before real build jobs. Keep the token private. Remote access from another network requires the phone and Mac to share a private VPN such as WireGuard or Tailscale.";
         new android.app.AlertDialog.Builder(this).setTitle(justStarted?"Network server is ready":"Network access")
                 .setMessage(info+"\n\nUse a listed address on the same LAN or VPN. Select XcodeServer mode before real build jobs. The bearer token grants build access; share it only with a trusted Mac/Codex session.")
                 .setNeutralButton("Share Codex guide",(dialog,which) -> {
