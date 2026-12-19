@@ -15,7 +15,7 @@
 
 After the update and launch, the completed 13.7 GB firmware download was shown as **Firmware is ready for installation**, rather than the stale **Connecting to Apple's firmware server…** status. The app retained the 100% download state. The Mac CLI `status` request returned successfully and reported `mode=mac_vm`, `loader=true`, `macOS=false`, and `xcodebuild=false`.
 
-This verifies the stale-status recovery on the S21. It does not complete the firmware install or verify resumable installation after storage exhaustion. A real Xcode 27 build remains unavailable: this Mac has Xcode 26.5 and the Android guest reports no `xcodebuild`.
+This verifies the stale-status recovery on the S21. After the user freed storage, a retry completed the guest file install: the Mac CLI reports `macOS=true` and `xcodebuild=false`. The user reports that the guest appears to start, but the display is black, so visible desktop operation remains unverified. A real Xcode 27 build remains unavailable: this Mac has Xcode 26.5 and the Android guest reports no `xcodebuild`.
 
 ## POCO handoff
 
