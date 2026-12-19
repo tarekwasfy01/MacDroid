@@ -20,7 +20,9 @@ parser = argparse.ArgumentParser()
 parser.add_argument('-s','--serial')
 parser.add_argument('--demo',action='store_true',help='Run an isolated simulation with test fixtures')
 parser.add_argument('action',choices=['devices','open','status','upload','probe','sdks','schemes',
-                                      'resolve','build','archive','cancel','log','download','server-profile'])
+                                      'resolve','build','archive','cancel','log','download','server-profile',
+                                      'network-status','network-start','network-stop',
+                                      'guest-status','guest-start','guest-stop'])
 parser.add_argument('item',nargs='?')
 parser.add_argument('--scheme',default='')
 parser.add_argument('--sdk',choices=['iphoneos','macosx'],default='iphoneos')
@@ -40,6 +42,8 @@ if args.action=='devices':
 if args.action=='open':
     if args.server: parser.error('open is an ADB-only action')
     sys.exit(sp.call(adb+['shell','am','start','-n','dev.macdroid.s21/dev.idroid.panel.HomeActivity']))
+if args.action in ('network-start','network-stop') and args.server:
+    parser.error('network-start and network-stop require ADB; start the HTTPS service over USB or wireless ADB')
 if args.server and (not args.token or not args.pin):
     parser.error('--server requires --token and --pin (or MACDROID_TOKEN and MACDROID_CERT_PIN)')
 if args.demo:
@@ -167,7 +171,8 @@ def receive(output):
 
 if args.action=='upload':
     upload()
-elif args.action not in ('status','probe','sdks','server-profile') and not re.fullmatch('[a-f0-9]{32}',request['id']):
+elif args.action not in ('status','probe','sdks','server-profile','network-status','network-start','network-stop',
+                         'guest-status','guest-start','guest-stop') and not re.fullmatch('[a-f0-9]{32}',request['id']):
     parser.error('Job ID required')
 if args.action in ('build','archive','resolve') and not args.scheme:
     parser.error('--scheme required')

@@ -11,12 +11,14 @@
 - [x] Prepare an alpha candidate summary for the current S21 APK with its black-screen and no-Xcode limitations
 - [x] ADB CLI for Mac, project transfer, remote job control, logs, cancellation, and artifact retrieval
 - [x] Authenticated TLS network server and Mac CLI transport for all remote job functions over LAN and owner-managed VPN; retain ADB over USB/Wi-Fi as a supported transport
+- [x] Start, stop, and inspect the HTTPS build listener from the Mac through authorized USB/wireless ADB
+- [x] Start, stop, and inspect the macOS guest through ADB or authenticated HTTPS RPC
 - [x] Live-test S21 HTTPS pairing, certificate pinning, authenticated CLI status, and unauthenticated rejection on the same LAN
 - [x] Build queue, isolated job workspaces, result handling, and end-to-end simulation fixture
 - [x] Cross-SDK smoke project for Swift, Objective-C, asset catalogs, Metal, and archive requests
 - [x] Read-only XcodeServer profile report for firmware pruning, headless launch, simulator targets, and storage
 - [x] Research notes, architecture guide, development instructions, and organized upstream notices
-- [ ] Integrate and validate the Android provider and UI on the Galaxy S21
+- [ ] Install and live-validate the updated Android provider and UI on the Galaxy S21
 - [ ] Live-test HTTPS project transfer/build jobs and owner-managed VPN access on the Galaxy S21
 - [x] Install guest system files on the Galaxy S21 and confirm the macOS root is present through CLI status
 - [x] User-confirmed Mac guest startup on the Galaxy S21 after the install retry

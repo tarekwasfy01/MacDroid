@@ -16,12 +16,27 @@ This keeps the interactive Mac VM mode available while offering a low-overhead r
 After installing a build containing the current provider and selecting **XcodeServer** in MacDroid, connect over ADB and run:
 
 ```sh
+./tools/cli/macdroid guest-status
+./tools/cli/macdroid guest-start
 ./tools/cli/macdroid server-profile
 ./tools/cli/macdroid probe
 ./tools/cli/macdroid sdks
 ```
 
 `server-profile` reports the macOS root, Xcode binary, applied firmware-pruning stamp, panel setting, simulator-runtime data directories, and available storage. It is a read-only inventory. `probe` verifies the actual Xcode major version, and `sdks` checks the SDK list.
+
+`guest-start` and `guest-stop` call the upstream guest boot/shutdown lifecycle through the authorized provider; `guest-status` reports firmware, guest process state, and Xcode presence. These actions work through either ADB or the authenticated HTTPS RPC after the listener is running. Start the listener itself through ADB using the commands below. The HTTPS API is intended for a private LAN or owner-managed VPN.
+
+Manage the HTTPS listener from the Mac over USB or wireless ADB:
+
+```sh
+./tools/cli/macdroid network-status
+./tools/cli/macdroid network-start
+./tools/cli/macdroid network-stop
+./tools/cli/macdroid guest-stop
+```
+
+Starting requires ADB because a stopped HTTPS listener cannot receive its own start request. After it starts, use the displayed pairing credentials for normal build control over the network.
 
 ## Test order for both modes
 
@@ -33,7 +48,7 @@ After installing a build containing the current provider and selecting **XcodeSe
 
 ## Further trimming
 
-The profile intentionally does not delete macOS system apps, frameworks, XPC services, or Xcode contents. Simulator runtimes are reported for later evaluation, while simulator build destinations are already disabled. Any additional removal should be an explicit, reversible step after the real Xcode 27 smoke build confirms which files are optional. This preserves a clear recovery path for both Mac VM and server use.
+The profile intentionally does not delete macOS system apps, frameworks, XPC services, or Xcode contents. Simulator runtime directories are reported separately from Xcode's own frameworks, while simulator build destinations are already disabled. No automated file removal is enabled: the actual guest has no verified Xcode 27 toolchain yet, so removing simulator runtimes or system services now could damage boot or Xcode. Once the real Xcode 27 smoke build passes, the next safe trim is an explicit reversible removal of unused simulator runtime data, followed by repeating the same build and boot checks. Preserve the system frameworks, XPC services, Developer directory, SDKs, and toolchain dependencies in either mode.
 
 ## Smoke-project validation status
 

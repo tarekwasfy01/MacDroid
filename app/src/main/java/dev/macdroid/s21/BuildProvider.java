@@ -18,6 +18,11 @@ public final class BuildProvider extends ContentProvider {
     private BuildEngine real, simulation;
     private final ExecutorService pool = new ThreadPoolExecutor(0,12,30,TimeUnit.SECONDS,
             new SynchronousQueue<>());
+    private final ExecutorService guestControl = Executors.newSingleThreadExecutor(r -> {
+        Thread t=new Thread(r,"macdroid-guest-control");
+        t.setDaemon(true);
+        return t;
+    });
     private boolean serverMode() {
         return "xcode_server".equals(getContext().getSharedPreferences("macdroid",Context.MODE_PRIVATE)
                 .getString("mode","mac_vm"));
@@ -84,7 +89,43 @@ public final class BuildProvider extends ContentProvider {
             out.write("Select XcodeServer mode in MacDroid before starting remote jobs.\n".getBytes("UTF-8"));
             return 77;
         }
+        if (engine.demo && action.startsWith("guest-"))
+            throw new IOException("Guest control is unavailable in simulation");
         switch (action) {
+            case "guest-status":
+                out.write(("firmwarePresent="+Kernel.hasFirmware(getContext())+"\n"+
+                        "guestState="+(Kernel.panelAnswers(getContext()) ? "running" : "stopped")+"\n"+
+                        "xcodebuildPresent="+new File(engine.root,BuildEngine.TOOL).isFile()+"\n")
+                        .getBytes("UTF-8"));
+                return 0;
+            case "guest-start":
+                if (engine.demo) throw new IOException("Guest control is unavailable in simulation");
+                if (!Kernel.hasFirmware(getContext())) throw new IOException("macOS firmware is not installed");
+                guestControl.execute(() -> {
+                    Kernel.State state=Kernel.boot(getContext().getApplicationContext());
+                    android.util.Log.i("MacDroid","remote guest start completed: "+state);
+                });
+                out.write("macOS guest start requested\n".getBytes("UTF-8"));
+                return 0;
+            case "guest-stop":
+                if (engine.demo) throw new IOException("Guest control is unavailable in simulation");
+                guestControl.execute(Kernel::shutdown);
+                out.write("macOS guest stop requested\n".getBytes("UTF-8"));
+                return 0;
+            case "network-status":
+                out.write(("networkServerRunning="+NetworkBuildService.isRunning(getContext())+"\n")
+                        .getBytes("UTF-8"));
+                return 0;
+            case "network-start":
+                if (engine.demo) throw new IOException("Network server control is unavailable in simulation");
+                NetworkBuildService.start(getContext());
+                out.write("Network server start requested\n".getBytes("UTF-8"));
+                return 0;
+            case "network-stop":
+                if (engine.demo) throw new IOException("Network server control is unavailable in simulation");
+                NetworkBuildService.stop(getContext());
+                out.write("Network server stop requested\n".getBytes("UTF-8"));
+                return 0;
             case "status":
                 JSONObject state = new JSONObject();
                 state.put("simulation",engine.demo);

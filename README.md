@@ -52,7 +52,11 @@ Connect the Android device with USB debugging or paired wireless debugging. Inst
 ```sh
 ./tools/cli/macdroid devices
 ./tools/cli/macdroid status
+./tools/cli/macdroid guest-status
+./tools/cli/macdroid guest-start
 ./tools/cli/macdroid server-profile
+./tools/cli/macdroid network-status
+./tools/cli/macdroid network-start
 ./tools/cli/macdroid probe
 ./tools/cli/macdroid sdks
 
