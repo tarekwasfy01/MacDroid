@@ -2,7 +2,7 @@
 
 **An Android Mac VM with an optional remote Xcode build-server mode.** MacDroid lets you use the guest interactively on the phone as a Mac VM, or control build jobs from your Mac over USB/wireless ADB or authenticated HTTPS over LAN/private VPN.
 
-The repository includes the interactive guest launch flow, ADB-facing CLI, project transfer, build-job queue, log and artifact retrieval, Android service integration, and an isolated end-to-end simulation. Both use cases share the Android-hosted guest: open it on the phone for the regular Mac VM, or submit and manage build jobs from the Mac when you want the XcodeServer workflow. The Galaxy S21 now has the downloaded firmware and installed guest files; the user reports that the guest starts, but the display remains black, so visible desktop operation is not yet verified. Xcode 27 is not installed in the guest.
+The repository includes the interactive guest launch flow, ADB-facing CLI, project transfer, build-job queue, log and artifact retrieval, Android service integration, and an isolated end-to-end simulation. Both use cases share the Android-hosted guest: open it on the phone for the regular Mac VM, or submit and manage build jobs from the Mac when you want the XcodeServer workflow. The Galaxy S21 has the downloaded firmware and installed guest files, and the user now confirms that macOS runs on the phone. Xcode 27 is not installed in the guest yet.
 
 ## Choose how to use MacDroid
 
@@ -40,7 +40,7 @@ The home screen shows live firmware download/install progress and offers a confi
 | Android app identity and English interface | MacDroid branding, custom logo, direct install flow, and MacDroid release-check UI |
 | Job handling | Isolated job workspace, queued workers, output collection, and failure handling |
 | Workflow simulation | Full local fixture path exercises the client-to-job lifecycle without Apple tools |
-| Android target | Galaxy S21 firmware and guest files installed; guest launch reported, display is black and needs diagnosis |
+| Android target | Galaxy S21 firmware and guest files installed; user confirms the Mac guest now runs on-device |
 | Real Xcode 27 execution | Not available yet; CLI status reports no `xcodebuild`, and the simulation does not claim an Apple toolchain build |
 
 MacDroid brings together a regular interactive Mac VM and an optional remote XcodeServer path. Later work can refine guest startup, unattended operation, resource use, signing, exports, and artifact delivery.

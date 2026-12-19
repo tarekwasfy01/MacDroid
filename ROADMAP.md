@@ -19,7 +19,8 @@
 - [ ] Integrate and validate the Android provider and UI on the Galaxy S21
 - [ ] Live-test HTTPS project transfer/build jobs and owner-managed VPN access on the Galaxy S21
 - [x] Install guest system files on the Galaxy S21 and confirm the macOS root is present through CLI status
-- [ ] Diagnose the S21's black guest display and validate an interactive macOS desktop
+- [x] User-confirmed Mac guest startup on the Galaxy S21 after the install retry
+- [ ] Recheck the S21 display and validate repeatable interactive macOS operation when ADB is available
 - [ ] Prepare Xcode in the guest and validate resource requirements for build workloads
 - [ ] Measure peak firmware-install storage and reduce temporary footprint safely before revising the free-space threshold
 - [ ] Evaluate real USB-C external-volume support for guest firmware and build data; retain accurate free-space checks until the storage path is verified

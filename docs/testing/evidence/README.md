@@ -10,6 +10,6 @@ The [Galaxy S21 install storage observation](s21-install-storage-observation.md)
 
 The [Samsung progress-status fix test](s21-progress-fix-test.md) records the updated test APK, the S21 status-recovery check, and the POCO handoff result.
 
-The [1.0.0-alpha.1 candidate notes](../../releases/1.0.0-alpha.1.md) summarize the installed guest files, black-screen limitation, and missing Xcode 27 toolchain.
+The [S21 guest boot confirmation](s21-guest-boot-confirmation.md) records the user's confirmation that macOS runs, alongside the last CLI status and the unavailable ADB check. The [1.0.0-alpha.1 candidate notes](../../releases/1.0.0-alpha.1.md) summarize the APK and remaining Xcode 27 limitations.
 
 When device tests are run, add a concise report containing date, app revision, S21 model/build, guest configuration, command, outcome, and artifact checksum. Remove personal identifiers, Wi-Fi addresses, pairing codes, project contents, and credentials before adding evidence. Separate simulated, host-only, device, and real Xcode results explicitly.
