@@ -12,10 +12,12 @@
 .env*
 __pycache__/
 build/
+macos/**/.build/
 *.tar.gz
 *.xcarchive/
 *.xcresult/
 outputs/*.apk
 outputs/*.aab
+outputs/*.app/
 local.properties
 .DS_Store

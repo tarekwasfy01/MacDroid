@@ -10,6 +10,7 @@
 - [x] Build and install the S21 private test APK with progress recovery; verify firmware download state and MacDroid CLI status
 - [x] Prepare an alpha candidate summary for the current S21 APK with its black-screen and no-Xcode limitations
 - [x] ADB CLI for Mac, project transfer, remote job control, logs, cancellation, and artifact retrieval
+- [x] Native macOS SwiftUI control app for guest/server lifecycle, build jobs, logs, export, and artifact management
 - [x] Authenticated TLS network server and Mac CLI transport for all remote job functions over LAN and owner-managed VPN; retain ADB over USB/Wi-Fi as a supported transport
 - [x] Start, stop, and inspect the HTTPS build listener from the Mac through authorized USB/wireless ADB
 - [x] Start, restart, stop, and inspect the macOS guest through ADB or authenticated HTTPS RPC

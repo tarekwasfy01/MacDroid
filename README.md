@@ -97,6 +97,10 @@ MACDROID_TOKEN="<pairing-token>" MACDROID_CERT_PIN="<sha256-pin>" \
 
 The same options work for `upload`, `schemes`, `resolve`, `build`, `archive`, `export`, `jobs`, `cancel`, `cancel-all`, `clean`, `log`, and `download`. Add `--demo` to an action to exercise it against fixture data; demo output is explicitly marked as simulation. Network access is intended for a private LAN or VPN, not a public port-forward.
 
+### Native macOS control app
+
+Build the SwiftUI companion app from this repository with `tools/macos/build-control-app.sh`, then open `outputs/MacDroid Control.app`. It bundles the CLI and provides controls for ADB/HTTPS pairing, guest and server lifecycle, project upload, build/archive/export, job logs and cancellation, downloads, cleanup, and the simulator trim plan. The app is currently an unsigned development build; it requires macOS 13 or later and Android Platform Tools for ADB. See [macOS control app details](macos/README.md).
+
 ## Development and verification
 
 Run the workflow simulation with JDK 17, Python 3.9 or later, and `tar`:
@@ -128,6 +132,8 @@ licenses/                            MacDroid and upstream license texts
 tests/                               Workflow fixtures and tests
 tools/android/                       Android preparation and packaging scripts
 tools/cli/                           Mac-side ADB client
+macos/MacDroidControl/               Native macOS XcodeServer control app
+tools/macos/                         macOS app build script
 upstream/iDroid/                     Upstream references, retrieval, and notices
 ```
 
