@@ -21,9 +21,11 @@ The preflight is read-only. It prints the model, Android version, user, free `/d
 
 ## 2. Try the currently installed test app
 
-Open MacDroid from the S21 and check the home screen and interactive **Mac VM** / **XcodeServer** selection. The installed `1.0.0-test` package includes the current source, mode selection, and ADB build provider.
+Open MacDroid from the S21 and check the home screen and interactive **Mac VM** / **XcodeServer** selection. Use **Install macOS** or, below the estimated peak, **Try with current storage & install** to start directly from the home screen. The installed `1.0.0-test` package includes live progress and the ADB build provider.
 
-When free storage is below the firmware peak estimate, **Try with current storage** offers an explicit confirmation to bypass the preflight threshold. The app still reports measured free bytes. Firmware downloads resume from saved chunks after a storage-full failure; the firmware install phase currently restarts from its beginning after failure. Do not treat this option as evidence that the full guest and Xcode will fit.
+When free storage is below the firmware peak estimate, **Try with current storage & install** offers an explicit confirmation to bypass the preflight threshold. The app still reports measured free bytes. Firmware downloads resume from saved chunks after a storage-full failure; the firmware install phase currently restarts from its beginning after failure. Home-screen progress should show a spinner, percentage, transferred/total bytes, and current state. Do not treat this option as evidence that the full guest and Xcode will fit.
+
+**Check for updates** is at the bottom of the home screen. It checks GitHub releases automatically at most every six hours and prompts before opening a release. The repository currently remains private; verify the manual browser fallback and do not expect unauthenticated automatic release metadata to work until a public feed or safe sign-in flow exists.
 
 ## 3. Test the current source build
 

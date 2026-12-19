@@ -4,6 +4,8 @@
 - [x] Selectable interactive Mac VM and XcodeServer modes in the app, with remote jobs gated by the selected mode
 - [x] Headless XcodeServer launch settings, simulator-free SDK targets, and profile inspection command
 - [x] Galaxy S21 read-only preflight, pinned Android packaging inputs, and a documented hands-on test checklist
+- [x] Direct home-screen guest install with confirmed low-storage attempt and live transfer progress
+- [x] GitHub release-check button and automatic public-feed check; authenticated updates for the private repository remain open
 - [x] Compile the full adapted Android Java source tree and exercise the smoke project through the remote-job simulation
 - [x] ADB CLI for Mac, project transfer, remote job control, logs, cancellation, and artifact retrieval
 - [ ] Authenticated network server and Mac CLI transport for all remote job functions over LAN and owner-managed VPN; retain ADB over USB/Wi-Fi as a supported transport

@@ -29,13 +29,15 @@ Mac workstation ◀──────── logs, archives, artifacts ───�
 
 The ADB transport avoids requiring a public network listener on the phone. The client can upload a project, inspect the guest and installed SDKs, resolve schemes, start build or archive jobs, follow logs, cancel jobs, and retrieve results. USB and paired wireless ADB are supported transport modes.
 
+The home screen shows live firmware download/install progress and offers a confirmed attempt below the estimated storage peak. Firmware download chunks resume after storage errors; a failed firmware install phase restarts after space is freed. The GitHub updater checks the latest release when the repository is publicly readable, and opens the release page for user-confirmed Android installation. This repository is currently private, so automatic release metadata checks require a future authenticated feed or a public release source. In-place updates signed with the same app key preserve Android app data, including the installed guest.
+
 ## Current capabilities
 
 | Area | Current state |
 | --- | --- |
-| Interactive Mac VM | Android app launches and guides setup of the on-device Mac guest |
+| Interactive Mac VM | Android app installs and launches the on-device Mac guest directly from the home screen |
 | Remote XcodeServer workflow | ADB provider and Mac CLI with project upload, status, SDK and scheme inspection, build/archive requests, logs, cancellation, and downloads |
-| Android app identity and English interface | MacDroid branding, custom logo, and upstream update prompts removed |
+| Android app identity and English interface | MacDroid branding, custom logo, direct install flow, and MacDroid release-check UI |
 | Job handling | Isolated job workspace, queued workers, output collection, and failure handling |
 | Workflow simulation | Full local fixture path exercises the client-to-job lifecycle without Apple tools |
 | Android target | Galaxy S21 is the initial target; on-device service and UI validation is the next integration milestone |

@@ -41,6 +41,7 @@ adaptive.mkdir(exist_ok=True)
 change(manifest,'@drawable/macdroid','@drawable/launcher_macdroid')
 for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java']:
     shutil.copy(authored/name,src)
+change(src/'DownloadService.java', '''                        if (!cancelled) installing.run();''', '''                        if (!cancelled && installing.run()) Setup.markDone(this);''')
 change(manifest,'</application>', '''    <provider android:name=".BuildProvider" android:authorities="dev.macdroid.s21.build"
             android:exported="true" android:grantUriPermissions="false" android:permission="android.permission.DUMP"/>
     </application>''')
@@ -55,6 +56,7 @@ for name in ['MainActivity.java', 'SetupActivity.java']:
 for name in ['UpdateSite.java','UpdateFeed.java','UpdateCheck.java']:
     (src/name).unlink()
 shutil.copy(authored/'AppInfo.java',src)
+shutil.copy(authored/'ReleaseChecker.java',src)
 change(src/'ExitReport.java','UpdateCheck.currentVersion','AppInfo.currentVersion')
 change(src/'ExitReport.java','"iDroid "', '"MacDroid "')
 change(src/'FirmwareDownload.java','members iDroid needs','members MacDroid needs')
