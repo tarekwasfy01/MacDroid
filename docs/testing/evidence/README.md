@@ -8,4 +8,6 @@ The [Galaxy S21 wireless server smoke test](s21-network-smoke.md) records a live
 
 The [Galaxy S21 install storage observation](s21-install-storage-observation.md) records the incomplete firmware install attempt and the loss of wireless ADB before its final outcome could be confirmed.
 
+The [Samsung progress-status fix test](s21-progress-fix-test.md) records the updated test APK, the S21 status-recovery check, and the POCO handoff result.
+
 When device tests are run, add a concise report containing date, app revision, S21 model/build, guest configuration, command, outcome, and artifact checksum. Remove personal identifiers, Wi-Fi addresses, pairing codes, project contents, and credentials before adding evidence. Separate simulated, host-only, device, and real Xcode results explicitly.
