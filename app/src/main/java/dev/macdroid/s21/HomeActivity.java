@@ -207,12 +207,16 @@ public class HomeActivity extends Activity {
     }
 
     private void startFirmwareDownload() {
-        FirmwareDownload.status.phase = FirmwareDownload.Phase.CONNECTING;
-        FirmwareInstall.status.phase = FirmwareInstall.Phase.IDLE;
+        if (DownloadService.running()) {
+            Toast.makeText(this,"A firmware download or installation is already running",Toast.LENGTH_SHORT).show();
+            refreshTransferProgress();
+            return;
+        }
         try {
             DownloadService.start(this);
-            refreshTransferProgress();
+            if (installAction != null) installAction.setEnabled(false);
         } catch (RuntimeException error) {
+            if (installAction != null) installAction.setEnabled(true);
             Toast.makeText(this,"Could not start the firmware download: "+error.getMessage(),Toast.LENGTH_LONG).show();
         }
     }
@@ -273,8 +277,15 @@ public class HomeActivity extends Activity {
         if (installed && installAction != null) installAction.setText("Start Mac");
         boolean downloading = DownloadService.running();
         boolean installing = DownloadService.installing();
+        if (installAction != null) installAction.setEnabled(!downloading && !installing);
         FirmwareDownload.Status download = FirmwareDownload.status;
         FirmwareInstall.Status install = FirmwareInstall.status;
+        if (!downloading && !installing && (download.phase == FirmwareDownload.Phase.CONNECTING
+                || download.phase == FirmwareDownload.Phase.DOWNLOADING
+                || download.phase == FirmwareDownload.Phase.WAITING)) {
+            download.phase = FirmwareDownload.downloaded(this)
+                    ? FirmwareDownload.Phase.DONE : FirmwareDownload.Phase.PAUSED;
+        }
         long total = Math.max(1,FirmwareDownload.total(this));
         long done = downloading ? download.done : FirmwareDownload.have(this);
         boolean installFailed = install.phase == FirmwareInstall.Phase.FAILED;
