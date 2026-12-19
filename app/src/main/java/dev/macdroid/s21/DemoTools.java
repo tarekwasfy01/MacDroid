@@ -20,6 +20,13 @@ final class DemoTools {
             message = "Schemes: Demo, Fail, Slow\n";
         } else if (args.contains("-resolvePackageDependencies")) {
             message = "Simulated dependency resolution\n";
+        } else if (args.contains("-exportArchive")) {
+            String export=args.get(args.indexOf("-exportPath")+1);
+            File dir=BuildEngine.safe(root,export.substring(1));
+            Files.createDirectories(dir.toPath());
+            Files.write(new File(dir,"SIMULATION.ipa").toPath(),
+                    "SIMULATION ONLY: this is not a valid or signed IPA.\n".getBytes(StandardCharsets.UTF_8));
+            message="Simulated local archive export complete\n"+String.join(" ",args)+"\n";
         } else {
             String scheme = args.get(args.indexOf("-scheme")+1);
             if ("Fail".equals(scheme)) {
@@ -35,6 +42,13 @@ final class DemoTools {
             if (task.cancelled) return 130;
             String bundle = args.get(args.indexOf("-resultBundlePath")+1);
             File dir = BuildEngine.safe(root,bundle.substring(1)).getParentFile();
+            if (args.contains("-archivePath")) {
+                String archive=args.get(args.indexOf("-archivePath")+1);
+                File archiveDir=BuildEngine.safe(root,archive.substring(1));
+                Files.createDirectories(archiveDir.toPath());
+                Files.write(new File(archiveDir,"SIMULATION.txt").toPath(),
+                        "SIMULATION ONLY: no Xcode archive was created.\n".getBytes(StandardCharsets.UTF_8));
+            }
             String report = LABEL+String.join(" ",args)+"\n";
             Files.write(new File(dir,"SIMULATION.txt").toPath(),report.getBytes(StandardCharsets.UTF_8));
             message = "Test run complete\n";

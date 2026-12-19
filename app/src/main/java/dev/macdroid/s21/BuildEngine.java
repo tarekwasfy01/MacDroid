@@ -5,6 +5,7 @@ package dev.idroid.panel;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -193,10 +194,68 @@ final class BuildEngine {
         return ready ? 0 : 24;
     }
 
+    private static long logicalBytes(File dir) throws IOException {
+        final long[] bytes={0};
+        Files.walkFileTree(dir.toPath(),new SimpleFileVisitor<Path>() {
+            @Override public FileVisitResult visitFile(Path file,BasicFileAttributes attrs) {
+                if (attrs.isRegularFile()) bytes[0]+=attrs.size();
+                return FileVisitResult.CONTINUE;
+            }
+        });
+        return bytes[0];
+    }
+
+    int trimSimulatorData(boolean apply,OutputStream out) throws Exception {
+        List<String> candidates=Arrays.asList(
+                "Library/Developer/CoreSimulator/Profiles/Runtimes",
+                "Library/Developer/CoreSimulator/Volumes");
+        StringBuilder report=new StringBuilder("simulation=").append(demo).append('\n')
+                .append("operation=").append(apply ? "trim-simulator-data" : "trim-plan").append('\n')
+                .append("simulatorBuilds=false\n");
+        long total=0;
+        for (String relative:candidates) {
+            File candidate=safe(root,relative);
+            if (Files.isDirectory(candidate.toPath(),LinkOption.NOFOLLOW_LINKS)) {
+                long bytes=logicalBytes(candidate);
+                total+=bytes;
+                report.append("candidate=").append(relative).append(" logicalBytes=").append(bytes).append('\n');
+            }
+        }
+        report.append("candidateLogicalBytes=").append(total).append('\n');
+        if (apply && total>0) {
+            Files.createDirectories(files.toPath());
+            File scratch=Files.createTempDirectory(files.toPath(),"trim-check-").toFile();
+            try {
+                ByteArrayOutputStream version=new ByteArrayOutputStream();
+                Task task=new Task();
+                int rc=invoke(task,scratch,Arrays.asList(TOOL,"-version"),new ByteArrayOutputStream(),version);
+                if (rc!=0 || !version.toString("UTF-8").matches("(?ms).*^(?:\\[SIMULATION\\] )?Xcode 27(?:[.]|$).*")) {
+                    report.append("trimApplied=false\nreason=Xcode 27 version check failed\n");
+                    out.write(report.toString().getBytes(StandardCharsets.UTF_8));
+                    return 24;
+                }
+                for (String relative:candidates) {
+                    File candidate=safe(root,relative);
+                    if (Files.exists(candidate.toPath(),LinkOption.NOFOLLOW_LINKS)) remove(candidate);
+                }
+                report.append("trimApplied=true\nremoved=CoreSimulator runtime data and volumes\n")
+                        .append("xcodebuildAndSDKsRetained=true\nmacOSSystemFilesRetained=true\n");
+            } finally { remove(scratch); }
+        } else {
+            report.append("trimApplied=false\n");
+            if (total==0) report.append("reason=no simulator runtime data found\n");
+            else report.append("reason=plan only; run trim-simulators to remove candidates after review\n");
+        }
+        out.write(report.toString().getBytes(StandardCharsets.UTF_8));
+        return 0;
+    }
+
     int run(String action, String id, String sdk, String scheme, String configuration,
             String deployment, OutputStream client) throws Exception {
         if (action.equals("server-profile")) return serverProfile(client);
-        if (!Arrays.asList("probe","sdks","build","resolve","schemes","archive").contains(action))
+        if (action.equals("trim-plan")) return trimSimulatorData(false,client);
+        if (action.equals("trim-simulators")) return trimSimulatorData(true,client);
+        if (!Arrays.asList("probe","sdks","build","resolve","schemes","archive","export").contains(action))
             throw new IOException("Unknown action");
         boolean global = action.equals("probe") || action.equals("sdks");
         File dir = global ? null : job(id);
@@ -242,6 +301,25 @@ final class BuildEngine {
                 List<String> args = new ArrayList<>(Arrays.asList(TOOL,kind,base+"/src/"+project));
                 if (action.equals("schemes")) {
                     Collections.addAll(args,"-list","-json");
+                    return invoke(task,scratch,args,stream,null);
+                }
+                if (action.equals("export")) {
+                    File options=new File(source,"ExportOptions.plist");
+                    if (!options.isFile()) throw new IOException("Upload ExportOptions.plist with the project first");
+                    byte[] optionBytes=Files.readAllBytes(options.toPath());
+                    String optionText=new String(optionBytes,StandardCharsets.UTF_8);
+                    if (optionText.startsWith("bplist") || optionText.toLowerCase(Locale.ROOT).contains("<string>upload</string>"))
+                        throw new IOException("Only local archive exports are supported; Apple upload destinations are disabled");
+                    String latest=new String(Files.readAllBytes(new File(dir,"latest").toPath()),StandardCharsets.UTF_8).trim();
+                    if (!latest.matches("results/[0-9a-fA-F-]{36}")) throw new IOException("No valid archive result is available");
+                    File previous= safe(workspace,latest);
+                    File archive=new File(previous,"App.xcarchive");
+                    if (!archive.isDirectory()) throw new IOException("Archive this job before exporting it");
+                    args.clear();
+                    args.add(TOOL);
+                    Collections.addAll(args,"-exportArchive","-archivePath",base+"/"+latest+"/App.xcarchive",
+                            "-exportPath",base+"/"+latest+"/Exported","-exportOptionsPlist",
+                            base+"/src/ExportOptions.plist");
                     return invoke(task,scratch,args,stream,null);
                 }
                 boolean ios = sdk.equals("iphoneos");

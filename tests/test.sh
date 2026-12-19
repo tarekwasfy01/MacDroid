@@ -10,6 +10,10 @@ mkdir -p "$FIXTURE/classes" "$FIXTURE/source/Demo App.xcodeproj" "$FIXTURE/sourc
 echo fixture > "$FIXTURE/source/Demo App.xcodeproj/project.pbxproj"
 echo fixture > "$FIXTURE/source/Demo.xcworkspace/contents.xcworkspacedata"
 touch "$FIXTURE/source/omit.p8"
+cat > "$FIXTURE/source/ExportOptions.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>method</key><string>development</string></dict></plist>
+PLIST
 javac --release 8 -d "$FIXTURE/classes" app/src/main/java/dev/macdroid/s21/BuildEngine.java app/src/main/java/dev/macdroid/s21/DemoTools.java tests/java/Driver.java
 cli="$PWD/tools/cli/macdroid"
 "$cli" --help | grep -q 'server-start'
@@ -23,13 +27,23 @@ demo probe
 demo sdks
 demo server-profile | grep '^profileReady=true'
 demo server-profile | grep '^simulatorBuilds=false'
+simroot="$FIXTURE/simulation/mac/root"
+mkdir -p "$simroot/Library/Developer/CoreSimulator/Profiles/Runtimes/Unused.simruntime"
+echo fixture > "$simroot/Library/Developer/CoreSimulator/Profiles/Runtimes/Unused.simruntime/marker"
+demo trim-plan | grep '^candidate=Library/Developer/CoreSimulator/Profiles/Runtimes'
+demo trim-simulators | grep '^trimApplied=true'
+[[ ! -e "$simroot/Library/Developer/CoreSimulator/Profiles/Runtimes" ]]
 demo schemes "$id"
 demo resolve "$second" --scheme Demo
 demo build "$id" --scheme Demo --deployment 17.0
 demo log "$id" | grep CompileSwift
 demo archive "$second" --scheme Demo --sdk macosx
+demo export "$second" | tee "$FIXTURE/export.log"
+grep -q -- '-exportArchive' "$FIXTURE/export.log"
+if grep -q -- '-workspace' "$FIXTURE/export.log"; then exit 1; fi
 demo download "$second"
 tar xOf "SIMULATION-$second.tar.gz" SIMULATION.txt | grep -- '-archivePath'
+tar -tzf "SIMULATION-$second.tar.gz" | grep 'Exported/SIMULATION.ipa$'
 smoke=$(demo upload "$REPO_ROOT/fixtures/xcode/SmokeApp.xcodeproj" --root "$REPO_ROOT/fixtures/xcode")
 demo schemes "$smoke"
 demo resolve "$smoke" --scheme MacDroidSmoke --sdk iphoneos

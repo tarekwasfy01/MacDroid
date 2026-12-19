@@ -48,12 +48,14 @@ Starting from a stopped state requires ADB because the HTTPS listener cannot rec
 1. Select **Mac VM**, prepare the guest, and verify its ordinary interactive launch.
 2. Select **XcodeServer** and verify `server-profile`, `probe`, and `sdks` through ADB.
 3. Upload the small smoke project, resolve its scheme, and build for generic `iphoneos` and `macosx` destinations.
-4. Verify Swift, Objective-C, asset-catalog, and Metal build phases, archive creation, log streaming, cancellation, and artifact download.
+4. Verify Swift, Objective-C, asset-catalog, and Metal build phases, archive creation, IPA export with project `ExportOptions.plist`, log streaming, cancellation, and artifact download.
 5. Record memory, disk use, build duration, and loader output. Compare the same guest in interactive and panel-off modes.
+
+For distribution signing, install the project's matching signing identity and provisioning profile in the macOS guest before archive/export. MacDroid intentionally excludes private keys, `.p12` files, and provisioning profiles from ordinary project upload. Export only creates local artifacts; Apple upload destinations are rejected by the server.
 
 ## Further trimming
 
-The profile intentionally does not delete macOS system apps, frameworks, XPC services, or Xcode contents. Simulator runtime directories are reported separately from Xcode's own frameworks, while simulator build destinations are already disabled. No automated file removal is enabled: the actual guest has no verified Xcode 27 toolchain yet, so removing simulator runtimes or system services now could damage boot or Xcode. Once the real Xcode 27 smoke build passes, the next safe trim is an explicit reversible removal of unused simulator runtime data, followed by repeating the same build and boot checks. Preserve the system frameworks, XPC services, Developer directory, SDKs, and toolchain dependencies in either mode.
+`trim-plan` reports the logical size of installed CoreSimulator runtime data and volumes. `trim-simulators` is the explicit apply action; it first verifies that the guest's `xcodebuild -version` reports Xcode 27, then deletes only those two runtime-data directories. This removal is not reversible and disables simulator use, which the server profile already excludes. It does not remove Xcode, SDKs, developer frameworks, macOS system apps, or XPC services. Preserve those components for Xcode and guest boot.
 
 ## Smoke-project validation status
 

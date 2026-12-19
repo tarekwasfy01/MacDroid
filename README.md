@@ -48,6 +48,7 @@ MacDroid brings together a regular interactive Mac VM and an optional remote Xco
 ## Quick start
 
 Connect the Android device with USB debugging or paired wireless debugging. Install Android Platform Tools and put `adb` on your Mac's `PATH`.
+Select **XcodeServer** in MacDroid before real server commands.
 
 ```sh
 ./tools/cli/macdroid devices
@@ -64,6 +65,8 @@ Connect the Android device with USB debugging or paired wireless debugging. Inst
 ./tools/cli/macdroid network-start
 ./tools/cli/macdroid network-info
 ./tools/cli/macdroid network-stop
+./tools/cli/macdroid trim-plan
+./tools/cli/macdroid trim-simulators
 ./tools/cli/macdroid probe
 ./tools/cli/macdroid sdks
 
@@ -71,9 +74,15 @@ JOB=$(./tools/cli/macdroid upload "/path/to/App.xcworkspace")
 ./tools/cli/macdroid schemes "$JOB"
 ./tools/cli/macdroid resolve "$JOB" --scheme App
 ./tools/cli/macdroid build "$JOB" --scheme App --sdk iphoneos --deployment 17.0
+./tools/cli/macdroid archive "$JOB" --scheme App --sdk iphoneos --deployment 17.0
+./tools/cli/macdroid export "$JOB"
 ./tools/cli/macdroid log "$JOB"
 ./tools/cli/macdroid download "$JOB"
 ```
+
+Place an `ExportOptions.plist` beside the uploaded project in its source folder for IPA export. The archive must already exist for that job. Distribution signing requires the matching Apple signing identity and provisioning profile to be installed in the guest; MacDroid does not package or transmit private signing keys. Export is local only and rejects an Apple upload destination.
+
+For optional storage trimming, inspect `trim-plan` first. `trim-simulators` checks the guest's Xcode 27 version before deleting only installed CoreSimulator runtime data and volumes. It leaves Xcode, SDKs, macOS system files, and frameworks intact; simulator build destinations are already disabled.
 
 Use `-s SERIAL` to choose a device when more than one ADB target is connected. With ADB attached, `server-start` starts both the guest and network service and prints the current pairing token and certificate pin. Save them locally and keep them private:
 
@@ -82,7 +91,7 @@ MACDROID_TOKEN="<pairing-token>" MACDROID_CERT_PIN="<sha256-pin>" \
   ./tools/cli/macdroid --server "https://<phone-ip>:8765" status
 ```
 
-The same options work for `upload`, `schemes`, `resolve`, `build`, `archive`, `cancel`, `log`, and `download`. Use `archive` for the project-configured workflow. Add `--demo` to an action to exercise it against fixture data; demo output is explicitly marked as simulation. Network access is intended for a private LAN or VPN, not a public port-forward.
+The same options work for `upload`, `schemes`, `resolve`, `build`, `archive`, `export`, `cancel`, `log`, and `download`. Add `--demo` to an action to exercise it against fixture data; demo output is explicitly marked as simulation. Network access is intended for a private LAN or VPN, not a public port-forward.
 
 ## Development and verification
 
@@ -94,7 +103,7 @@ bash tests/test.sh
 
 For a connected phone, `tools/android/device-preflight.sh` reports the current app/provider and storage state without installing anything. `tools/android/build-preflight.sh` verifies the external Android/JDK inputs without packaging; APK/AAB packaging remains gated on a real Xcode 27 device build.
 
-The test uses a local ADB/Binder fixture and Java job engine. It covers project upload, SDK and scheme discovery, build/archive requests, streamed logs, downloads, failed jobs, cancellation, queue progression, and separation from the real workspace. It does not launch Apple tools or produce a real Xcode build. The recorded fixture transcript is in [simulation evidence](docs/testing/evidence/simulation.log).
+The test uses a local ADB/Binder fixture and Java job engine. It covers project upload, SDK and scheme discovery, build/archive/export requests, streamed logs, downloads, failed jobs, cancellation, queue progression, and separation from the real workspace. It does not launch Apple tools or produce a real Xcode build or valid IPA. The recorded fixture transcript is in [simulation evidence](docs/testing/evidence/simulation.log).
 
 The ready-to-upload smoke project at [fixtures/xcode](fixtures/xcode/README.md) covers Swift, Objective-C, asset catalogs, Metal, generic iOS builds, and macOS builds without simulator destinations. See [development setup](docs/development/build.md), the [XcodeServer test profile](docs/development/server-profile.md), [architecture](docs/architecture/overview.md), [research findings](docs/research/README.md), and the [project roadmap](ROADMAP.md).
 

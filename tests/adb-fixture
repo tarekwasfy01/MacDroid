@@ -30,7 +30,7 @@ rc=0
 if action=='download':
     result=home/'mac/root/Users/darwin/MacDroid'/job/(folder/'latest').read_text()
     with tarfile.open(fileobj=sys.stdout.buffer,mode='w|gz') as archive:
-        archive.add(result/'SIMULATION.txt',arcname='SIMULATION.txt')
+        archive.add(result,arcname='.')
 elif action=='log':
     sys.stdout.buffer.write((folder/'log').read_bytes())
 else:

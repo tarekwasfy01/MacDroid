@@ -17,7 +17,9 @@
 - [x] Live-test S21 HTTPS pairing, certificate pinning, authenticated CLI status, and unauthenticated rejection on the same LAN
 - [x] Build queue, isolated job workspaces, result handling, and end-to-end simulation fixture
 - [x] Cross-SDK smoke project for Swift, Objective-C, asset catalogs, Metal, and archive requests
+- [x] Xcode archive export operation for signed/local IPA output using project ExportOptions.plist; no Apple upload action
 - [x] Read-only XcodeServer profile report for firmware pruning, headless launch, simulator targets, and storage
+- [x] Explicit simulator-runtime trim plan and Xcode-27-gated removal of simulator data only
 - [x] Research notes, architecture guide, development instructions, and organized upstream notices
 - [ ] Install and live-validate the updated Android provider and UI on the Galaxy S21
 - [ ] Live-test HTTPS project transfer/build jobs and owner-managed VPN access on the Galaxy S21
