@@ -46,7 +46,7 @@ Starting from a stopped state requires ADB because the HTTPS listener cannot rec
 ## Test order for both modes
 
 1. Select **Mac VM**, prepare the guest, and verify its ordinary interactive launch.
-2. Select **XcodeServer** and verify `server-profile`, `probe`, and `sdks` through ADB.
+2. Run `server-start` from the Mac (which selects **XcodeServer** automatically), then verify `server-status`, `server-profile`, `probe`, and `sdks` through ADB or HTTPS.
 3. Upload the small smoke project, resolve its scheme, and build for generic `iphoneos` and `macosx` destinations.
 4. Verify Swift, Objective-C, asset-catalog, and Metal build phases, archive creation, IPA export with project `ExportOptions.plist`, log streaming, cancellation, and artifact download.
 5. Record memory, disk use, build duration, and loader output. Compare the same guest in interactive and panel-off modes.

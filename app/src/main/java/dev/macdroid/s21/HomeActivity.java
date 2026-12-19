@@ -137,7 +137,7 @@ public class HomeActivity extends Activity {
         line(xcode ? "Xcode found · Check with the CLI" : "Prepare Xcode in the Mac guest",20,LIGHT,5);
         line(mode.equals("xcode_server")
                 ? "XcodeServer mode is selected. Control remote build jobs from your Mac over USB or wireless ADB."
-                : "Select XcodeServer above when you want to control build jobs from your Mac over USB or wireless ADB.",15,GRAY,8);
+                : "Use server-start from your Mac to select XcodeServer and start headless remote builds, or choose it here.",15,GRAY,8);
         File jobs = new File(getFilesDir(),"inbox");
         String[] list = jobs.list((dir,name) -> name.matches("[a-f0-9]{32}"));
         line("Uploaded projects   "+(list == null ? 0 : list.length),15,LIGHT,14);
@@ -261,9 +261,9 @@ public class HomeActivity extends Activity {
                 "\n\nSet MACDROID_TOKEN and MACDROID_CERT_PIN from the values above, then run:\n"+
                 "./tools/cli/macdroid --server https://<phone-ip>:8765 server-status\n"+
                 "./tools/cli/macdroid --server https://<phone-ip>:8765 server-start\n\n"+
-                "Use server-start/status/stop for the headless XcodeServer lifecycle. Build workers start on demand; use guest-start only when you want the interactive Mac VM. Guest controls are guest-status, guest-start, guest-restart, and guest-stop. Use the same options for upload, schemes, resolve, build, archive, export, cancel, log, and download. Select XcodeServer mode in the app before real build jobs. Keep the token private. Remote access from another network requires the phone and Mac to share a private VPN such as WireGuard or Tailscale.";
+                "Use server-start/status/stop for the headless XcodeServer lifecycle; server-start selects XcodeServer automatically. Build workers start on demand; use guest-start only when you want the interactive Mac VM. Guest controls are guest-status, guest-start, guest-restart, and guest-stop. Use the same options for upload, schemes, resolve, build, archive, export, cancel, cancel-all, jobs, clean, log, and download. Keep the token private. Remote access from another network requires the phone and Mac to share a private VPN such as WireGuard or Tailscale.";
         new android.app.AlertDialog.Builder(this).setTitle(justStarted?"Network server is ready":"Network access")
-                .setMessage(info+"\n\nUse a listed address on the same LAN or VPN. Select XcodeServer mode before real build jobs. The bearer token grants build access; share it only with a trusted Mac/Codex session.")
+                .setMessage(info+"\n\nUse a listed address on the same LAN or VPN. `server-start` selects XcodeServer mode. The bearer token grants build access; share it only with a trusted Mac/Codex session.")
                 .setNeutralButton("Share Codex guide",(dialog,which) -> {
                     Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,guide);
                     startActivity(Intent.createChooser(share,"Share MacDroid connection guide"));
