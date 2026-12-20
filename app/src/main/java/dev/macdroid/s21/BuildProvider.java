@@ -214,6 +214,9 @@ public final class BuildProvider extends ContentProvider {
                 engine.clean(id);
                 out.write(("cleaned="+id+"\n").getBytes("UTF-8"));
                 return 0;
+            case "clean-all":
+                out.write(("cleanedJobs="+engine.cleanAll()+"\n").getBytes("UTF-8"));
+                return 0;
             case "log":
                 Files.copy(new File(engine.job(id),"log").toPath(),out);
                 return 0;

@@ -42,6 +42,27 @@ public final class Driver {
             }
             if (real.job(id).exists()) throw new AssertionError("Simulation leaked into real workspace");
             System.out.println("PASS: simulated job isolation and real guest gate");
+        } else if (action.equals("clean-all-gate")) {
+            ExecutorService pool = Executors.newSingleThreadExecutor();
+            try {
+                CountDownLatch started = new CountDownLatch(1);
+                OutputStream monitor = new ByteArrayOutputStream() {
+                    public synchronized void write(byte[] b,int off,int len) {
+                        super.write(b,off,len);
+                        if (toString().contains("CompileSwift")) started.countDown();
+                    }
+                };
+                Future<Integer> running = pool.submit(() -> engine.run("build",id,"iphoneos","Slow","Debug","",monitor));
+                if (!started.await(10,TimeUnit.SECONDS)) throw new AssertionError("slow build missing");
+                try {
+                    engine.cleanAll();
+                    throw new AssertionError("clean-all accepted an active build");
+                } catch (IOException expected) {
+                    if (!expected.getMessage().contains("active jobs")) throw expected;
+                }
+                if (!engine.cancel(id) || running.get()!=130) throw new AssertionError("active build was not cancelled");
+                System.out.println("PASS: clean-all refuses active jobs");
+            } finally { pool.shutdownNow(); }
         } else {
             System.exit(engine.run(action,id,args[3],args[4],args[5],args[6],System.out));
         }

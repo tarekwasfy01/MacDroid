@@ -82,7 +82,7 @@ JOB=$(./tools/cli/macdroid upload "/path/to/App.xcworkspace")
 ./tools/cli/macdroid clean "$JOB"
 ```
 
-Use `cancel-all` to stop all active jobs. `clean JOB` deletes that job's uploaded project, derived data, archives, and exported artifacts to reclaim guest storage.
+Use `cancel-all` to stop all active jobs. `clean JOB` deletes one job's uploaded project, derived data, archives, and exported artifacts. `clean-all` removes all stored job data when no build is active, reclaiming guest storage without touching macOS or Xcode files.
 
 Place an `ExportOptions.plist` beside the uploaded project in its source folder for IPA export. The archive must already exist for that job. Distribution signing requires the matching Apple signing identity and provisioning profile to be installed in the guest; MacDroid does not package or transmit private signing keys. Export is local only and rejects an Apple upload destination.
 

@@ -174,6 +174,20 @@ final class BuildEngine {
         }
     }
 
+    synchronized int cleanAll() throws Exception {
+        synchronized (tasks) {
+            if (!tasks.isEmpty()) throw new IOException("Cancel or wait for active jobs before cleaning all job data");
+            File[] entries=inbox.listFiles(File::isDirectory);
+            int cleaned=0;
+            if (entries!=null) for (File entry:entries) {
+                if (!entry.getName().matches("[0-9a-f]{32}")) continue;
+                clean(entry.getName());
+                cleaned++;
+            }
+            return cleaned;
+        }
+    }
+
     private int invoke(Task task, File scratch, List<String> args, OutputStream out,
                        ByteArrayOutputStream capture) throws Exception {
         if (demo) return DemoTools.invoke(task,root,args,out,capture);
@@ -303,6 +317,11 @@ final class BuildEngine {
         if (action.equals("clean")) {
             clean(id);
             client.write(("cleaned="+id+"\n").getBytes(StandardCharsets.UTF_8));
+            return 0;
+        }
+        if (action.equals("clean-all")) {
+            int count=cleanAll();
+            client.write(("cleanedJobs="+count+"\n").getBytes(StandardCharsets.UTF_8));
             return 0;
         }
         if (!Arrays.asList("probe","sdks","build","resolve","schemes","archive","export").contains(action))

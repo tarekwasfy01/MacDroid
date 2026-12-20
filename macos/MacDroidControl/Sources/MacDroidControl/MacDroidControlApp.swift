@@ -208,6 +208,7 @@ final class ControlModel: ObservableObject {
 
 struct ControlView: View {
     @StateObject private var model = ControlModel()
+    @State private var confirmCleanAll = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -283,6 +284,7 @@ struct ControlView: View {
                         TextField("Job ID", text: $model.jobID)
                         Button("List jobs") { model.run("jobs") }
                         Button("Cancel all") { model.run("cancel-all") }
+                        Button("Clean all job data", role: .destructive) { confirmCleanAll = true }
                     }
                     HStack {
                         TextField("Project or workspace", text: $model.projectPath)
@@ -339,6 +341,12 @@ struct ControlView: View {
             }
             .formStyle(.grouped)
             .padding(.horizontal, 12)
+            .alert("Clean all job data?", isPresented: $confirmCleanAll) {
+                Button("Cancel", role: .cancel) { }
+                Button("Clean all data", role: .destructive) { model.run("clean-all") }
+            } message: {
+                Text("This removes every stored project, Derived Data folder, archive, and build result. It will stop if any build job is active.")
+            }
         }
     }
 

@@ -1,6 +1,6 @@
 # MacDroid Control for macOS
 
-MacDroid Control is a native SwiftUI companion for the XcodeServer CLI. It can inspect ADB devices, start and stop XcodeServer and the guest, inspect the server/network profile, manage HTTPS pairing, upload projects, inspect schemes and SDKs, probe Xcode, build, archive, export an IPA, browse jobs, stream command output while requests run, retrieve logs/artifacts, clean job storage, cancel builds, and inspect or trim simulator data.
+MacDroid Control is a native SwiftUI companion for the XcodeServer CLI. It can inspect ADB devices, start and stop XcodeServer and the guest, inspect the server/network profile, manage HTTPS pairing, upload projects, inspect schemes and SDKs, probe Xcode, build, archive, export an IPA, browse jobs, stream command output while requests run, retrieve logs/artifacts, clean one or all completed job workspaces, cancel builds, and inspect or trim simulator data.
 
 The app invokes the checked-in Mac CLI without a shell. The ADB executable can be selected in the connection settings (or resolved from `PATH` when left blank). The pairing bearer token is stored in the macOS Keychain; the HTTPS certificate pin and endpoint are stored in the app's preferences. The app does not bundle signing keys or provisioning profiles.
 
