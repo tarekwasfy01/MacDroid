@@ -41,13 +41,13 @@ The home screen shows live firmware download/install progress and offers a confi
 | Job handling | Isolated job workspace, queued workers, output collection, and failure handling |
 | Workflow simulation | Full local fixture path exercises the client-to-job lifecycle without Apple tools |
 | Android target | Galaxy S21 firmware and guest files installed; user confirms the Mac guest now runs on-device |
-| Real Xcode 27 execution | Not available yet; CLI status reports no `xcodebuild`, and the simulation does not claim an Apple toolchain build |
+| Real Xcode 27 execution | Not validated on the S21. This Intel Mac has Xcode 26.5 and cannot run Xcode 27, which is Apple silicon only; the Mac guest on the S21 remains the target for a real toolchain check |
 
 MacDroid brings together a regular interactive Mac VM and an optional remote XcodeServer path. Later work can refine guest startup, unattended operation, resource use, signing, exports, and artifact delivery.
 
 ## Quick start
 
-Connect the Android device with USB debugging or paired wireless debugging. Install Android Platform Tools and put `adb` on your Mac's `PATH`.
+Connect the Android device with USB debugging or paired wireless debugging. Install Android Platform Tools and put `adb` on your Mac's `PATH`, or select the `adb` executable in MacDroid Control's connection settings. The repository CLI also discovers the verified local copy under `build/local-deps/` when present.
 Select **XcodeServer** in MacDroid before real server commands.
 
 ```sh
@@ -99,7 +99,7 @@ The same options work for `upload`, `schemes`, `resolve`, `build`, `archive`, `e
 
 ### Native macOS control app
 
-Build the SwiftUI companion app from this repository with `tools/macos/build-control-app.sh`, then open `outputs/MacDroid Control.app`. It bundles the CLI and provides controls for ADB/HTTPS pairing, guest and server lifecycle, project upload, build/archive/export, job logs and cancellation, downloads, cleanup, and the simulator trim plan. The app is currently an unsigned development build; it requires macOS 13 or later and Android Platform Tools for ADB. See [macOS control app details](macos/README.md).
+Build the SwiftUI companion app from this repository with `tools/macos/build-control-app.sh`, then open `outputs/MacDroid Control.app`. It bundles the CLI and provides controls for ADB/HTTPS pairing, guest and server lifecycle, project upload, build/archive/export, job logs and cancellation, downloads, cleanup, and the simulator trim plan. The app is currently an unsigned development build; it requires macOS 13 or later and Android Platform Tools for ADB. It has a picker for the ADB executable when the tool is not on `PATH`. See [macOS control app details](macos/README.md).
 
 ## Development and verification
 
@@ -113,7 +113,7 @@ For a connected phone, `tools/android/device-preflight.sh` reports the current a
 
 The test uses a local ADB/Binder fixture and Java job engine. It covers project upload, SDK and scheme discovery, build/archive/export requests, streamed logs, downloads, failed jobs, cancellation, queue progression, and separation from the real workspace. It does not launch Apple tools or produce a real Xcode build or valid IPA. The recorded fixture transcript is in [simulation evidence](docs/testing/evidence/simulation.log).
 
-The ready-to-upload smoke project at [fixtures/xcode](fixtures/xcode/README.md) covers Swift, Objective-C, asset catalogs, Metal, generic iOS builds, and macOS builds without simulator destinations. See [development setup](docs/development/build.md), the [XcodeServer test profile](docs/development/server-profile.md), [architecture](docs/architecture/overview.md), [research findings](docs/research/README.md), and the [project roadmap](ROADMAP.md).
+The ready-to-upload smoke project at [fixtures/xcode](fixtures/xcode/README.md) covers Swift, Objective-C, asset catalogs, Metal, generic iOS builds, and macOS builds without simulator destinations. See [development setup](docs/development/build.md), [host and toolchain constraints](docs/development/host-constraints.md), the [XcodeServer test profile](docs/development/server-profile.md), [architecture](docs/architecture/overview.md), [research findings](docs/research/README.md), and the [project roadmap](ROADMAP.md).
 
 ## Upstream and licensing
 

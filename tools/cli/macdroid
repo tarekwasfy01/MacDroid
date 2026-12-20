@@ -35,7 +35,8 @@ parser.add_argument('--server',help='Paired MacDroid HTTPS server URL (LAN or pr
 parser.add_argument('--token',default=os.environ.get('MACDROID_TOKEN'),help='Pairing bearer token; prefer MACDROID_TOKEN')
 parser.add_argument('--pin',default=os.environ.get('MACDROID_CERT_PIN'),help='SHA-256 certificate pin; prefer MACDROID_CERT_PIN')
 args = parser.parse_args()
-adb = [os.environ.get('ADB','adb')]
+local_adb = Path(__file__).resolve().parents[2] / 'build/local-deps/platform-tools/platform-tools/adb'
+adb = [os.environ.get('ADB',str(local_adb) if local_adb.is_file() else 'adb')]
 if args.serial:
     adb.extend(['-s',args.serial])
 if args.action=='devices':

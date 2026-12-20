@@ -19,6 +19,7 @@ struct MacDroidControlApp: App {
 @MainActor
 final class ControlModel: ObservableObject {
     @Published var cliPath = ""
+    @Published var adbPath = ""
     @Published var serial = ""
     @Published var serverURL = ""
     @Published var token = "" { didSet { saveToken(token) } }
@@ -40,6 +41,7 @@ final class ControlModel: ObservableObject {
         serverURL = UserDefaults.standard.string(forKey: "serverURL") ?? ""
         certificatePin = UserDefaults.standard.string(forKey: "certificatePin") ?? ""
         serial = UserDefaults.standard.string(forKey: "adbSerial") ?? ""
+        adbPath = UserDefaults.standard.string(forKey: "adbPath") ?? ""
         let bundledCLI = Bundle.main.resourceURL?.appendingPathComponent("macdroid").path ?? ""
         cliPath = ProcessInfo.processInfo.environment["MACDROID_CLI_PATH"]
             ?? UserDefaults.standard.string(forKey: "cliPath") ?? bundledCLI
@@ -47,6 +49,7 @@ final class ControlModel: ObservableObject {
 
     func persistSettings() {
         UserDefaults.standard.set(cliPath, forKey: "cliPath")
+        UserDefaults.standard.set(adbPath, forKey: "adbPath")
         UserDefaults.standard.set(serverURL, forKey: "serverURL")
         UserDefaults.standard.set(certificatePin, forKey: "certificatePin")
         UserDefaults.standard.set(serial, forKey: "adbSerial")
@@ -65,6 +68,7 @@ final class ControlModel: ObservableObject {
         }
         var prefix: [String] = []
         var environment = ProcessInfo.processInfo.environment
+        if !adbPath.isEmpty { environment["ADB"] = adbPath }
         if remote {
             prefix += ["--server", serverURL]
             environment["MACDROID_TOKEN"] = token
@@ -126,6 +130,18 @@ final class ControlModel: ObservableObject {
         panel.allowsOtherFileTypes = true
         if panel.runModal() == .OK, let url = panel.url {
             cliPath = url.path
+            persistSettings()
+        }
+    }
+
+    func chooseADB() {
+        let panel = NSOpenPanel()
+        panel.title = "Choose Android Debug Bridge"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsOtherFileTypes = true
+        if panel.runModal() == .OK, let url = panel.url {
+            adbPath = url.path
             persistSettings()
         }
     }
@@ -210,6 +226,10 @@ struct ControlView: View {
                     HStack {
                         TextField("MacDroid CLI path", text: $model.cliPath)
                         Button("Choose…", action: model.chooseCLI)
+                    }
+                    HStack {
+                        TextField("ADB executable (optional; uses PATH if blank)", text: $model.adbPath)
+                        Button("Choose…", action: model.chooseADB)
                     }
                     Picker("Transport", selection: $model.useNetwork) {
                         Text("ADB over USB / Wi-Fi").tag(false)

@@ -25,3 +25,5 @@ The target device is the Galaxy S21. Start with the read-only [device test check
 ## Xcode guest checks
 
 Before enabling release packaging, verify a real Xcode 27 build on the target guest. Record the Xcode version and SDK list, then build a small Swift and Objective-C project, test asset-catalog handling, test Metal support where required, create an archive, and retrieve it to the Mac. The simulated test log is not acceptable as real-device evidence.
+
+See [host and toolchain constraints](host-constraints.md) before choosing where to run this check. Xcode 27 is Apple-silicon-only, so the current Intel Mac cannot serve as the real Xcode 27 build host.

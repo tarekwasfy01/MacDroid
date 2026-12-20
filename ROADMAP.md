@@ -33,6 +33,7 @@
 - [ ] Measure peak firmware-install storage and reduce temporary footprint safely before revising the free-space threshold
 - [ ] Evaluate real USB-C external-volume support for guest firmware and build data; retain accurate free-space checks until the storage path is verified
 - [ ] Run real Xcode 27 checks for tool startup and SDK builds on the target
+- [ ] Reconnect the Galaxy S21 through authorized ADB; current Intel Mac cannot run Xcode 27 locally
 - [ ] Validate archives, export, signing, and artifact retrieval
 - [ ] Package and validate APK and AAB for the first 1.0.0 release after a successful real Xcode 27 build
 - [ ] Validate the stripped macOS and headless XcodeServer profile with real Xcode 27 builds on the Galaxy S21
