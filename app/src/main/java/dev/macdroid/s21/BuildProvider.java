@@ -10,6 +10,8 @@ import android.os.ParcelFileDescriptor;
 import android.util.Base64;
 import org.json.JSONObject;
 import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Arrays;
 import java.util.concurrent.*;
 import java.nio.file.*;
@@ -33,6 +35,29 @@ public final class BuildProvider extends ContentProvider {
         for (int i=0;i<50 && !NetworkBuildService.isRunning(getContext());i++) Thread.sleep(100);
         if (!NetworkBuildService.isRunning(getContext())) throw new IOException("Network server did not start");
         return NetworkBuildService.pairingInfo(getContext());
+    }
+    private static String latestXcodeVersion() throws Exception {
+        HttpURLConnection connection=(HttpURLConnection)new URL(
+                "https://itunes.apple.com/lookup?id=497799835&country=us").openConnection();
+        connection.setConnectTimeout(4000);
+        connection.setReadTimeout(4000);
+        connection.setRequestProperty("Accept","application/json");
+        try {
+            if (connection.getResponseCode()!=200) throw new IOException("App Store lookup failed");
+            ByteArrayOutputStream body=new ByteArrayOutputStream();
+            try (InputStream input=connection.getInputStream()) {
+                byte[] buffer=new byte[8192];
+                int count;
+                while ((count=input.read(buffer))!=-1) {
+                    if (body.size()+count>65536) throw new IOException("App Store response too large");
+                    body.write(buffer,0,count);
+                }
+            }
+            JSONObject result=new JSONObject(body.toString("UTF-8")).getJSONArray("results").getJSONObject(0);
+            String version=result.optString("version","");
+            if (!version.matches("[0-9]+(?:\\.[0-9]+){1,2}")) throw new IOException("Invalid App Store version");
+            return version;
+        } finally { connection.disconnect(); }
     }
     private static void writeGuestLogTail(OutputStream out, File file, int maxBytes) throws Exception {
         out.write(("\n--- "+file.getName()+" ---\n").getBytes("UTF-8"));
@@ -186,8 +211,44 @@ public final class BuildProvider extends ContentProvider {
                         getContext().checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=
                                 android.content.pm.PackageManager.PERMISSION_GRANTED)
                     throw new IOException("Grant MacDroid Local network access once in the app before starting the server from the Mac");
+                ByteArrayOutputStream setup = new ByteArrayOutputStream();
+                String latestVersion=null, latestError=null;
+                try { latestVersion=latestXcodeVersion(); }
+                catch (Exception unavailable) { latestError=unavailable.getClass().getSimpleName(); }
+                setup.write(("latestXcode="+(latestVersion==null ? "unavailable" : latestVersion)+"\n")
+                        .getBytes("UTF-8"));
+                File xcodeFile=new File(real.root,BuildEngine.TOOL);
+                if (!xcodeFile.isFile()) {
+                    setup.write(("xcodeSetup=required\n"+
+                            "next=Sign in to the Mac App Store in the Mac guest and install the latest Xcode.\n"+
+                            "afterInstall=Run server-start again to verify the version and automatically remove unused simulator data.\n")
+                            .getBytes("UTF-8"));
+                } else if (latestVersion==null) {
+                    setup.write(("xcodeSetup=version_check_unavailable\n"+
+                            "reason="+latestError+"\n").getBytes("UTF-8"));
+                } else {
+                    ByteArrayOutputStream versionOutput=new ByteArrayOutputStream();
+                    int probeCode=real.run("probe","","macosx","","Release","",versionOutput);
+                    String installed=versionOutput.toString("UTF-8");
+                    java.util.regex.Matcher versionMatch=java.util.regex.Pattern
+                            .compile("(?m)^Xcode ([0-9]+(?:\\.[0-9]+){1,2})\\b").matcher(installed);
+                    String installedVersion=versionMatch.find() ? versionMatch.group(1) : "unknown";
+                    setup.write(("installedXcode="+installedVersion+"\n").getBytes("UTF-8"));
+                    if (probeCode!=0 || !latestVersion.equals(installedVersion)) {
+                        setup.write(("xcodeSetup=update_required\n"+
+                                "next=Update Xcode in the Mac App Store. Apple Account sign-in may be required.\n")
+                                .getBytes("UTF-8"));
+                    } else {
+                        ByteArrayOutputStream trim=new ByteArrayOutputStream();
+                        int trimCode=real.trimSimulatorData(true,trim);
+                        setup.write(("xcodeSetup="+(trimCode==0 ? "ready" : "version_check_failed")+"\n")
+                                .getBytes("UTF-8"));
+                        setup.write(trim.toByteArray());
+                    }
+                }
                 String pairing=startNetworkAndGetPairingInfo();
-                out.write(("XcodeServer started; headless build workers start on demand\n"+pairing+"\n")
+                out.write(("XcodeServer started; headless build workers start on demand\n"+
+                        setup.toString("UTF-8")+pairing+"\n")
                         .getBytes("UTF-8"));
                 return 0;
             case "server-stop":

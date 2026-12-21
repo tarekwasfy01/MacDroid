@@ -138,10 +138,18 @@ public class HomeActivity extends Activity {
         });
         line("XCODE SERVER",13,MINT,30).setLetterSpacing(.12f);
         boolean xcode = new File(home,"root/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild").isFile();
-        line(xcode ? "Xcode found · Check with the CLI" : "Prepare Xcode in the Mac guest",20,LIGHT,5);
+        line(xcode ? "Xcode found · Server checks latest on start" : "Latest Xcode setup required",20,LIGHT,5);
         line(mode.equals("xcode_server")
-                ? "XcodeServer mode is selected. Control remote build jobs from your Mac over USB or wireless ADB."
+                ? (xcode ? "XcodeServer mode is selected. Start the server to verify Xcode and trim unused simulator data."
+                         : "XcodeServer mode is selected. Sign in to the Mac App Store in the guest once to install Xcode.")
                 : "Use server-start from your Mac to select XcodeServer and start headless remote builds, or choose it here.",15,GRAY,8);
+        button("Xcode setup steps",false,v -> new android.app.AlertDialog.Builder(this)
+                .setTitle("Set up the XcodeServer")
+                .setMessage("1. Start Mac VM and open the Mac App Store in the guest.\n\n"+
+                        "2. Sign in with your Apple Account and install the latest Xcode. Apple requires this sign-in; MacDroid cannot bypass it.\n\n"+
+                        "3. Return to MacDroid and run server-start. MacDroid checks the installed version against the App Store and, when they match, removes unused CoreSimulator runtime data.\n\n"+
+                        "Xcode 27 requires macOS Tahoe 26.6 or later and Apple silicon. The guest must pass Apple's compatibility checks; MacDroid does not spoof them.")
+                .setPositiveButton("Got it",null).show());
         File jobs = new File(getFilesDir(),"inbox");
         String[] list = jobs.list((dir,name) -> name.matches("[a-f0-9]{32}"));
         line("Uploaded projects   "+(list == null ? 0 : list.length),15,LIGHT,14);
