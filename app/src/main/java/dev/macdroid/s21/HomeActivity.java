@@ -109,6 +109,10 @@ public class HomeActivity extends Activity {
         } else {
             line("System files found",16,MINT,8);
             line("First macOS login: darwin / darwin",14,GRAY,2);
+            line(Gpu.cpuChosen(this)
+                    ? "Graphics: CPU compatibility mode. Startup can be slow."
+                    : "Graphics: hardware acceleration when available; CPU fallback is enabled if the Mac guest GPU cannot start.",
+                    14,GRAY,5);
         }
         String installLabel = installed ? "Start Mac"
                 : missing>0 && !tryWithCurrentStorage ? "Try with current storage & install" : "Install macOS";

@@ -29,7 +29,9 @@
 - [ ] Live-test HTTPS project transfer/build jobs and owner-managed VPN access on the Galaxy S21
 - [x] Install guest system files on the Galaxy S21 and confirm the macOS root is present through CLI status
 - [x] User-confirmed Mac guest startup on the Galaxy S21 after the install retry
+- [x] Add an automatic CPU-rendering fallback when the Mac guest GPU host cannot start; record the mode and show it on the home screen
 - [ ] Recheck the S21 display and validate repeatable interactive macOS operation when ADB is available
+- [ ] Install and verify the Adreno 619 CPU-fallback build on the Poco; the current installed APK predates this source fix and packaging remains gated on a real Xcode 27 build
 - [ ] Prepare Xcode in the guest and validate resource requirements for build workloads
 - [ ] Measure peak firmware-install storage and reduce temporary footprint safely before revising the free-space threshold
 - [ ] Evaluate real USB-C external-volume support for guest firmware and build data; retain accurate free-space checks until the storage path is verified

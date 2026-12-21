@@ -42,6 +42,19 @@ change(manifest,'@drawable/macdroid','@drawable/launcher_macdroid')
 for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java']:
     shutil.copy(authored/name,src)
 shutil.copy(authored/'NetworkBuildService.java',src)
+# Copyright (c) 2026 Tarek Wasfy
+# If macOS cannot start its GPU host, preserve the normal boot by recording
+# the explicitly slower CPU path. Do not override a developer GPU request.
+change(src/'Kernel.java', '''        boolean cpuDisplay = gpu.isEmpty() || gpu.contains("--gpu-only");
+        if (cpuDisplay && !safe && program.isEmpty() && !Gpu.cpuAllowed(c, home)
+                && !BootStats.requestsGpu(withProgram(extra))) {''', '''        boolean cpuDisplay = gpu.isEmpty() || gpu.contains("--gpu-only");
+        if (device == Device.MAC && cpuDisplay && !safe && program.isEmpty()
+                && !Gpu.cpuAllowed(c, home) && !BootStats.requestsGpu(withProgram(extra))) {
+            Gpu.chooseCpu(c, true);
+            Log.w(TAG, "macOS GPU unavailable; enabling CPU rendering fallback");
+        }
+        if (cpuDisplay && !safe && program.isEmpty() && !Gpu.cpuAllowed(c, home)
+                && !BootStats.requestsGpu(withProgram(extra))) {''')
 change(src/'DownloadService.java', '''                        if (!cancelled) installing.run();''', '''                        if (!cancelled && installing.run()) Setup.markDone(this);''')
 change(manifest,'<application','<uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>\n    <application')
 change(manifest,'</application>', '''    <provider android:name=".BuildProvider" android:authorities="dev.macdroid.s21.build"
