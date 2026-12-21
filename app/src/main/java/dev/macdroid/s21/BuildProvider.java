@@ -138,7 +138,8 @@ public final class BuildProvider extends ContentProvider {
                     .putString("mode","xcode_server").apply();
         boolean modeIndependent=Arrays.asList("status","server-status","server-start","server-stop",
                 "network-status","network-stop","network-info","guest-status","guest-start",
-                "guest-restart","guest-stop","guest-diagnostics","guest-gpu-enable").contains(action);
+                "guest-restart","guest-stop","guest-diagnostics","guest-gpu-enable",
+                "guest-network-check").contains(action);
         if (!engine.demo && !modeIndependent && !serverMode()) {
             out.write("Select XcodeServer mode in MacDroid before starting remote jobs.\n".getBytes("UTF-8"));
             return 77;
@@ -170,6 +171,8 @@ public final class BuildProvider extends ContentProvider {
                 Gpu.DriverMode.TURNIP.save(getContext());
                 out.write("CPU rendering disabled; Turnip selected for the next guest start.\n".getBytes("UTF-8"));
                 return 0;
+            case "guest-network-check":
+                return engine.guestNetworkCheck(out);
             case "guest-start":
                 if (engine.demo) throw new IOException("Guest control is unavailable in simulation");
                 if (!Kernel.hasFirmware(getContext())) throw new IOException("macOS firmware is not installed");

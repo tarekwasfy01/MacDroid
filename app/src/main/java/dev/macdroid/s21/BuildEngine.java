@@ -247,6 +247,23 @@ final class BuildEngine {
         return ready ? 0 : 24;
     }
 
+    int guestNetworkCheck(OutputStream out) throws Exception {
+        if (demo) throw new IOException("Guest network checks are unavailable in simulation");
+        File curl=new File(root,"usr/bin/curl");
+        if (!curl.isFile()) throw new IOException("macOS curl is missing");
+        File scratch=Files.createTempDirectory(files.toPath(),"network-check-").toFile();
+        try {
+            Task task=new Task();
+            List<String> args=Arrays.asList(curl.getAbsolutePath(),"-sS","-o","/dev/null","-w",
+                    "http_code=%{http_code}\\nremote_ip=%{remote_ip}\\nssl_verify_result=%{ssl_verify_result}\\n",
+                    "--connect-timeout","8","--max-time","12",
+                    "https://itunes.apple.com/lookup?id=497799835&country=us");
+            int rc=invoke(task,scratch,args,out,null);
+            out.write(("guestHttpExit="+rc+"\n").getBytes(StandardCharsets.UTF_8));
+            return rc;
+        } finally { remove(scratch); }
+    }
+
     private static long logicalBytes(File dir) throws IOException {
         final long[] bytes={0};
         Files.walkFileTree(dir.toPath(),new SimpleFileVisitor<Path>() {
@@ -306,6 +323,7 @@ final class BuildEngine {
     int run(String action, String id, String sdk, String scheme, String configuration,
             String deployment, OutputStream client) throws Exception {
         if (action.equals("server-profile")) return serverProfile(client);
+        if (action.equals("guest-network-check")) return guestNetworkCheck(client);
         if (action.equals("trim-plan")) return trimSimulatorData(false,client);
         if (action.equals("trim-simulators")) return trimSimulatorData(true,client);
         if (action.equals("jobs")) return listJobs(client);
