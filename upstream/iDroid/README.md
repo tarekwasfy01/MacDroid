@@ -1,11 +1,11 @@
 # iDroid upstream source
 
-MacDroid uses the Android guest framework from [tiann/iDroid](https://github.com/tiann/iDroid), pinned to the `v0.10` release. The upstream project and release page are the authoritative source for the code and its original history.
+MacDroid uses the Android guest framework from [tiann/iDroid](https://github.com/tiann/iDroid), pinned to the `v0.11.0` release. This release adds Turnip support for Adreno 619 by removing the 16-bit storage feature requirement that the Poco's driver lacks. The upstream project and release page are the authoritative source for the code and its original history.
 
-The upstream source archive is intentionally excluded from this repository to keep the project checkout focused on MacDroid code, documentation, and tooling. To prepare a local build, download the `iDroid-v0.10.tar.gz` release asset from [GitHub Releases](https://github.com/tiann/iDroid/releases/tag/v0.10) and provide its path with `UPSTREAM_ARCHIVE` when invoking `tools/android/build.sh`. The build script checks the expected SHA-256 digest before extraction.
+The upstream source archive is intentionally excluded from this repository to keep the project checkout focused on MacDroid code, documentation, and tooling. To prepare a local build, download the `iDroid-v0.11.0.tar.gz` source archive from [GitHub Releases](https://github.com/tiann/iDroid/releases/tag/v0.11.0) and provide its path with `UPSTREAM_ARCHIVE` when invoking `tools/android/build.sh`. The build script checks the expected SHA-256 digest before extraction.
 
 ```sh
-UPSTREAM_ARCHIVE="/path/to/iDroid-v0.10.tar.gz" \
+UPSTREAM_ARCHIVE="/path/to/iDroid-v0.11.0.tar.gz" \
   tools/android/build.sh
 ```
 

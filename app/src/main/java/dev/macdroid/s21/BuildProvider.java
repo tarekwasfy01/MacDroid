@@ -34,6 +34,22 @@ public final class BuildProvider extends ContentProvider {
         if (!NetworkBuildService.isRunning(getContext())) throw new IOException("Network server did not start");
         return NetworkBuildService.pairingInfo(getContext());
     }
+    private static void writeGuestLogTail(OutputStream out, File file, int maxBytes) throws Exception {
+        out.write(("\n--- "+file.getName()+" ---\n").getBytes("UTF-8"));
+        if (!file.isFile()) {
+            out.write("(not present)\n".getBytes("UTF-8"));
+            return;
+        }
+        try (RandomAccessFile input=new RandomAccessFile(file,"r")) {
+            long start=Math.max(0,input.length()-maxBytes);
+            input.seek(start);
+            byte[] data=new byte[(int)(input.length()-start)];
+            input.readFully(data);
+            if (start>0) out.write("[earlier log bytes omitted]\n".getBytes("UTF-8"));
+            out.write(data);
+            if (data.length>0 && data[data.length-1]!='\n') out.write('\n');
+        }
+    }
     @Override public boolean onCreate() {
         active = this;
         Context c = getContext();
@@ -97,7 +113,7 @@ public final class BuildProvider extends ContentProvider {
                     .putString("mode","xcode_server").apply();
         boolean modeIndependent=Arrays.asList("status","server-status","server-start","server-stop",
                 "network-status","network-stop","network-info","guest-status","guest-start",
-                "guest-restart","guest-stop").contains(action);
+                "guest-restart","guest-stop","guest-diagnostics","guest-gpu-enable").contains(action);
         if (!engine.demo && !modeIndependent && !serverMode()) {
             out.write("Select XcodeServer mode in MacDroid before starting remote jobs.\n".getBytes("UTF-8"));
             return 77;
@@ -110,6 +126,24 @@ public final class BuildProvider extends ContentProvider {
                         "guestState="+(Kernel.panelAnswers(getContext()) ? "running" : "stopped")+"\n"+
                         "xcodebuildPresent="+new File(engine.root,BuildEngine.TOOL).isFile()+"\n")
                         .getBytes("UTF-8"));
+                return 0;
+            case "guest-diagnostics":
+                if (engine.demo) throw new IOException("Guest diagnostics are unavailable in simulation");
+                File macHome=Device.MAC.home(getContext());
+                out.write(("firmwarePresent="+Kernel.hasFirmware(getContext())+"\n"+
+                        "guestState="+(Kernel.panelAnswers(getContext()) ? "running" : "stopped")+"\n"+
+                        "xcodebuildPresent="+new File(macHome,BuildEngine.TOOL).isFile()+"\n"+
+                        "cpuRenderingSelected="+Gpu.cpuChosen(getContext())+"\n")
+                        .getBytes("UTF-8"));
+                writeGuestLogTail(out,new File(macHome,"gpu-probe.log"),32768);
+                writeGuestLogTail(out,new File(macHome,"gpu-host.log"),65536);
+                writeGuestLogTail(out,new File(macHome,"ikernel.log"),65536);
+                return 0;
+            case "guest-gpu-enable":
+                if (engine.demo) throw new IOException("Guest GPU control is unavailable in simulation");
+                Gpu.chooseCpu(getContext(),false);
+                Gpu.DriverMode.TURNIP.save(getContext());
+                out.write("CPU rendering disabled; Turnip selected for the next guest start.\n".getBytes("UTF-8"));
                 return 0;
             case "guest-start":
                 if (engine.demo) throw new IOException("Guest control is unavailable in simulation");

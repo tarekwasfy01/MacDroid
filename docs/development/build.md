@@ -16,7 +16,7 @@ This verifies the Mac CLI and Java build engine against the local ADB fixture. T
 
 For an explicitly requested private S21 test, `tools/android/build-test-apk.sh` builds and signs only `outputs/MacDroid-1.0.0-test.apk` with version code 4. It does not create an AAB; it is separate from the release packaging path.
 
-The iDroid v0.10 source archive is supplied locally using `UPSTREAM_ARCHIVE`; see [upstream source instructions](../../upstream/iDroid/README.md). Never commit the archive, signing keys, Apple software, or generated packages.
+The iDroid v0.11.0 source archive is supplied locally using `UPSTREAM_ARCHIVE`; see [upstream source instructions](../../upstream/iDroid/README.md). Never commit the archive, signing keys, Apple software, or generated packages.
 
 ## Android integration checks
 

@@ -17,6 +17,7 @@ After installing a build containing the current provider, connect over ADB and r
 
 ```sh
 ./tools/cli/macdroid guest-status
+./tools/cli/macdroid guest-diagnostics
 ./tools/cli/macdroid guest-start
 ./tools/cli/macdroid guest-restart
 ./tools/cli/macdroid guest-stop
@@ -27,7 +28,7 @@ After installing a build containing the current provider, connect over ADB and r
 
 `server-profile` reports the macOS root, Xcode binary, applied firmware-pruning stamp, panel setting, simulator-runtime data directories, and available storage. It is a read-only inventory. `probe` verifies the actual Xcode major version, and `sdks` checks the SDK list.
 
-`server-start` selects XcodeServer mode automatically, starts the HTTPS listener, and returns pairing details; it can bootstrap from either Mac VM or XcodeServer selection. `guest-start`, `guest-restart`, and `guest-stop` call the upstream guest lifecycle through the authorized provider; `guest-status` reports firmware, guest process state, and Xcode presence. These actions work through either ADB or authenticated HTTPS after the listener is running. The interactive desktop is separate from build execution: Xcode workers start on demand with the panel disabled, so `server-start` does not boot the desktop. The HTTPS API is intended for a private LAN or owner-managed VPN.
+`guest-diagnostics` reports whether the panel socket answers, the selected CPU rendering state, and bounded tails of the GPU probe, GPU host, and guest kernel logs. `server-start` selects XcodeServer mode automatically, starts the HTTPS listener, and returns pairing details; it can bootstrap from either Mac VM or XcodeServer selection. `guest-start`, `guest-restart`, and `guest-stop` call the upstream guest lifecycle through the authorized provider; `guest-status` reports firmware, guest process state, and Xcode presence. These actions work through either ADB or authenticated HTTPS after the listener is running. The interactive desktop is separate from build execution: Xcode workers start on demand with the panel disabled, so `server-start` does not boot the desktop. The HTTPS API is intended for a private LAN or owner-managed VPN.
 
 Manage the HTTPS listener from the Mac over USB or wireless ADB:
 
@@ -61,4 +62,4 @@ For distribution signing, install the project's matching signing identity and pr
 
 The checked-in project structure, shared-scheme XML, and asset-catalog JSON pass local format checks. A host build attempt with Xcode 26.5 stopped before project loading because the Intel Mac's `IDESimulatorFoundation` plug-in required an ARM64e `CoreSimulator` binary. This is a host toolchain mismatch, not a result from the S21 guest. It also shows why the simulator app and runtimes must be distinguished from Xcode's own plug-in/framework dependencies. The fixture still needs to be built by original Xcode 27 inside the prepared guest.
 
-The full Android Java source tree, including the selected modes and profile report, has compiled from the pinned upstream v0.10 tree against Android API 37. The local workflow simulation also exercises the smoke project's upload, scheme lookup, dependency resolution, generic iOS/macOS build requests, archive request, and result download. These are source and protocol checks; neither starts Xcode in the phone's guest.
+The full Android Java source tree, including the selected modes and profile report, has compiled from the pinned upstream v0.11.0 tree against Android API 37. The local workflow simulation also exercises the smoke project's upload, scheme lookup, dependency resolution, generic iOS/macOS build requests, archive request, and result download. These are source and protocol checks; neither starts Xcode in the phone's guest.

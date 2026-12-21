@@ -13,7 +13,7 @@ The following public development inputs were downloaded to the ignored `build/lo
 - Eclipse Temurin JDK 17.0.21.1+2 for macOS x86_64, verified with its Adoptium SHA-256 metadata.
 - Android SDK Build Tools 37.0.0 and Android Platform 37.0, checked against Google's repository checksums.
 - Android Platform Tools 37.0.3 for macOS x86_64; its official ZIP passes the archive integrity check.
-- Google bundletool 1.18.3, the upstream iDroid v0.10 source archive, and its v0.10 `base.apk`, checked against the hashes pinned by the project.
+- Google bundletool 1.18.3, the upstream iDroid v0.11.0 source archive, and its v0.11.0 `base.apk`, checked against the hashes pinned by the project.
 
 The project workflow simulation passes with this JDK. The Android Java sources and DEX compile also pass with these SDK inputs. These are preparation and source checks only; no APK or AAB was produced. The platform-tools binary currently reports no attached or discovered phone.
 

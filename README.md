@@ -117,7 +117,7 @@ The ready-to-upload smoke project at [fixtures/xcode](fixtures/xcode/README.md) 
 
 ## Upstream and licensing
 
-MacDroid builds on the open-source Android guest project [tiann/iDroid v0.10](https://github.com/tiann/iDroid/tree/v0.10), licensed under GPL-3.0-or-later. The upstream archive is intentionally not stored in this repository; [upstream instructions and attribution](upstream/iDroid/README.md) identify the pinned source and explain how a developer can obtain it locally. The upstream GPL, dependency license bundle, AEA MIT license, and trademark notice are included in [the license index](licenses/README.md). MacDroid has its own app name, package identifier, CLI, service, and logo.
+MacDroid builds on the open-source Android guest project [tiann/iDroid v0.11.0](https://github.com/tiann/iDroid/tree/v0.11.0), licensed under GPL-3.0-or-later. The v0.11.0 Turnip update adds Adreno 619 support by removing its missing 16-bit storage feature from the required floor. The upstream archive is intentionally not stored in this repository; [upstream instructions and attribution](upstream/iDroid/README.md) identify the pinned source and explain how a developer can obtain it locally. The upstream GPL, dependency license bundle, AEA MIT license, GPU notices, and trademark notice are included in [the license index](licenses/README.md). MacDroid has its own app name, package identifier, CLI, service, and logo.
 
 The Xcode guest and Apple SDKs are separate software governed by Apple's terms. Read the [release notes](docs/development/release.md) before creating distributable packages.
 

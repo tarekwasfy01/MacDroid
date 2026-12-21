@@ -17,15 +17,15 @@ export JAVA_HOME=$(pwd)/$(ls -d jdk-17* | head -1)/Contents/Home
 export PATH="$JAVA_HOME/bin:$PATH"
 bt="$PWD/android-16"
 jar="$PWD/android-37.0/android.jar"
-echo 'fe09ed677e39ade857a7fcdc4a50fac3e3dc64bb1caf2463c54512341d35998c  base.apk' | shasum -a 256 -c -
+echo '27369108944b10dbbcd2ed744eb497fe0f6a691b36a92b3a4f38b01d12616e7c  base.apk' | shasum -a 256 -c -
 build=$(mktemp -d "$PWD/build.XXXXXX")
 cd "$build"
-upstream_archive="${UPSTREAM_ARCHIVE:-$repo_root/upstream/iDroid/iDroid-v0.10.tar.gz}"
+upstream_archive="${UPSTREAM_ARCHIVE:-$repo_root/upstream/iDroid/iDroid-v0.11.0.tar.gz}"
 if [[ ! -f "$upstream_archive" ]]; then
     echo "Pinned iDroid archive missing. See upstream/iDroid/README.md or set UPSTREAM_ARCHIVE." >&2
     exit 1
 fi
-echo 'a8982624f8da6a81438487cfbbbec3ca5eb22d045c5250791803446433123c92  '"$upstream_archive" | shasum -a 256 -c -
+echo 'efccdc108e9b0dd061537efdb6c6c86f86162bc550cc5ec841c7cb7036a3197c  '"$upstream_archive" | shasum -a 256 -c -
 tar xzf "$upstream_archive" --strip-components 1 --include '*/app/*'
 python3 "$src/prepare.py" "$repo_root"
 mkdir classes hidden dex gen

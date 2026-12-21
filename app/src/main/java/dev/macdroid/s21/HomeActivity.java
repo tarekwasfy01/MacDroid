@@ -110,7 +110,7 @@ public class HomeActivity extends Activity {
             line("System files found",16,MINT,8);
             line("First macOS login: darwin / darwin",14,GRAY,2);
             line(Gpu.cpuChosen(this)
-                    ? "Graphics: CPU compatibility mode. Startup can be slow."
+                    ? "CPU fallback is enabled; hardware acceleration will still be tried first."
                     : "Graphics: hardware acceleration when available; CPU fallback is enabled if the Mac guest GPU cannot start.",
                     14,GRAY,5);
         }
