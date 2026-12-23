@@ -20,6 +20,7 @@ final class BuildEngine {
     static final String TOOL = DEVELOPER + "/usr/bin/xcodebuild";
     static final String PROJECTS = "/Users/darwin/MacDroid/";
     final File files, root, loader, inbox;
+    final File bundledXcodesArchive;
     final boolean demo;
     private final Map<String,Task> tasks = new ConcurrentHashMap<>();
     private final Map<String,TerminalSession> terminals = new ConcurrentHashMap<>();
@@ -28,6 +29,8 @@ final class BuildEngine {
     private static final String XCODE_HELPER_URL = "https://github.com/XcodesOrg/xcodes/releases/download/2.2.1/xcodes.zip";
     private static final String XCODE_HELPER_ARCHIVE_SHA256 = "b7e60a095dcba4235a4634e6c996dbb7bbb65e3b580c79c3ed7eb5cf02e57ce3";
     private static final String XCODE_HELPER_BINARY_SHA256 = "a102fd8aa54dae6d92715f1c23746e11c95734aa15ce5a962181961bdfc76737";
+    private static final String MACDROID_XCODE_HELPER_ARCHIVE_SHA256 = "50deb46df450313f3903f7c3a0bf6d3b21bab8737143e82f7fa4d6c373f24203";
+    private static final String MACDROID_XCODE_HELPER_BINARY_SHA256 = "acbabbc07e1d56a64bd466f30f6bc4b68fca8425bf4380b636862175af868ff3";
     private static final String XCODE_HELPER_GUEST_PATH = "/private/var/tmp/macdroid/xcodes";
 
     private static final class TerminalSession {
@@ -49,10 +52,15 @@ final class BuildEngine {
     }
 
     BuildEngine(File files, File loader, boolean demo) {
+        this(files,loader,demo,null);
+    }
+
+    BuildEngine(File files, File loader, boolean demo, File bundledXcodesArchive) {
         this.demo = demo;
         if (demo) files = new File(files,"simulation");
         this.files = files;
         this.loader = loader;
+        this.bundledXcodesArchive=bundledXcodesArchive;
         root = new File(files, "mac/root");
         inbox = new File(files, "inbox");
     }
@@ -307,11 +315,15 @@ final class BuildEngine {
 
     private File stageXcodes() throws Exception {
         ensureAppleDownloadHosts();
+        boolean useBundled=bundledXcodesArchive!=null && bundledXcodesArchive.isFile();
+        String binaryHash=useBundled?MACDROID_XCODE_HELPER_BINARY_SHA256:XCODE_HELPER_BINARY_SHA256;
+        if (useBundled && !digest(bundledXcodesArchive).equals(MACDROID_XCODE_HELPER_ARCHIVE_SHA256))
+            throw new IOException("bundled MacDroid xcodes archive checksum mismatch");
         File staged = safe(root,"private/var/tmp/macdroid/xcodes");
-        if (staged.isFile() && digest(staged).equals(XCODE_HELPER_BINARY_SHA256)) return staged;
+        if (staged.isFile() && digest(staged).equals(binaryHash)) return staged;
         Files.createDirectories(staged.getParentFile().toPath());
-        File archive = new File(files,"xcodes-2.2.1.zip");
-        if (!archive.isFile() || !digest(archive).equals(XCODE_HELPER_ARCHIVE_SHA256)) {
+        File archive = useBundled?bundledXcodesArchive:new File(files,"xcodes-2.2.1.zip");
+        if (!useBundled && (!archive.isFile() || !digest(archive).equals(XCODE_HELPER_ARCHIVE_SHA256))) {
             Files.deleteIfExists(archive.toPath());
             HttpURLConnection connection=(HttpURLConnection)new URL(XCODE_HELPER_URL).openConnection();
             connection.setConnectTimeout(20000);
@@ -355,7 +367,7 @@ final class BuildEngine {
                 }
             }
         }
-        if (matches!=1 || !digest(extracted).equals(XCODE_HELPER_BINARY_SHA256)) {
+        if (matches!=1 || !digest(extracted).equals(binaryHash)) {
             Files.deleteIfExists(extracted.toPath());
             throw new IOException("xcodes executable checksum mismatch");
         }

@@ -11,6 +11,7 @@ shutil.copy(authored/'HomeActivity.java',src)
 license_asset = app/'assets/third_party_licenses/xcodes-MIT.txt'
 license_asset.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy(repo_root/'THIRD_PARTY_LICENSES/xcodes-MIT.txt',license_asset)
+shutil.copy(repo_root/'app/assets/xcodes-patched-arm64.zip',app/'assets/xcodes-patched-arm64.zip')
 def change(path, old, new):
     data = path.read_text()
     assert old in data,old

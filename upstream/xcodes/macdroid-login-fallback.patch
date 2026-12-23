@@ -1,0 +1,41 @@
+diff --git a/Sources/XcodesKit/Environment.swift b/Sources/XcodesKit/Environment.swift
+index 3b5a637..9f21850 100644
+--- a/Sources/XcodesKit/Environment.swift
++++ b/Sources/XcodesKit/Environment.swift
+@@ -300,7 +300,7 @@ public struct Network: Sendable {
+                 try await TwoFactorAuthentication.completeIfNeeded(state, dependencies: .liveDependencies(client: loginClient))
+             }
+             checkIsFederated = { accountName in
+-                try await loginClient.checkIsFederated(accountName: accountName)
++                try await Self.checkFederationOrAssumePassword(loginClient, accountName: accountName)
+             }
+             validateFederatedCallbackURL = { callbackURLString in
+                 _ = try await loginClient.validateFederatedCallbackURLString(callbackURLString)
+@@ -376,13 +376,26 @@ public struct Network: Sendable {
+             try await TwoFactorAuthentication.completeIfNeeded(state, dependencies: .liveDependencies(client: loginClient))
+         }
+         self.checkIsFederated = checkIsFederated ?? { accountName in
+-            try await loginClient.checkIsFederated(accountName: accountName)
++            try await Self.checkFederationOrAssumePassword(loginClient, accountName: accountName)
+         }
+         self.validateFederatedCallbackURL = validateFederatedCallbackURL ?? { callbackURLString in
+             _ = try await loginClient.validateFederatedCallbackURLString(callbackURLString)
+         }
+         self.signoutAction = signoutAction ?? { loginClient.signout() }
+     }
++
++    private static func checkFederationOrAssumePassword(
++        _ client: XcodesLoginKit.Client,
++        accountName: String
++    ) async throws -> XcodesLoginKit.FederationResponse {
++        do {
++            return try await client.checkIsFederated(accountName: accountName)
++        } catch {
++            guard String(describing: error).contains("noDataInResponse") else { throw error }
++            Current.logging.log("Apple federated sign-in check returned no response; continuing with password-based sign-in.")
++            return XcodesLoginKit.FederationResponse(federated: false)
++        }
++    }
+ }
+ 
+ public struct Logging: Sendable {

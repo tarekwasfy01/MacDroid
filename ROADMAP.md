@@ -17,7 +17,7 @@
 - [x] Start, restart, stop, and inspect the macOS guest through ADB or authenticated HTTPS RPC
 - [x] Combined headless XcodeServer start/status/stop commands, on-demand build workers, and first-run pairing details returned to the Mac CLI
 - [x] XcodeServer start checks current App Store Xcode metadata and automatically trims simulator data only after an exact installed-version match
-- [x] First-run XIP installation through checksum-pinned xcodes 2.2.1, with interactive Apple authentication in a guest PTY
+- [x] First-run XIP installation through a checksum-pinned ARM64 xcodes 2.2.1 helper with guest-PTY Apple authentication and a no-data federation fallback
 - [x] Refresh Apple sign-in/download host resolution from Android DNS before starting Xcodes in the macOS guest
 - [x] Fetch Apple's public sign-in widget key through the guest HTTPS path and seed XcodesLoginKit's private key cache before interactive Apple authentication
 - [x] Full guest terminal sessions over ADB or paired HTTPS and controls in MacDroidControl

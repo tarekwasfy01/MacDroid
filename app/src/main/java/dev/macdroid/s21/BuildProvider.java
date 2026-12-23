@@ -75,11 +75,26 @@ public final class BuildProvider extends ContentProvider {
             if (data.length>0 && data[data.length-1]!='\n') out.write('\n');
         }
     }
+    private static File copyBundledXcodesArchive(Context context) {
+        File target=new File(context.getFilesDir(),"macdroid-xcodes-patched-arm64.zip");
+        File temporary=new File(context.getFilesDir(),"macdroid-xcodes-patched-arm64.zip.part");
+        try (InputStream input=context.getAssets().open("xcodes-patched-arm64.zip");
+             OutputStream output=new FileOutputStream(temporary)) {
+            byte[] buffer=new byte[32768]; int count;
+            while ((count=input.read(buffer))!=-1) output.write(buffer,0,count);
+            output.flush();
+            Files.move(temporary.toPath(),target.toPath(),StandardCopyOption.REPLACE_EXISTING);
+            return target;
+        } catch (IOException error) {
+            try { Files.deleteIfExists(temporary.toPath()); } catch (IOException ignored) { }
+            return null;
+        }
+    }
     @Override public boolean onCreate() {
         active = this;
         Context c = getContext();
         File loader = new File(c.getApplicationInfo().nativeLibraryDir,"libikernel.so");
-        real = new BuildEngine(c.getFilesDir(),loader,false);
+        real = new BuildEngine(c.getFilesDir(),loader,false,copyBundledXcodesArchive(c));
         simulation = new BuildEngine(c.getFilesDir(),loader,true);
         return true;
     }
