@@ -41,7 +41,7 @@ The home screen shows live firmware download/install progress and offers a confi
 | Job handling | Isolated job workspace, queued workers, output collection, and failure handling |
 | Workflow simulation | Full local fixture path exercises the client-to-job lifecycle without Apple tools |
 | Android target | Galaxy S21 firmware and guest files installed; user confirms the Mac guest now runs on-device |
-| Real Xcode 27 execution | Not validated on the S21. This Intel Mac has Xcode 26.5 and cannot run Xcode 27, which is Apple silicon only; the Mac guest on the S21 remains the target for a real toolchain check |
+| Real Xcode 27 execution | Not validated on the Poco. Apple requires Xcode 27 to run on Apple-silicon Macs; the Poco host is Qualcomm Snapdragon, so local compatibility is unverified. See [Xcode hosting options](docs/research/xcode-hosting-options.md) for supported hosted or Mac-based workers. |
 
 MacDroid brings together a regular interactive Mac VM and an optional remote XcodeServer path. Later work can refine guest startup, unattended operation, resource use, signing, exports, and artifact delivery.
 

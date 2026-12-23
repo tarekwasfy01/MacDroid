@@ -16,6 +16,7 @@
 - [x] Start, stop, and inspect the HTTPS build listener from the Mac through authorized USB/wireless ADB
 - [x] Start, restart, stop, and inspect the macOS guest through ADB or authenticated HTTPS RPC
 - [x] Combined headless XcodeServer start/status/stop commands, on-demand build workers, and first-run pairing details returned to the Mac CLI
+- [x] XcodeServer start checks current App Store Xcode metadata and automatically trims simulator data only after an exact installed-version match
 - [x] Remote job inventory, cancel-all, and per-job cleanup for guest storage reclamation
 - [x] Guarded clean-all operation and macOS confirmation to remove completed job workspaces and reclaim server storage
 - [x] Live-test S21 HTTPS pairing, certificate pinning, authenticated CLI status, and unauthenticated rejection on the same LAN
@@ -32,10 +33,12 @@
 - [x] Add an automatic CPU-rendering fallback when the Mac guest GPU host cannot start; record the mode and show it on the home screen
 - [ ] Recheck the S21 display and validate repeatable interactive macOS operation when ADB is available
 - [ ] Install and verify the Adreno 619 CPU-fallback build on the Poco; the current installed APK predates this source fix and packaging remains gated on a real Xcode 27 build
-- [ ] Prepare Xcode in the guest and validate resource requirements for build workloads
+- [ ] Restore App Store connectivity in the Poco guest and complete the required Apple Account sign-in for Xcode installation
+- [ ] Verify whether the Snapdragon guest passes Apple's Xcode 27 Apple-silicon compatibility requirement; do not treat ARM64 alone as Apple-silicon support
+- [ ] Select and implement a supported Xcode 27 worker backend: hosted GitHub Actions for repository builds, Xcode Cloud, or a remote Apple-silicon Mac agent
 - [ ] Measure peak firmware-install storage and reduce temporary footprint safely before revising the free-space threshold
 - [ ] Evaluate real USB-C external-volume support for guest firmware and build data; retain accurate free-space checks until the storage path is verified
-- [ ] Run real Xcode 27 checks for tool startup and SDK builds on the target
+- [ ] Run real Xcode 27 checks on an Apple-silicon worker for tool startup and SDK builds; the Poco-local worker remains unverified
 - [ ] Reconnect the Galaxy S21 through authorized ADB; current Intel Mac cannot run Xcode 27 locally
 - [ ] Validate archives, export, signing, and artifact retrieval
 - [ ] Package and validate APK and AAB for the first 1.0.0 release after a successful real Xcode 27 build
