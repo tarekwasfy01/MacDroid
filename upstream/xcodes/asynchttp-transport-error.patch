@@ -1,0 +1,18 @@
+diff --git a/AsyncNetworkService/Extensions/URLRequest+.swift b/AsyncNetworkService/Extensions/URLRequest+.swift
+index 895256e..8741658 100644
+--- a/AsyncNetworkService/Extensions/URLRequest+.swift
++++ b/AsyncNetworkService/Extensions/URLRequest+.swift
+@@ -47,7 +47,12 @@ public extension URLSession {
+ 
+                         guard let task = dataTask else { return }
+                         guard let date = objc_getAssociatedObject(task, &networkRequestObserverStartDateKey) as? Date else { return }
+-                        guard let response = response as? HTTPURLResponse else { return continuation.resume(throwing: NetworkError.noDataInResponse) }
++                        guard let response = response as? HTTPURLResponse else {
++                            if let error {
++                                return continuation.resume(throwing: error)
++                            }
++                            return continuation.resume(throwing: NetworkError.noDataInResponse)
++                        }
+ 
+                         let elapsedTime = Date().timeIntervalSince(date)
+ 

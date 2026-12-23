@@ -29,8 +29,8 @@ final class BuildEngine {
     private static final String XCODE_HELPER_URL = "https://github.com/XcodesOrg/xcodes/releases/download/2.2.1/xcodes.zip";
     private static final String XCODE_HELPER_ARCHIVE_SHA256 = "b7e60a095dcba4235a4634e6c996dbb7bbb65e3b580c79c3ed7eb5cf02e57ce3";
     private static final String XCODE_HELPER_BINARY_SHA256 = "a102fd8aa54dae6d92715f1c23746e11c95734aa15ce5a962181961bdfc76737";
-    private static final String MACDROID_XCODE_HELPER_ARCHIVE_SHA256 = "50deb46df450313f3903f7c3a0bf6d3b21bab8737143e82f7fa4d6c373f24203";
-    private static final String MACDROID_XCODE_HELPER_BINARY_SHA256 = "acbabbc07e1d56a64bd466f30f6bc4b68fca8425bf4380b636862175af868ff3";
+    private static final String MACDROID_XCODE_HELPER_ARCHIVE_SHA256 = "3c85d870ab0fa8cb22c84663059670dd561f6b651b4549034063a41629bb7d2c";
+    private static final String MACDROID_XCODE_HELPER_BINARY_SHA256 = "91f650c0ecc039ff4c955e5508d876130b4d86ebdc6fb35d8568be7e701566ed";
     private static final String XCODE_HELPER_GUEST_PATH = "/private/var/tmp/macdroid/xcodes";
 
     private static final class TerminalSession {
@@ -383,7 +383,9 @@ final class BuildEngine {
         if (!hosts.isFile()) throw new IOException("macOS guest hosts file is missing");
         LinkedHashMap<String,LinkedHashSet<String>> entries=new LinkedHashMap<>();
         for (String name:Arrays.asList("appstoreconnect.apple.com","idmsa.apple.com",
-                "itunesconnect.apple.com","download.developer.apple.com","developer.apple.com")) {
+                "appleid.apple.com","appleid.cdn-apple.com","account.apple.com",
+                "gsa.apple.com","www.apple.com","itunesconnect.apple.com",
+                "download.developer.apple.com","developer.apple.com")) {
             LinkedHashSet<String> addresses=new LinkedHashSet<>();
             for (InetAddress address:InetAddress.getAllByName(name))
                 if (address instanceof Inet4Address && !address.isLoopbackAddress() && !address.isAnyLocalAddress())

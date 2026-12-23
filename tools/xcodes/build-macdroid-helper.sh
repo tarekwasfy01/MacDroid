@@ -10,8 +10,16 @@ if [[ "$source_commit" != "9002b35356345e109dc76d19a888c1157bb55783" ]]; then
     echo "Unexpected xcodes source revision: $source_commit" >&2
     exit 2
 fi
-git -C "$work_dir/xcodes" apply "$repo_root/upstream/xcodes/macdroid-login-fallback.patch"
-swift build --triple arm64-apple-macosx26.0 --build-path "$work_dir/xcodes/.build-arm64" \
+git -C "$work_dir/xcodes" apply "$repo_root/upstream/xcodes/macdroid-login-diagnostics.patch"
+build_path="$work_dir/xcodes/.build-arm64"
+swift package --package-path "$work_dir/xcodes" --scratch-path "$build_path" resolve
+dependency="$build_path/checkouts/asynchttpnetworkservice"
+if [[ ! -d "$dependency" ]]; then
+    echo "Resolved AsyncHTTPNetworkService checkout missing: $dependency" >&2
+    exit 2
+fi
+git -C "$dependency" apply "$repo_root/upstream/xcodes/asynchttp-transport-error.patch"
+swift build --triple arm64-apple-macosx26.0 --build-path "$build_path" \
     -c release --package-path "$work_dir/xcodes"
 mkdir -p "$repo_root/app/assets"
 rm -f "$repo_root/app/assets/xcodes-patched-arm64.zip"
