@@ -18,6 +18,8 @@
 - [x] Combined headless XcodeServer start/status/stop commands, on-demand build workers, and first-run pairing details returned to the Mac CLI
 - [x] XcodeServer start checks current App Store Xcode metadata and automatically trims simulator data only after an exact installed-version match
 - [x] First-run XIP installation through checksum-pinned xcodes 2.2.1, with interactive Apple authentication in a guest PTY
+- [x] Refresh Apple sign-in/download host resolution from Android DNS before starting Xcodes in the macOS guest
+- [x] Fetch Apple's public sign-in widget key through the guest HTTPS path and seed XcodesLoginKit's private key cache before interactive Apple authentication
 - [x] Full guest terminal sessions over ADB or paired HTTPS and controls in MacDroidControl
 - [x] Include the xcodes upstream MIT license and copyright notice
 - [x] Document the companion Intel-Hao Xcode XIP installer flow, Apple authentication requirement, and reusable Xcodes licensing boundary
@@ -36,8 +38,9 @@
 - [x] User-confirmed Mac guest startup on the Galaxy S21 after the install retry
 - [x] Add an automatic CPU-rendering fallback when the Mac guest GPU host cannot start; record the mode and show it on the home screen
 - [ ] Recheck the S21 display and validate repeatable interactive macOS operation when ADB is available
-- [ ] Install and verify the Adreno 619 CPU-fallback build on the Poco; the current installed APK predates this source fix and packaging remains gated on a real Xcode 27 build
-- [ ] Restore App Store connectivity in the Poco guest and complete the required Apple Account sign-in for Xcode installation
+- [x] Install the private MacDroid authentication-fix test APK on the Poco; release packaging remains gated on a real Xcode 27 build
+- [x] Verify HTTPS reachability to Apple's sign-out redirect and Olympus login endpoints from the Poco guest
+- [ ] Complete Apple Account sign-in and verify the XIP download and Xcode install on the Poco
 - [ ] Live-validate XIP download, interactive Apple authentication, Xcode install, active developer path, and SDK probes on the Poco
 - [ ] Verify whether the Snapdragon guest passes Apple's Xcode 27 Apple-silicon compatibility requirement; do not treat ARM64 alone as Apple-silicon support
 - [ ] Select and implement a supported Xcode 27 worker backend: hosted GitHub Actions for repository builds, Xcode Cloud, or a remote Apple-silicon Mac agent

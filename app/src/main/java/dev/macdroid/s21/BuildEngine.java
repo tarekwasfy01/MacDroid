@@ -8,6 +8,8 @@ import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.InetAddress;
+import java.net.Inet4Address;
 import java.security.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -304,6 +306,7 @@ final class BuildEngine {
     }
 
     private File stageXcodes() throws Exception {
+        ensureAppleDownloadHosts();
         File staged = safe(root,"private/var/tmp/macdroid/xcodes");
         if (staged.isFile() && digest(staged).equals(XCODE_HELPER_BINARY_SHA256)) return staged;
         Files.createDirectories(staged.getParentFile().toPath());
@@ -360,6 +363,35 @@ final class BuildEngine {
         Files.deleteIfExists(extracted.toPath());
         if (!staged.setExecutable(true,false)) throw new IOException("could not mark xcodes executable");
         return staged;
+    }
+
+    private void ensureAppleDownloadHosts() throws Exception {
+        final String marker="# MacDroid Apple Xcode download host";
+        File hosts=safe(root,"etc/hosts");
+        if (!hosts.isFile()) throw new IOException("macOS guest hosts file is missing");
+        LinkedHashMap<String,LinkedHashSet<String>> entries=new LinkedHashMap<>();
+        for (String name:Arrays.asList("appstoreconnect.apple.com","idmsa.apple.com",
+                "itunesconnect.apple.com","download.developer.apple.com","developer.apple.com")) {
+            LinkedHashSet<String> addresses=new LinkedHashSet<>();
+            for (InetAddress address:InetAddress.getAllByName(name))
+                if (address instanceof Inet4Address && !address.isLoopbackAddress() && !address.isAnyLocalAddress())
+                    addresses.add(address.getHostAddress());
+            if (addresses.isEmpty()) throw new IOException("Android could not resolve Apple host: "+name);
+            entries.put(name,addresses);
+        }
+        List<String> lines=new ArrayList<>();
+        for (String line:Files.readAllLines(hosts.toPath(),StandardCharsets.UTF_8))
+            if (!line.contains(marker)) lines.add(line);
+        lines.add("");
+        for (Map.Entry<String,LinkedHashSet<String>> entry:entries.entrySet())
+            for (String address:entry.getValue()) lines.add(address+" "+entry.getKey()+" "+marker);
+        File temporary=new File(hosts.getParentFile(),"hosts.macdroid.part");
+        Files.write(temporary.toPath(),(String.join("\n",lines)+"\n").getBytes(StandardCharsets.UTF_8));
+        temporary.setReadable(true,false);
+        try { Files.move(temporary.toPath(),hosts.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING); }
+        catch (AtomicMoveNotSupportedException unsupported) {
+            Files.move(temporary.toPath(),hosts.toPath(),StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     int xcodeTools(OutputStream out) throws Exception {
@@ -431,7 +463,14 @@ final class BuildEngine {
         TerminalSession active=terminals.get(installTerminalId);
         if (active!=null && active.process.isAlive()) return installTerminalId;
         stageXcodes();
-        String command="'"+XCODE_HELPER_GUEST_PATH+"' install '"+version+"' --directory /Applications --no-superuser && /usr/bin/xcodebuild -runFirstLaunch";
+        String command="key=$(/usr/bin/curl -fsSI --max-time 15 https://appstoreconnect.apple.com/logout | "+
+                "/usr/bin/sed -n -E 's/^[Ll]ocation:.*[?&]widgetKey=([^&[:space:]]+).*/\\1/p' | /usr/bin/tr -d '\\r'); "+
+                "if [ -z \"$key\" ]; then echo 'Could not retrieve the Apple sign-in service key over guest HTTPS.'; exit 1; fi; "+
+                "cache_dir=\"${HOME:-/var/root}/Library/Caches/org.xcodes.XcodesLoginKit\"; "+
+                "/bin/mkdir -p \"$cache_dir\" || exit 1; "+
+                "/usr/bin/printf '%s' \"$key\" > \"$cache_dir/apple-service-key.txt\" || exit 1; "+
+                "/bin/chmod 600 \"$cache_dir/apple-service-key.txt\" || exit 1; "+
+                "echo 'Apple sign-in service key cached.'; '"+XCODE_HELPER_GUEST_PATH+"' install '"+version+"' --directory /Applications --no-superuser && /usr/bin/xcodebuild -runFirstLaunch";
         installTerminalId=terminalStart(command);
         return installTerminalId;
     }
