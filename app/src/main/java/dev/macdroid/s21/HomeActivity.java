@@ -200,6 +200,17 @@ public class HomeActivity extends Activity {
             Toast.makeText(this,"Checking GitHub releases…",Toast.LENGTH_SHORT).show();
             ReleaseChecker.check(this,true,this::showReleaseResult);
         });
+        button("Third-party licenses",false,v -> {
+            try (java.io.InputStream input=getAssets().open("third_party_licenses/xcodes-MIT.txt")) {
+                java.io.ByteArrayOutputStream license=new java.io.ByteArrayOutputStream();
+                byte[] buffer=new byte[2048]; int count;
+                while ((count=input.read(buffer))!=-1) license.write(buffer,0,count);
+                new android.app.AlertDialog.Builder(this).setTitle("xcodes · MIT License")
+                        .setMessage(license.toString("UTF-8")).setPositiveButton("Close",null).show();
+            } catch (java.io.IOException error) {
+                Toast.makeText(this,"License notice is unavailable",Toast.LENGTH_LONG).show();
+            }
+        });
         line("MacDroid - XcodeServer 1.0.0\nGPL-3.0-or-later",12,GRAY,28);
         progressHandler.removeCallbacks(progressPoll);
         progressHandler.post(progressPoll);

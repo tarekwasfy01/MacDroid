@@ -22,6 +22,7 @@ final class BuildEngine {
     private final Map<String,Task> tasks = new ConcurrentHashMap<>();
     private final Map<String,TerminalSession> terminals = new ConcurrentHashMap<>();
     private final Semaphore slot = new Semaphore(1, true);
+    private volatile String installTerminalId="";
     private static final String XCODE_HELPER_URL = "https://github.com/XcodesOrg/xcodes/releases/download/2.2.1/xcodes.zip";
     private static final String XCODE_HELPER_ARCHIVE_SHA256 = "b7e60a095dcba4235a4634e6c996dbb7bbb65e3b580c79c3ed7eb5cf02e57ce3";
     private static final String XCODE_HELPER_BINARY_SHA256 = "a102fd8aa54dae6d92715f1c23746e11c95734aa15ce5a962181961bdfc76737";
@@ -410,6 +411,7 @@ final class BuildEngine {
     int terminalStop(String id,OutputStream out) throws Exception {
         TerminalSession session=terminals.remove(id);
         if (session==null) throw new IOException("Unknown terminal session");
+        if (id.equals(installTerminalId)) installTerminalId="";
         session.process.destroy();
         if (session.process.isAlive()) session.process.destroyForcibly();
         out.write(("terminal="+id+" stopped\n").getBytes(StandardCharsets.UTF_8)); return 0;
@@ -422,13 +424,16 @@ final class BuildEngine {
         return session;
     }
 
-    String startXcodeInstall(String version) throws Exception {
+    synchronized String startXcodeInstall(String version) throws Exception {
         if (demo) throw new IOException("Xcode installation is unavailable in simulation");
         if (version==null || !version.matches("27(?:\\.[0-9]+){1,2}"))
             throw new IOException("Unsupported Xcode version from App Store lookup");
+        TerminalSession active=terminals.get(installTerminalId);
+        if (active!=null && active.process.isAlive()) return installTerminalId;
         stageXcodes();
         String command="'"+XCODE_HELPER_GUEST_PATH+"' install '"+version+"' --directory /Applications --no-superuser && /usr/bin/xcodebuild -runFirstLaunch";
-        return terminalStart(command);
+        installTerminalId=terminalStart(command);
+        return installTerminalId;
     }
 
     private static long logicalBytes(File dir) throws IOException {
