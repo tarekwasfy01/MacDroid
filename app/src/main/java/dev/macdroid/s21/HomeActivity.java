@@ -141,13 +141,45 @@ public class HomeActivity extends Activity {
         line(xcode ? "Xcode found · Server checks latest on start" : "Latest Xcode setup required",20,LIGHT,5);
         line(mode.equals("xcode_server")
                 ? (xcode ? "XcodeServer mode is selected. Start the server to verify Xcode and trim unused simulator data."
-                         : "XcodeServer mode is selected. Sign in to the Mac App Store in the guest once to install Xcode.")
+                         : "XcodeServer mode is selected. MacDroid can fetch the official XIP and guide Apple's sign-in in its guest terminal.")
                 : "Use server-start from your Mac to select XcodeServer and start headless remote builds, or choose it here.",15,GRAY,8);
+        button("Install latest Xcode",false,v -> {
+            if (!installed) {
+                Toast.makeText(this,"Install and start the macOS guest first",Toast.LENGTH_LONG).show();
+                return;
+            }
+            android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+            progress.setIndeterminate(true);
+            progress.setMessage("Preparing the checksum-verified Xcode installer…");
+            progress.setCancelable(false);
+            progress.show();
+            new Thread(() -> {
+                java.io.ByteArrayOutputStream result=new java.io.ByteArrayOutputStream();
+                int code=1;
+                try { code=BuildProvider.executeNetwork(new org.json.JSONObject().put("action","xcode-install"),result); }
+                catch (Exception error) { try { result.write(error.getMessage().getBytes("UTF-8")); } catch (Exception ignored) { } }
+                final int status=code;
+                final String text=result.toString();
+                runOnUiThread(() -> {
+                    progress.dismiss();
+                    java.util.regex.Matcher match=java.util.regex.Pattern.compile("terminalSession=([a-f0-9]{32})").matcher(text);
+                    if (status==0 && match.find()) startActivity(new Intent(this,GuestTerminalActivity.class)
+                            .putExtra("terminalSession",match.group(1)));
+                    else new android.app.AlertDialog.Builder(this).setTitle("Xcode installer")
+                            .setMessage(text.isEmpty() ? "Could not start the Xcode installer." : text)
+                            .setPositiveButton("Close",null).show();
+                });
+            },"MacDroid Xcode installer").start();
+        });
+        button("Open guest terminal",false,v -> {
+            if (!installed) { Toast.makeText(this,"Install and start the macOS guest first",Toast.LENGTH_LONG).show(); return; }
+            startActivity(new Intent(this,GuestTerminalActivity.class));
+        });
         button("Xcode setup steps",false,v -> new android.app.AlertDialog.Builder(this)
                 .setTitle("Set up the XcodeServer")
-                .setMessage("1. Start Mac VM and open the Mac App Store in the guest.\n\n"+
-                        "2. Sign in with your Apple Account and install the latest Xcode. Apple requires this sign-in; MacDroid cannot bypass it.\n\n"+
-                        "3. Return to MacDroid and run server-start. MacDroid checks the installed version against the App Store and, when they match, removes unused CoreSimulator runtime data.\n\n"+
+                .setMessage("1. Choose Install latest Xcode. MacDroid stages the checksum-verified xcodes helper and starts Apple's official XIP install.\n\n"+
+                        "2. Enter Apple Account and two-factor responses in the guest terminal when requested. MacDroid does not save them.\n\n"+
+                        "3. Run server-start again after installation to verify Xcode and finish server setup.\n\n"+
                         "Xcode 27 requires macOS Tahoe 26.6 or later and Apple silicon. The guest must pass Apple's compatibility checks; MacDroid does not spoof them.")
                 .setPositiveButton("Got it",null).show());
         File jobs = new File(getFilesDir(),"inbox");

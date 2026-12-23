@@ -39,7 +39,7 @@ adaptive.mkdir(exist_ok=True)
     <foreground android:drawable="@drawable/macdroid"/>
 </adaptive-icon>""")
 change(manifest,'@drawable/macdroid','@drawable/launcher_macdroid')
-for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java']:
+for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java','GuestTerminalActivity.java']:
     shutil.copy(authored/name,src)
 shutil.copy(authored/'NetworkBuildService.java',src)
 # Copyright (c) 2026 Tarek Wasfy
@@ -59,6 +59,7 @@ change(src/'DownloadService.java', '''                        if (!cancelled) in
 change(manifest,'<application','<uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>\n    <application')
 change(manifest,'</application>', '''    <provider android:name=".BuildProvider" android:authorities="dev.macdroid.s21.build"
             android:exported="true" android:grantUriPermissions="false" android:permission="android.permission.DUMP"/>
+    <activity android:name=".GuestTerminalActivity" android:exported="false" android:screenOrientation="unspecified" />
     <service android:name=".NetworkBuildService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
     </application>''')
 for pref in ['KEY','GUEST_KEY']:

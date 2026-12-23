@@ -6,6 +6,8 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.security.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -18,7 +20,30 @@ final class BuildEngine {
     final File files, root, loader, inbox;
     final boolean demo;
     private final Map<String,Task> tasks = new ConcurrentHashMap<>();
+    private final Map<String,TerminalSession> terminals = new ConcurrentHashMap<>();
     private final Semaphore slot = new Semaphore(1, true);
+    private static final String XCODE_HELPER_URL = "https://github.com/XcodesOrg/xcodes/releases/download/2.2.1/xcodes.zip";
+    private static final String XCODE_HELPER_ARCHIVE_SHA256 = "b7e60a095dcba4235a4634e6c996dbb7bbb65e3b580c79c3ed7eb5cf02e57ce3";
+    private static final String XCODE_HELPER_BINARY_SHA256 = "a102fd8aa54dae6d92715f1c23746e11c95734aa15ce5a962181961bdfc76737";
+    private static final String XCODE_HELPER_GUEST_PATH = "/private/var/tmp/macdroid/xcodes";
+
+    private static final class TerminalSession {
+        final String id;
+        final Process process;
+        final OutputStream input;
+        final StringBuilder output=new StringBuilder();
+        long baseOffset, totalOffset;
+        TerminalSession(String id,Process process) { this.id=id; this.process=process; input=process.getOutputStream(); }
+        synchronized void append(byte[] bytes,int count) {
+            String text=new String(bytes,0,count,StandardCharsets.UTF_8);
+            output.append(text); totalOffset+=text.length();
+            if (output.length()>262144) { int remove=output.length()-196608; output.delete(0,remove); baseOffset+=remove; }
+        }
+        synchronized String read(long offset) {
+            int at=(int)Math.max(0,Math.min(output.length(),offset-baseOffset));
+            return output.substring(at);
+        }
+    }
 
     BuildEngine(File files, File loader, boolean demo) {
         this.demo = demo;
@@ -28,6 +53,19 @@ final class BuildEngine {
         root = new File(files, "mac/root");
         inbox = new File(files, "inbox");
     }
+
+    String toolPath() {
+        File selected=new File(root,"var/db/xcode_select_link");
+        if (Files.isSymbolicLink(selected.toPath())) try {
+            String target=Files.readSymbolicLink(selected.toPath()).toString();
+            if (target.startsWith("/") && target.endsWith("/Contents/Developer")) {
+                File candidate=new File(root,target.substring(1)+"/usr/bin/xcodebuild");
+                if (candidate.isFile()) return target+"/usr/bin/xcodebuild";
+            }
+        } catch (IOException ignored) { }
+        return TOOL;
+    }
+    File xcodebuildFile() { return new File(root,toolPath()); }
 
     File job(String id) throws IOException {
         if (!id.matches("[0-9a-f]{32}")) throw new IOException("Invalid job ID");
@@ -219,7 +257,7 @@ final class BuildEngine {
 
     int serverProfile(OutputStream out) throws Exception {
         File launchd = new File(root,"sbin/launchd");
-        File xcodebuild = new File(root,TOOL);
+        File xcodebuild = xcodebuildFile();
         File pruneStamp = new File(root,"System/Library/xpc/.launchd.pruned");
         String pruneVersion = pruneStamp.isFile()
                 ? new String(Files.readAllBytes(pruneStamp.toPath()),StandardCharsets.UTF_8).trim() : "missing";
@@ -264,6 +302,135 @@ final class BuildEngine {
         } finally { remove(scratch); }
     }
 
+    private File stageXcodes() throws Exception {
+        File staged = safe(root,"private/var/tmp/macdroid/xcodes");
+        if (staged.isFile() && digest(staged).equals(XCODE_HELPER_BINARY_SHA256)) return staged;
+        Files.createDirectories(staged.getParentFile().toPath());
+        File archive = new File(files,"xcodes-2.2.1.zip");
+        if (!archive.isFile() || !digest(archive).equals(XCODE_HELPER_ARCHIVE_SHA256)) {
+            Files.deleteIfExists(archive.toPath());
+            HttpURLConnection connection=(HttpURLConnection)new URL(XCODE_HELPER_URL).openConnection();
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(60000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent","MacDroid-XcodeServer");
+            try {
+                connection.connect();
+                if (connection.getResponseCode()!=200) throw new IOException("xcodes download returned HTTP "+connection.getResponseCode());
+                long length=connection.getContentLengthLong();
+                if (length>96L*1024*1024) throw new IOException("xcodes helper archive exceeds size limit");
+                try (InputStream input=connection.getInputStream(); OutputStream output=new FileOutputStream(archive)) {
+                    byte[] buffer=new byte[32768]; int n; long total=0;
+                    while ((n=input.read(buffer))!=-1) {
+                        total+=n;
+                        if (total>96L*1024*1024) throw new IOException("xcodes helper archive exceeds size limit");
+                        output.write(buffer,0,n);
+                    }
+                }
+            } finally { connection.disconnect(); }
+            if (!digest(archive).equals(XCODE_HELPER_ARCHIVE_SHA256)) {
+                Files.deleteIfExists(archive.toPath());
+                throw new IOException("xcodes archive checksum mismatch");
+            }
+        }
+        File extracted=new File(files,"xcodes-2.2.1.bin.part");
+        Files.deleteIfExists(extracted.toPath());
+        int matches=0;
+        try (ZipInputStream zip=new ZipInputStream(new FileInputStream(archive))) {
+            ZipEntry entry;
+            while ((entry=zip.getNextEntry())!=null) {
+                String name=entry.getName();
+                if (name.startsWith("/") || name.contains("\\") || Arrays.asList(name.split("/")).contains(".."))
+                    throw new IOException("unsafe path in xcodes archive");
+                if (!entry.isDirectory() && new File(name).getName().equals("xcodes")) {
+                    if (++matches>1) throw new IOException("multiple xcodes executables in archive");
+                    try (OutputStream target=new FileOutputStream(extracted)) {
+                        byte[] buffer=new byte[32768]; int n;
+                        while ((n=zip.read(buffer))!=-1) target.write(buffer,0,n);
+                    }
+                }
+            }
+        }
+        if (matches!=1 || !digest(extracted).equals(XCODE_HELPER_BINARY_SHA256)) {
+            Files.deleteIfExists(extracted.toPath());
+            throw new IOException("xcodes executable checksum mismatch");
+        }
+        Files.copy(extracted.toPath(),staged.toPath(),StandardCopyOption.REPLACE_EXISTING);
+        Files.deleteIfExists(extracted.toPath());
+        if (!staged.setExecutable(true,false)) throw new IOException("could not mark xcodes executable");
+        return staged;
+    }
+
+    int xcodeTools(OutputStream out) throws Exception {
+        if (demo) throw new IOException("Xcode tools are unavailable in simulation");
+        File helper=stageXcodes();
+        out.write(("xcodes=2.2.1\npath="+XCODE_HELPER_GUEST_PATH+"\nsha256="+digest(helper)+"\n").getBytes(StandardCharsets.UTF_8));
+        out.flush(); return 0;
+    }
+
+    String terminalStart(String command) throws Exception {
+        if (demo || !new File(root,"sbin/launchd").isFile()) throw new IOException("macOS guest is unavailable");
+        File scratch=Files.createTempDirectory(files.toPath(),"terminal-").toFile();
+        List<String> cmd=new ArrayList<>(Arrays.asList(loader.getAbsolutePath(),"--root",root.getAbsolutePath(),
+                "--scratch",scratch.getAbsolutePath(),"--panel-port","0","/usr/bin/script","-q","/dev/null","/bin/sh","-i"));
+        Process process=new ProcessBuilder(cmd).directory(root.getParentFile()).redirectErrorStream(true).start();
+        String id=UUID.randomUUID().toString().replace("-","");
+        TerminalSession session=new TerminalSession(id,process);
+        terminals.put(id,session);
+        Thread reader=new Thread(() -> {
+            try (InputStream stream=process.getInputStream()) {
+                byte[] bytes=new byte[4096]; int count;
+                while ((count=stream.read(bytes))!=-1) session.append(bytes,count);
+            } catch (IOException ignored) { }
+            finally { try { remove(scratch); } catch (IOException ignored) { } }
+        },"MacDroid guest terminal "+id.substring(0,8));
+        reader.setDaemon(true); reader.start();
+        if (command!=null && !command.isEmpty()) {
+            session.input.write((command+"\n").getBytes(StandardCharsets.UTF_8)); session.input.flush();
+        }
+        return id;
+    }
+
+    int terminalWrite(String id,String text,OutputStream out) throws Exception {
+        TerminalSession session=terminal(id);
+        if (text==null || text.length()>8192) throw new IOException("Terminal input limit is 8192 characters");
+        session.input.write(text.getBytes(StandardCharsets.UTF_8)); session.input.flush();
+        out.write(("terminal="+id+" inputAccepted=true\n").getBytes(StandardCharsets.UTF_8)); return 0;
+    }
+
+    int terminalRead(String id,long offset,OutputStream out) throws Exception {
+        TerminalSession session=terminal(id);
+        String text;
+        long next;
+        synchronized (session) { text=session.read(offset); next=session.totalOffset; }
+        out.write(("terminal="+id+" offset="+next+" running="+session.process.isAlive()+"\n").getBytes(StandardCharsets.UTF_8));
+        out.write(text.getBytes(StandardCharsets.UTF_8)); out.flush(); return 0;
+    }
+
+    int terminalStop(String id,OutputStream out) throws Exception {
+        TerminalSession session=terminals.remove(id);
+        if (session==null) throw new IOException("Unknown terminal session");
+        session.process.destroy();
+        if (session.process.isAlive()) session.process.destroyForcibly();
+        out.write(("terminal="+id+" stopped\n").getBytes(StandardCharsets.UTF_8)); return 0;
+    }
+
+    private TerminalSession terminal(String id) throws IOException {
+        if (id==null || !id.matches("[a-f0-9]{32}")) throw new IOException("Invalid terminal session ID");
+        TerminalSession session=terminals.get(id);
+        if (session==null) throw new IOException("Unknown terminal session");
+        return session;
+    }
+
+    String startXcodeInstall(String version) throws Exception {
+        if (demo) throw new IOException("Xcode installation is unavailable in simulation");
+        if (version==null || !version.matches("27(?:\\.[0-9]+){1,2}"))
+            throw new IOException("Unsupported Xcode version from App Store lookup");
+        stageXcodes();
+        String command="'"+XCODE_HELPER_GUEST_PATH+"' install '"+version+"' --directory /Applications --no-superuser && /usr/bin/xcodebuild -runFirstLaunch";
+        return terminalStart(command);
+    }
+
     private static long logicalBytes(File dir) throws IOException {
         final long[] bytes={0};
         Files.walkFileTree(dir.toPath(),new SimpleFileVisitor<Path>() {
@@ -298,7 +465,7 @@ final class BuildEngine {
             try {
                 ByteArrayOutputStream version=new ByteArrayOutputStream();
                 Task task=new Task();
-                int rc=invoke(task,scratch,Arrays.asList(TOOL,"-version"),new ByteArrayOutputStream(),version);
+                int rc=invoke(task,scratch,Arrays.asList(toolPath(),"-version"),new ByteArrayOutputStream(),version);
                 if (rc!=0 || !version.toString("UTF-8").matches("(?ms).*^(?:\\[SIMULATION\\] )?Xcode 27(?:[.]|$).*")) {
                     report.append("trimApplied=false\nreason=Xcode 27 version check failed\n");
                     out.write(report.toString().getBytes(StandardCharsets.UTF_8));
@@ -348,7 +515,7 @@ final class BuildEngine {
         File dir = global ? null : job(id);
         if (dir != null && !dir.isDirectory()) throw new IOException("Missing job");
         if (!demo && !new File(root,"sbin/launchd").isFile()) throw new IOException("macOS guest missing");
-        if (!demo && !new File(root,TOOL).isFile()) throw new IOException("Xcode.app missing");
+        if (!demo && !xcodebuildFile().isFile()) throw new IOException("Xcode.app missing");
         Files.createDirectories(files.toPath());
         String key = global ? "probe" : id;
         Task task = new Task();
@@ -375,11 +542,11 @@ final class BuildEngine {
                     public void flush() throws IOException { log.flush(); client.flush(); }
                 };
                 ByteArrayOutputStream version = new ByteArrayOutputStream();
-                int rc = invoke(task,scratch,Arrays.asList(TOOL,"-version"),stream,version);
+                int rc = invoke(task,scratch,Arrays.asList(toolPath(),"-version"),stream,version);
                 if (rc != 0) return rc;
                 if (!demo && !version.toString("UTF-8").matches("(?ms).*^Xcode 27(?:[.]|$).*")) return 24;
                 if (action.equals("probe")) return 0;
-                if (action.equals("sdks")) return invoke(task,scratch,Arrays.asList(TOOL,"-showsdks"),stream,null);
+                if (action.equals("sdks")) return invoke(task,scratch,Arrays.asList(toolPath(),"-showsdks"),stream,null);
                 String project = new String(Files.readAllBytes(new File(dir,"project").toPath()),StandardCharsets.UTF_8);
                 String base = PROJECTS+id;
                 File workspace = new File(root,base);
@@ -388,7 +555,7 @@ final class BuildEngine {
                 if (!source.exists()) Files.move(new File(dir,"src").toPath(),source.toPath(),StandardCopyOption.ATOMIC_MOVE);
                 if (!safe(source,project).isDirectory()) throw new IOException("Missing project");
                 String kind = project.endsWith(".xcworkspace") ? "-workspace" : "-project";
-                List<String> args = new ArrayList<>(Arrays.asList(TOOL,kind,base+"/src/"+project));
+                List<String> args = new ArrayList<>(Arrays.asList(toolPath(),kind,base+"/src/"+project));
                 if (action.equals("schemes")) {
                     Collections.addAll(args,"-list","-json");
                     return invoke(task,scratch,args,stream,null);
@@ -406,7 +573,7 @@ final class BuildEngine {
                     File archive=new File(previous,"App.xcarchive");
                     if (!archive.isDirectory()) throw new IOException("Archive this job before exporting it");
                     args.clear();
-                    args.add(TOOL);
+                    args.add(toolPath());
                     Collections.addAll(args,"-exportArchive","-archivePath",base+"/"+latest+"/App.xcarchive",
                             "-exportPath",base+"/"+latest+"/Exported","-exportOptionsPlist",
                             base+"/src/ExportOptions.plist");

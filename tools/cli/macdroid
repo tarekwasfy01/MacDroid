@@ -4,17 +4,21 @@
 import argparse
 import base64
 import hashlib
+import getpass
 import http.client
 import json
 import os
 from pathlib import Path
 import re
+import select
 import ssl
 import subprocess as sp
 import sys
 import tempfile
+import time
 import uuid
 import zipfile
+import io
 
 parser = argparse.ArgumentParser()
 parser.add_argument('-s','--serial')
@@ -24,6 +28,7 @@ parser.add_argument('action',choices=['devices','open','status','upload','probe'
                                       'network-status','network-info','network-start','network-stop',
                                       'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','guest-start','guest-restart','guest-stop',
                                       'server-status','server-start','server-stop',
+                                      'xcode-tools','xcode-install','terminal','terminal-start','terminal-read','terminal-write','terminal-stop',
                                       'trim-plan','trim-simulators'])
 parser.add_argument('item',nargs='?')
 parser.add_argument('--scheme',default='')
@@ -34,6 +39,9 @@ parser.add_argument('--root',type=Path)
 parser.add_argument('--server',help='Paired MacDroid HTTPS server URL (LAN or private VPN)')
 parser.add_argument('--token',default=os.environ.get('MACDROID_TOKEN'),help='Pairing bearer token; prefer MACDROID_TOKEN')
 parser.add_argument('--pin',default=os.environ.get('MACDROID_CERT_PIN'),help='SHA-256 certificate pin; prefer MACDROID_CERT_PIN')
+parser.add_argument('--text',help='Terminal input for terminal-write; omit to read one line from stdin')
+parser.add_argument('--offset',type=int,default=0,help='Output offset for terminal-read')
+parser.add_argument('--attach',help='Attach to an existing terminal session')
 args = parser.parse_args()
 local_adb = Path(__file__).resolve().parents[2] / 'build/local-deps/platform-tools/platform-tools/adb'
 adb = [os.environ.get('ADB',str(local_adb) if local_adb.is_file() else 'adb')]
@@ -55,6 +63,8 @@ authority = 'content://dev.macdroid.s21.build/'
 transport = adb+['shell','-T','content']
 request = dict(action=args.action,id=args.item or '',scheme=args.scheme,sdk=args.sdk,
                configuration=args.configuration,deployment=args.deployment,demo=args.demo)
+if args.action=='terminal-write': request['input']=args.text if args.text is not None else sys.stdin.readline()
+if args.action=='terminal-read': request['offset']=args.offset
 
 def network_connection():
     from urllib.parse import urlsplit
@@ -176,11 +186,52 @@ if args.action=='upload':
     upload()
 elif args.action not in ('status','probe','sdks','server-profile','network-status','network-info','network-start','network-stop','jobs','cancel-all','clean-all',
                          'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','guest-start','guest-restart','guest-stop',
-                         'server-status','server-start','server-stop','trim-plan','trim-simulators') and not re.fullmatch('[a-f0-9]{32}',request['id']):
+                         'server-status','server-start','server-stop','xcode-tools','xcode-install','terminal','terminal-start','trim-plan','trim-simulators') and not re.fullmatch('[a-f0-9]{32}',request['id']):
     parser.error('Job ID required')
 if args.action in ('build','archive','resolve') and not args.scheme:
     parser.error('--scheme required')
-if args.action=='download':
+def terminal_session(session):
+    print('MacDroid guest terminal · line input is sent to the interactive macOS PTY',file=sys.stderr)
+    print('Session: '+session+' · Ctrl-D exits this client and leaves the guest shell running',file=sys.stderr)
+    offset=0
+    secret_prompt=False
+    while True:
+        request.update(action='terminal-read',id=session,offset=offset)
+        capture=io.BytesIO(); code=receive(capture)
+        body=capture.getvalue()
+        first,_,payload=body.partition(b'\n')
+        match=re.search(rb'offset=(\d+) running=(true|false)',first)
+        if match:
+            offset=int(match.group(1))
+            if payload:
+                sys.stdout.buffer.write(payload); sys.stdout.buffer.flush()
+                secret_prompt=bool(re.search(rb'(?:password|verification code|security code)\s*:\s*$',payload[-256:],re.IGNORECASE))
+            if match.group(2)==b'false': return code
+        if secret_prompt:
+            try: line=getpass.getpass('Apple Account password (hidden): ')
+            except (EOFError,KeyboardInterrupt): return 130
+            request.update(action='terminal-write',id=session,input=line+'\n')
+            receive(io.BytesIO())
+            secret_prompt=False
+            continue
+        ready,_,_=select.select([sys.stdin],[],[],0.2)
+        if ready:
+            line=sys.stdin.readline()
+            if line=='': return 0
+            request.update(action='terminal-write',id=session,input=line)
+            receive(io.BytesIO())
+
+if args.action=='terminal':
+    if args.attach:
+        session=args.attach
+    else:
+        request.update(action='terminal-start')
+        result=io.BytesIO(); code=receive(result)
+        match=re.search(rb'terminalSession=([a-f0-9]{32})',result.getvalue())
+        if not match: sys.stdout.buffer.write(result.getvalue()); raise SystemExit(code or 1)
+        session=match.group(1).decode()
+    sys.exit(terminal_session(session))
+elif args.action=='download':
     dest=Path(('SIMULATION-' if args.demo else '')+args.item+'.tar.gz')
     with dest.open('xb') as f:
         try:

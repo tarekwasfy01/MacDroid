@@ -139,7 +139,8 @@ public final class BuildProvider extends ContentProvider {
         boolean modeIndependent=Arrays.asList("status","server-status","server-start","server-stop",
                 "network-status","network-stop","network-info","guest-status","guest-start",
                 "guest-restart","guest-stop","guest-diagnostics","guest-gpu-enable",
-                "guest-network-check").contains(action);
+                "guest-network-check","xcode-tools","xcode-install","terminal-start",
+                "terminal-read","terminal-write","terminal-stop").contains(action);
         if (!engine.demo && !modeIndependent && !serverMode()) {
             out.write("Select XcodeServer mode in MacDroid before starting remote jobs.\n".getBytes("UTF-8"));
             return 77;
@@ -147,10 +148,32 @@ public final class BuildProvider extends ContentProvider {
         if (engine.demo && action.startsWith("guest-"))
             throw new IOException("Guest control is unavailable in simulation");
         switch (action) {
+            case "xcode-tools":
+                return engine.xcodeTools(out);
+            case "xcode-install": {
+                if (engine.demo) throw new IOException("Xcode installation is unavailable in simulation");
+                String latest=latestXcodeVersion();
+                String terminal=engine.startXcodeInstall(latest);
+                out.write(("xcodeVersion="+latest+"\nterminalSession="+terminal+"\n"+
+                        "Connect with `macdroid terminal --attach "+terminal+"` to watch progress or complete Apple sign-in.\n")
+                        .getBytes("UTF-8"));
+                return 0;
+            }
+            case "terminal-start": {
+                String terminal=engine.terminalStart("");
+                out.write(("terminalSession="+terminal+"\n").getBytes("UTF-8"));
+                return 0;
+            }
+            case "terminal-read":
+                return engine.terminalRead(id,req.optLong("offset",0),out);
+            case "terminal-write":
+                return engine.terminalWrite(id,req.optString("input",""),out);
+            case "terminal-stop":
+                return engine.terminalStop(id,out);
             case "guest-status":
                 out.write(("firmwarePresent="+Kernel.hasFirmware(getContext())+"\n"+
                         "guestState="+(Kernel.panelAnswers(getContext()) ? "running" : "stopped")+"\n"+
-                        "xcodebuildPresent="+new File(engine.root,BuildEngine.TOOL).isFile()+"\n")
+                        "xcodebuildPresent="+engine.xcodebuildFile().isFile()+"\n")
                         .getBytes("UTF-8"));
                 return 0;
             case "guest-diagnostics":
@@ -158,7 +181,7 @@ public final class BuildProvider extends ContentProvider {
                 File macHome=Device.MAC.home(getContext());
                 out.write(("firmwarePresent="+Kernel.hasFirmware(getContext())+"\n"+
                         "guestState="+(Kernel.panelAnswers(getContext()) ? "running" : "stopped")+"\n"+
-                        "xcodebuildPresent="+new File(macHome,BuildEngine.TOOL).isFile()+"\n"+
+                        "xcodebuildPresent="+real.xcodebuildFile().isFile()+"\n"+
                         "cpuRenderingSelected="+Gpu.cpuChosen(getContext())+"\n")
                         .getBytes("UTF-8"));
                 writeGuestLogTail(out,new File(macHome,"gpu-probe.log"),32768);
@@ -203,7 +226,7 @@ public final class BuildProvider extends ContentProvider {
                 server.put("network",NetworkBuildService.isRunning(getContext()));
                 server.put("interactiveGuest",Kernel.panelAnswers(getContext()) ? "running" : "stopped");
                 server.put("macOSRoot",new File(engine.root,"sbin/launchd").isFile());
-                server.put("xcodebuild",new File(engine.root,BuildEngine.TOOL).isFile());
+                server.put("xcodebuild",engine.xcodebuildFile().isFile());
                 server.put("activeBuilds",engine.activeTasks());
                 out.write(server.toString().getBytes("UTF-8"));
                 return 0;
@@ -220,12 +243,17 @@ public final class BuildProvider extends ContentProvider {
                 catch (Exception unavailable) { latestError=unavailable.getClass().getSimpleName(); }
                 setup.write(("latestXcode="+(latestVersion==null ? "unavailable" : latestVersion)+"\n")
                         .getBytes("UTF-8"));
-                File xcodeFile=new File(real.root,BuildEngine.TOOL);
+                File xcodeFile=real.xcodebuildFile();
                 if (!xcodeFile.isFile()) {
-                    setup.write(("xcodeSetup=required\n"+
-                            "next=Sign in to the Mac App Store in the Mac guest and install the latest Xcode.\n"+
-                            "afterInstall=Run server-start again to verify the version and automatically remove unused simulator data.\n")
-                            .getBytes("UTF-8"));
+                    if (latestVersion==null) {
+                        setup.write(("xcodeSetup=version_check_unavailable\nreason="+latestError+"\n")
+                                .getBytes("UTF-8"));
+                    } else {
+                        String terminal=real.startXcodeInstall(latestVersion);
+                        setup.write(("xcodeSetup=install_started\nterminalSession="+terminal+"\n"+
+                                "next=Connect with `macdroid terminal --attach "+terminal+"`; complete Apple sign-in or two-factor prompts in that terminal.\n"+
+                                "afterInstall=Run server-start again to verify Xcode and finish server setup.\n").getBytes("UTF-8"));
+                    }
                 } else if (latestVersion==null) {
                     setup.write(("xcodeSetup=version_check_unavailable\n"+
                             "reason="+latestError+"\n").getBytes("UTF-8"));
@@ -238,8 +266,9 @@ public final class BuildProvider extends ContentProvider {
                     String installedVersion=versionMatch.find() ? versionMatch.group(1) : "unknown";
                     setup.write(("installedXcode="+installedVersion+"\n").getBytes("UTF-8"));
                     if (probeCode!=0 || !latestVersion.equals(installedVersion)) {
-                        setup.write(("xcodeSetup=update_required\n"+
-                                "next=Update Xcode in the Mac App Store. Apple Account sign-in may be required.\n")
+                        String terminal=real.startXcodeInstall(latestVersion);
+                        setup.write(("xcodeSetup=update_started\nterminalSession="+terminal+"\n"+
+                                "next=Connect with `macdroid terminal --attach "+terminal+"` to watch installation and finish Apple sign-in if requested.\n")
                                 .getBytes("UTF-8"));
                     } else {
                         ByteArrayOutputStream trim=new ByteArrayOutputStream();
@@ -292,7 +321,7 @@ public final class BuildProvider extends ContentProvider {
                 state.put("mode",engine.demo ? "simulation" : serverMode() ? "xcode_server" : "mac_vm");
                 state.put("loader",engine.loader.isFile());
                 state.put("macOS",new File(engine.root,"sbin/launchd").isFile());
-                state.put("xcodebuild",new File(engine.root,BuildEngine.TOOL).isFile());
+                state.put("xcodebuild",engine.xcodebuildFile().isFile());
                 state.put("free_bytes",real.files.getUsableSpace());
                 state.put("needed_bytes",Setup.storageNeeded(getContext()));
                 state.put("state",engine.state(id));

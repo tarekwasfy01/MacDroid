@@ -33,6 +33,9 @@ final class ControlModel: ObservableObject {
     @Published var configuration = "Release"
     @Published var deployment = ""
     @Published var output = "Ready. Connect a phone with ADB or enter its paired HTTPS endpoint."
+    @Published var terminalSessionID = ""
+    @Published var terminalInput = ""
+    @Published var terminalOffset = 0
 
     private let keychainService = "dev.macdroid.xcodeserver"
 
@@ -55,7 +58,7 @@ final class ControlModel: ObservableObject {
         UserDefaults.standard.set(serial, forKey: "adbSerial")
     }
 
-    func run(_ action: String, arguments: [String] = [], network: Bool? = nil) {
+    func run(_ action: String, arguments: [String] = [], network: Bool? = nil, input: String? = nil) {
         persistSettings()
         let remote = network ?? useNetwork
         guard !cliPath.isEmpty, FileManager.default.isExecutableFile(atPath: cliPath) else {
@@ -86,12 +89,18 @@ final class ControlModel: ObservableObject {
             do {
                 let process = Process()
                 let pipe = Pipe()
+                let inputPipe = Pipe()
                 process.executableURL = URL(fileURLWithPath: executable)
                 process.arguments = command
                 process.environment = environment
                 process.standardOutput = pipe
                 process.standardError = pipe
+                if input != nil { process.standardInput = inputPipe }
                 try process.run()
+                if let input {
+                    inputPipe.fileHandleForWriting.write(Data(input.utf8))
+                    try inputPipe.fileHandleForWriting.close()
+                }
                 var captured = Data()
                 while let data = try pipe.fileHandleForReading.read(upToCount: 8192), !data.isEmpty {
                     if captured.count < 262_144 {
@@ -174,6 +183,14 @@ final class ControlModel: ObservableObject {
             let candidate = text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
                 .first { $0.range(of: "^[a-f0-9]{32}$", options: .regularExpression) != nil }
             if let candidate { jobID = candidate }
+        }
+        let session = text.components(separatedBy: .newlines)
+            .first(where: { $0.range(of: "^terminalSession=[a-f0-9]{32}$", options: .regularExpression) != nil })?
+            .replacingOccurrences(of: "terminalSession=", with: "")
+        if let session { terminalSessionID = session; terminalOffset = 0 }
+        if action == "terminal-read", let match = text.range(of: "offset=([0-9]+)", options: .regularExpression) {
+            let value = String(text[match]).dropFirst("offset=".count)
+            terminalOffset = Int(value) ?? terminalOffset
         }
         let safeText = text
             .replacingOccurrences(of: token, with: token.isEmpty ? "" : "[token stored in Keychain]")
@@ -318,6 +335,33 @@ struct ControlView: View {
                         Button("Cancel job") { withJob { model.run("cancel", arguments: [$0]) } }
                         Button("Clean job data") { withJob { model.run("clean", arguments: [$0]) } }
                     }
+                }
+
+                Section("Xcode setup and guest terminal") {
+                    HStack {
+                        Button("Install latest Xcode") { model.run("xcode-install") }
+                        Button("Start terminal") { model.run("terminal-start") }
+                        Button("Read output") {
+                            guard !model.terminalSessionID.isEmpty else { return }
+                            model.run("terminal-read", arguments: [model.terminalSessionID, "--offset", String(model.terminalOffset)])
+                        }
+                        Button("Stop session", role: .destructive) {
+                            guard !model.terminalSessionID.isEmpty else { return }
+                            model.run("terminal-stop", arguments: [model.terminalSessionID])
+                        }
+                    }
+                    TextField("Terminal session ID", text: $model.terminalSessionID)
+                    HStack {
+                        SecureField("Command or Apple sign-in response", text: $model.terminalInput)
+                        Button("Send") {
+                            guard !model.terminalSessionID.isEmpty else { return }
+                            let line = model.terminalInput + "\n"
+                            model.terminalInput = ""
+                            model.run("terminal-write", arguments: [model.terminalSessionID], input: line)
+                        }
+                    }
+                    Text("Xcode installation uses Apple's official XIP through checksum-verified xcodes. Sign-in and verification codes are sent to the guest terminal without saving them in MacDroid preferences.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
 
                 Section("Minimal server profile") {
