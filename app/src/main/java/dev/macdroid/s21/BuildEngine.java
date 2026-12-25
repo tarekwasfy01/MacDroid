@@ -29,8 +29,8 @@ final class BuildEngine {
     private static final String XCODE_HELPER_URL = "https://github.com/XcodesOrg/xcodes/releases/download/2.2.1/xcodes.zip";
     private static final String XCODE_HELPER_ARCHIVE_SHA256 = "b7e60a095dcba4235a4634e6c996dbb7bbb65e3b580c79c3ed7eb5cf02e57ce3";
     private static final String XCODE_HELPER_BINARY_SHA256 = "a102fd8aa54dae6d92715f1c23746e11c95734aa15ce5a962181961bdfc76737";
-    private static final String MACDROID_XCODE_HELPER_ARCHIVE_SHA256 = "c963f7e6beaf0259486a75b5d77bfa5eb4de5d734be28fbb67d63a3418f8dd0b";
-    private static final String MACDROID_XCODE_HELPER_BINARY_SHA256 = "9d9abd7b569a7d3792dbb803b0a9c3041824b1698a5666445b4dc500f9a66ecb";
+    private static final String MACDROID_XCODE_HELPER_ARCHIVE_SHA256 = "92fd68052816e56537a2ff8a354c219baf37bb7f14054f6029bc77908cdc9a6b";
+    private static final String MACDROID_XCODE_HELPER_BINARY_SHA256 = "3d9f96cb7d84f73bee25e32418ccf12ca03fa59a40dcdf0165218c6eb3914ddd";
     private static final String XCODE_HELPER_GUEST_PATH = "/private/var/tmp/macdroid/xcodes";
 
     private static final class TerminalSession {
@@ -477,7 +477,7 @@ final class BuildEngine {
         TerminalSession active=terminals.get(installTerminalId);
         if (active!=null && active.process.isAlive()) return installTerminalId;
         stageXcodes();
-        String command="key=$(/usr/bin/curl -fsSI --max-time 15 https://appstoreconnect.apple.com/logout | "+
+        String command="/bin/stty -echo; key=$(/usr/bin/curl -fsSI --max-time 15 https://appstoreconnect.apple.com/logout | "+
                 "/usr/bin/sed -n -E 's/^[Ll]ocation:.*[?&]widgetKey=([^&[:space:]]+).*/\\1/p' | /usr/bin/tr -d '\\r'); "+
                 "if [ -z \"$key\" ]; then echo 'Could not retrieve the Apple sign-in service key over guest HTTPS.'; exit 1; fi; "+
                 "cache_dir=\"${HOME:-/var/root}/Library/Caches/org.xcodes.XcodesLoginKit\"; "+
