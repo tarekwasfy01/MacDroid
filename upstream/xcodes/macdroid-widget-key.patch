@@ -1,0 +1,31 @@
+--- a/Sources/XcodesKit/Environment.swift
++++ b/Sources/XcodesKit/Environment.swift
+@@ -287,10 +287,15 @@
+ public struct Network: Sendable {
+     public private(set) var loginClient: XcodesLoginKit.Client
+ 
++    private static func macDroidClient(session: URLSession) -> XcodesLoginKit.Client {
++        let key = ProcessInfo.processInfo.environment["MACDROID_WIDGET_KEY"]
++        return XcodesLoginKit.Client(urlSession: session, serviceKeyProvider: key.map { .fixed($0) })
++    }
++
+     public var session: URLSession {
+         get { loginClient.urlSession }
+         set {
+-            let loginClient = XcodesLoginKit.Client(urlSession: newValue)
++            let loginClient = Self.macDroidClient(session: newValue)
+             self.loginClient = loginClient
+             loadData = { try await loginClient.urlSession.data(for: $0) }
+             downloadTask = { loginClient.urlSession.downloadTask(with: $0, to: $1, resumingWith: $2) }
+@@ -363,9 +368,9 @@
+     ) {
+         let loginClient: XcodesLoginKit.Client
+         if let session {
+-            loginClient = XcodesLoginKit.Client(urlSession: session)
++            loginClient = Self.macDroidClient(session: session)
+         } else {
+-            loginClient = XcodesLoginKit.Client()
++            loginClient = Self.macDroidClient(session: .shared)
+         }
+         self.loginClient = loginClient
+         self.loadData = loadData ?? { try await loginClient.urlSession.data(for: $0) }

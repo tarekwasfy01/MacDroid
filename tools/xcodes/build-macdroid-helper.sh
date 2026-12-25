@@ -12,6 +12,7 @@ if [[ "$source_commit" != "9002b35356345e109dc76d19a888c1157bb55783" ]]; then
 fi
 git -C "$work_dir/xcodes" apply "$repo_root/upstream/xcodes/macdroid-login-diagnostics.patch"
 git -C "$work_dir/xcodes" apply "$repo_root/upstream/xcodes/macdroid-ephemeral-keychain.patch"
+git -C "$work_dir/xcodes" apply "$repo_root/upstream/xcodes/macdroid-widget-key.patch"
 build_path="$work_dir/xcodes/.build-arm64"
 swift package --package-path "$work_dir/xcodes" --scratch-path "$build_path" resolve
 dependency="$build_path/checkouts/asynchttpnetworkservice"

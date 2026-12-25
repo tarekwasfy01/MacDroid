@@ -43,6 +43,18 @@ enum MacDroidTransport {
         process.arguments = ["--config", "-", "--silent", "--max-time", "120",
                              "--output", responseFile.path, "--dump-header", headerFile.path,
                              "--write-out", "%{http_code}", "--noproxy", "*"]
+        // Some Android-hosted guests cannot use the macOS resolver. Resolve
+        // through the Android-maintained hosts entries while retaining TLS SNI.
+        if let hosts = try? String(contentsOfFile: "/etc/hosts", encoding: .utf8) {
+            for line in hosts.components(separatedBy: .newlines) {
+                let fields = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
+                if fields.count >= 2, fields[1] == Substring(host),
+                   fields[0].allSatisfy({ $0.isNumber || $0 == "." }) {
+                    process.arguments?.append(contentsOf: ["--resolve", "\(host):443:\(fields[0])"])
+                    break
+                }
+            }
+        }
         let stdin = Pipe(), stdout = Pipe()
         process.standardInput = stdin
         process.standardOutput = stdout
