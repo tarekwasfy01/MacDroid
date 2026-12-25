@@ -56,9 +56,41 @@ public class HomeActivity extends Activity {
         b.setOnClickListener(click);
         return b;
     }
+    private void openXcodeInstaller() {
+            if (!Device.MAC.installed(this)) {
+                Toast.makeText(this,"Install and start the macOS guest first",Toast.LENGTH_LONG).show();
+                return;
+            }
+            android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+            progress.setIndeterminate(true);
+            progress.setMessage("Preparing the checksum-verified Xcode installer…");
+            progress.setCancelable(false);
+            progress.show();
+            new Thread(() -> {
+                java.io.ByteArrayOutputStream result=new java.io.ByteArrayOutputStream();
+                int code=1;
+                try { code=BuildProvider.executeNetwork(new org.json.JSONObject().put("action","xcode-install"),result); }
+                catch (Exception error) { try { result.write(error.getMessage().getBytes("UTF-8")); } catch (Exception ignored) { } }
+                final int status=code;
+                final String text=result.toString();
+                runOnUiThread(() -> {
+                    progress.dismiss();
+                    java.util.regex.Matcher match=java.util.regex.Pattern.compile("terminalSession=([a-f0-9]{32})").matcher(text);
+                    if (status==0 && match.find()) startActivity(new Intent(this,GuestTerminalActivity.class)
+                            .putExtra("terminalSession",match.group(1)));
+                    else new android.app.AlertDialog.Builder(this).setTitle("Xcode installer")
+                            .setMessage(text.isEmpty() ? "Could not start the Xcode installer." : text)
+                            .setPositiveButton("Close",null).show();
+                });
+            },"MacDroid Xcode installer").start();
+    }
     private String gb(long n) { return String.format(Locale.US,"%.1f GB",n/1e9); }
     @Override protected void onResume() {
         super.onResume();
+        if (getIntent().getBooleanExtra("open_xcode_installer",false)) {
+            getIntent().removeExtra("open_xcode_installer");
+            new Handler(Looper.getMainLooper()).post(this::openXcodeInstaller);
+        }
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(0xff0e1929);
         column = new LinearLayout(this);
@@ -143,34 +175,7 @@ public class HomeActivity extends Activity {
                 ? (xcode ? "XcodeServer mode is selected. Start the server to verify Xcode and trim unused simulator data."
                          : "XcodeServer mode is selected. MacDroid can fetch the official XIP and guide Apple's sign-in in its guest terminal.")
                 : "Use server-start from your Mac to select XcodeServer and start headless remote builds, or choose it here.",15,GRAY,8);
-        button("Install latest Xcode",false,v -> {
-            if (!installed) {
-                Toast.makeText(this,"Install and start the macOS guest first",Toast.LENGTH_LONG).show();
-                return;
-            }
-            android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
-            progress.setIndeterminate(true);
-            progress.setMessage("Preparing the checksum-verified Xcode installer…");
-            progress.setCancelable(false);
-            progress.show();
-            new Thread(() -> {
-                java.io.ByteArrayOutputStream result=new java.io.ByteArrayOutputStream();
-                int code=1;
-                try { code=BuildProvider.executeNetwork(new org.json.JSONObject().put("action","xcode-install"),result); }
-                catch (Exception error) { try { result.write(error.getMessage().getBytes("UTF-8")); } catch (Exception ignored) { } }
-                final int status=code;
-                final String text=result.toString();
-                runOnUiThread(() -> {
-                    progress.dismiss();
-                    java.util.regex.Matcher match=java.util.regex.Pattern.compile("terminalSession=([a-f0-9]{32})").matcher(text);
-                    if (status==0 && match.find()) startActivity(new Intent(this,GuestTerminalActivity.class)
-                            .putExtra("terminalSession",match.group(1)));
-                    else new android.app.AlertDialog.Builder(this).setTitle("Xcode installer")
-                            .setMessage(text.isEmpty() ? "Could not start the Xcode installer." : text)
-                            .setPositiveButton("Close",null).show();
-                });
-            },"MacDroid Xcode installer").start();
-        });
+        button("Install latest Xcode",false,v -> openXcodeInstaller());
         button("Open guest terminal",false,v -> {
             if (!installed) { Toast.makeText(this,"Install and start the macOS guest first",Toast.LENGTH_LONG).show(); return; }
             startActivity(new Intent(this,GuestTerminalActivity.class));

@@ -58,7 +58,7 @@ public final class GuestTerminalActivity extends Activity {
         Button stop=new Button(this); stop.setText("Stop terminal"); stop.setOnClickListener(v -> stopSession()); actions.addView(stop,new LinearLayout.LayoutParams(0,-2,1));
         page.addView(actions);
         setContentView(page);
-        session=getIntent().getStringExtra("terminalSession");
+        session=state!=null ? state.getString("terminalSession") : getIntent().getStringExtra("terminalSession");
         if (session==null || session.isEmpty()) startSession(); else poll();
     }
 
@@ -97,7 +97,10 @@ public final class GuestTerminalActivity extends Activity {
             if (match.find()) {
                 offset=Long.parseLong(match.group(1));
                 if (newline>=0 && newline+1<result.length()) append(result.substring(newline+1));
-                if ("false".equals(match.group(2))) append("\nGuest terminal exited.\n");
+                if ("false".equals(match.group(2))) {
+                    append("\nGuest terminal exited. Return to MacDroid and choose Install latest Xcode to retry.\n");
+                    session="";
+                }
             } else append(result);
             if (pendingStop) stopSession();
             else if (!outgoing.isEmpty()) drainInput();
@@ -143,6 +146,11 @@ public final class GuestTerminalActivity extends Activity {
         if (value.length()>180000) value=value.substring(value.length()-140000);
         output.setText(value);
         scroll.post(() -> scroll.fullScroll(ScrollView.FOCUS_DOWN));
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putString("terminalSession",session);
     }
 
     @Override protected void onDestroy() {
