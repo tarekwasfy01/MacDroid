@@ -103,6 +103,12 @@ public final class BuildProvider extends ContentProvider {
         try {
             if (mode.equals("w") || mode.equals("wt")) {
                 if (uri.getPathSegments().size()!=2) throw new IOException("Missing upload path");
+                if ("xcode-xip".equals(uri.getPathSegments().get(0))) {
+                    File file=real.xipFile(uri.getLastPathSegment());
+                    Files.createDirectories(file.getParentFile().toPath());
+                    if (!file.createNewFile()) throw new IOException("XIP import already exists");
+                    return ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_WRITE_ONLY);
+                }
                 String route = uri.getPathSegments().get(0);
                 BuildEngine engine = "demo-upload".equals(route) ? simulation : real;
                 if (engine == real && !serverMode()) throw new IOException("Select XcodeServer mode in MacDroid first");
@@ -154,7 +160,7 @@ public final class BuildProvider extends ContentProvider {
         boolean modeIndependent=Arrays.asList("status","server-status","server-start","server-stop",
                 "network-status","network-stop","network-info","guest-status","guest-start",
                 "guest-restart","guest-stop","guest-diagnostics","guest-gpu-enable",
-                "guest-network-check","xcode-tools","xcode-install","terminal-start",
+                "guest-network-check","xcode-tools","xcode-install","xcode-import","terminal-start",
                 "terminal-read","terminal-write","terminal-stop").contains(action);
         if (!engine.demo && !modeIndependent && !serverMode()) {
             out.write("Select XcodeServer mode in MacDroid before starting remote jobs.\n".getBytes("UTF-8"));
@@ -163,6 +169,12 @@ public final class BuildProvider extends ContentProvider {
         if (engine.demo && action.startsWith("guest-"))
             throw new IOException("Guest control is unavailable in simulation");
         switch (action) {
+            case "xcode-import": {
+                if (engine.demo) throw new IOException("XIP import is unavailable in simulation");
+                String session=engine.installXip(id,req.optString("sha256",""));
+                out.write(("terminalSession="+session+"\n").getBytes("UTF-8"));
+                return 0;
+            }
             case "xcode-tools":
                 return engine.xcodeTools(out);
             case "xcode-install": {
@@ -260,15 +272,9 @@ public final class BuildProvider extends ContentProvider {
                         .getBytes("UTF-8"));
                 File xcodeFile=real.xcodebuildFile();
                 if (!xcodeFile.isFile()) {
-                    if (latestVersion==null) {
-                        setup.write(("xcodeSetup=version_check_unavailable\nreason="+latestError+"\n")
-                                .getBytes("UTF-8"));
-                    } else {
-                        String terminal=real.startXcodeInstall(latestVersion);
-                        setup.write(("xcodeSetup=install_started\nterminalSession="+terminal+"\n"+
-                                "next=Connect with `macdroid terminal --attach "+terminal+"`; complete Apple sign-in or two-factor prompts in that terminal.\n"+
-                                "afterInstall=Run server-start again to verify Xcode and finish server setup.\n").getBytes("UTF-8"));
-                    }
+                    setup.write(("xcodeSetup=import_required\n"+
+                            "next=Use macdroid xcode-import /path/to/official-Xcode.xip to install without guest sign-in.\n")
+                            .getBytes("UTF-8"));
                 } else if (latestVersion==null) {
                     setup.write(("xcodeSetup=version_check_unavailable\n"+
                             "reason="+latestError+"\n").getBytes("UTF-8"));
@@ -384,6 +390,25 @@ public final class BuildProvider extends ContentProvider {
         BuildProvider provider=active;
         if (provider==null) throw new IOException("Build provider is not ready");
         return provider.execute(request,output);
+    }
+
+    static void uploadXip(String id,InputStream input,long length) throws Exception {
+        BuildProvider provider=active;
+        if (provider==null) throw new IOException("Build provider is not ready");
+        if (length<1 || length>64L*1024*1024*1024) throw new IOException("Invalid XIP size");
+        File file=provider.real.xipFile(id);
+        Files.createDirectories(file.getParentFile().toPath());
+        if (!file.createNewFile()) throw new IOException("XIP import already exists");
+        boolean complete=false;
+        try (OutputStream out=new FileOutputStream(file)) {
+            byte[] buffer=new byte[65536]; long remaining=length;
+            while (remaining>0) {
+                int n=input.read(buffer,0,(int)Math.min(buffer.length,remaining));
+                if (n<0) throw new EOFException("XIP upload ended early");
+                out.write(buffer,0,n); remaining-=n;
+            }
+            complete=true;
+        } finally { if (!complete) file.delete(); }
     }
 
     /** Store a bounded network upload in the same inbox used by the ADB provider. */

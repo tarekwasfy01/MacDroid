@@ -88,6 +88,17 @@ Place an `ExportOptions.plist` beside the uploaded project in its source folder 
 
 For optional storage trimming, inspect `trim-plan` first. `trim-simulators` checks the guest's Xcode 27 version before deleting only installed CoreSimulator runtime data and volumes. It leaves Xcode, SDKs, macOS system files, and frameworks intact; simulator build destinations are already disabled.
 
+### Install Xcode without signing in on the phone
+
+Download the official Xcode XIP on your Mac from Apple Developer Downloads. Apple may require a free Apple Account for that download. The archive is transferred directly to the guest and its SHA-256 is checked before macOS expands it. Allow space for both the archive and the expanded application.
+
+```sh
+tools/cli/macdroid -s DEVICE_SERIAL xcode-import /path/to/Xcode.xip
+tools/cli/macdroid -s DEVICE_SERIAL terminal --attach SESSION_ID
+```
+
+The same `xcode-import` command works with the paired HTTPS `--server` connection. Keep its token and certificate pin private. The installer refuses to overwrite an existing `/Applications/Xcode.app`. After installation, run `server-start` to verify the selected Xcode. Apple signing and provisioning may still require an account. Imported archives remain in the guest import directory for recovery and can be removed after successful verification.
+
 Use `-s SERIAL` to choose a device when more than one ADB target is connected. With ADB attached, `server-start` selects XcodeServer mode, checks Apple's current App Store Xcode version, starts the network endpoint, and returns pairing credentials—no mode-selection tap is needed. If Xcode is missing or out of date, the response says so; after the account holder installs the latest Xcode in the guest, running `server-start` again verifies the version and automatically removes unused simulator runtime data. Apple Account sign-in remains a one-time App Store step. Xcode build workers start headlessly on demand; `guest-start` launches the interactive Mac VM separately. `server-stop` cancels active builds, shuts down any guest session, then stops the endpoint. Save the token and certificate pin locally and keep them private:
 
 ```sh

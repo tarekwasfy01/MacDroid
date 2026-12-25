@@ -103,6 +103,9 @@ public final class NetworkBuildService extends Service {
                 int colon=line.indexOf(':'); if (colon>0) headers.put(line.substring(0,colon).trim().toLowerCase(Locale.ROOT),line.substring(colon+1).trim()); }
             if (!MessageDigest.isEqual(String.valueOf(headers.get("authorization")).getBytes(StandardCharsets.UTF_8),("Bearer "+token).getBytes(StandardCharsets.UTF_8))) { response(out,401,"Unauthorized"); return; }
             long length=Long.parseLong(headers.getOrDefault("content-length","0"));
+            if ("PUT".equals(parts[0]) && parts[1].startsWith("/xcode-xip/")) {
+                BuildProvider.uploadXip(parts[1].substring(11),in,length); response(out,201,"Uploaded"); return;
+            }
             if ("PUT".equals(parts[0])&&(parts[1].startsWith("/upload/")||parts[1].startsWith("/demo-upload/"))) {
                 boolean demo=parts[1].startsWith("/demo-upload/");
                 BuildProvider.uploadNetwork(parts[1].substring(demo?13:8),in,length,demo); response(out,201,"Uploaded"); return;

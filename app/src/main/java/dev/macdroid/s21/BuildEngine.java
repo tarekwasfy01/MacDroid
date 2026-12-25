@@ -470,6 +470,34 @@ final class BuildEngine {
         return session;
     }
 
+    File xipFile(String id) throws IOException {
+        if (demo || id==null || !id.matches("[a-f0-9]{32}")) throw new IOException("Invalid XIP import ID");
+        return safe(root,"private/var/tmp/macdroid/imports/"+id+".xip");
+    }
+
+    synchronized String installXip(String id,String expected) throws Exception {
+        if (expected==null || !expected.matches("[a-f0-9]{64}")) throw new IOException("SHA-256 required");
+        File archive=xipFile(id);
+        if (!archive.isFile() || archive.length()<1 || archive.length()>64L*1024*1024*1024)
+            throw new IOException("XIP archive missing or invalid");
+        if (!digest(archive).equals(expected)) throw new IOException("XIP checksum mismatch");
+        if (new File(root,"Applications/Xcode.app").exists())
+            throw new IOException("Xcode.app already exists; preserve or move it before importing");
+        TerminalSession active=terminals.get(installTerminalId);
+        if (active!=null && active.process.isAlive()) throw new IOException("An Xcode installation is already active");
+        String dir="/private/var/tmp/macdroid/imports/"+id+"-expanded";
+        String guestArchive="/private/var/tmp/macdroid/imports/"+id+".xip";
+        String command="/bin/stty -echo; /bin/mkdir -p '"+dir+"' && cd '"+dir+"' && "+
+                "/usr/bin/xip --expand '"+guestArchive+"' && "+
+                "test -x Xcode.app/Contents/Developer/usr/bin/xcodebuild && "+
+                "test ! -e /Applications/Xcode.app && /bin/mv Xcode.app /Applications/Xcode.app && "+
+                "/usr/bin/xcode-select --switch /Applications/Xcode.app/Contents/Developer && "+
+                "/usr/bin/xcodebuild -license accept && /usr/bin/xcodebuild -runFirstLaunch && "+
+                "/usr/bin/xcodebuild -version && echo 'Xcode import completed.'";
+        installTerminalId=terminalStart(command);
+        return installTerminalId;
+    }
+
     synchronized String startXcodeInstall(String version) throws Exception {
         if (demo) throw new IOException("Xcode installation is unavailable in simulation");
         if (version==null || !version.matches("27(?:\\.[0-9]+){1,2}"))

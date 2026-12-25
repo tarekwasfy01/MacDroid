@@ -28,7 +28,7 @@ parser.add_argument('action',choices=['devices','open','status','upload','probe'
                                       'network-status','network-info','network-start','network-stop',
                                       'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','guest-start','guest-restart','guest-stop',
                                       'server-status','server-start','server-stop',
-                                      'xcode-tools','xcode-install','terminal','terminal-start','terminal-read','terminal-write','terminal-stop',
+                                      'xcode-tools','xcode-install','xcode-import','terminal','terminal-start','terminal-read','terminal-write','terminal-stop',
                                       'trim-plan','trim-simulators'])
 parser.add_argument('item',nargs='?')
 parser.add_argument('--scheme',default='')
@@ -82,10 +82,10 @@ def network_connection():
         raise SystemExit('TLS certificate pin mismatch; check the phone pairing screen.')
     return conn,target
 
-def network_upload(job,temp):
+def network_upload(job,temp,route=None):
     conn,target=network_connection()
     temp.seek(0,os.SEEK_END); size=temp.tell(); temp.seek(0)
-    route='/demo-upload/' if args.demo else '/upload/'
+    route=route or ('/demo-upload/' if args.demo else '/upload/')
     conn.putrequest('PUT',route+job)
     conn.putheader('Authorization','Bearer '+args.token)
     conn.putheader('Content-Type','application/zip')
@@ -120,6 +120,30 @@ def network_receive(output):
         raise SystemExit('Incomplete MacDroid network response.')
     output.write(tail[:match.start()])
     return int(match.group(1))
+
+def import_xip():
+    if args.demo or not args.item:
+        parser.error('xcode-import requires an official local Xcode .xip file')
+    path=Path(args.item).resolve(strict=True)
+    if not path.is_file() or path.suffix.lower()!='.xip' or not 0<path.stat().st_size<=64*1024**3:
+        parser.error('Expected an Xcode .xip file up to 64 GiB')
+    job=uuid.uuid4().hex
+    sha=hashlib.sha256()
+    with path.open('rb') as f:
+        for block in iter(lambda:f.read(1024*1024),b''): sha.update(block)
+        f.seek(0)
+        if args.server:
+            network_upload(job,f,'/xcode-xip/')
+        else:
+            sp.run(transport+['write','--uri',authority+'xcode-xip/'+job,'--user','0'],stdin=f,check=True)
+    request.update(action='xcode-import',id=job,sha256=sha.hexdigest())
+    result=io.BytesIO()
+    code=receive(result)
+    sys.stdout.buffer.write(result.getvalue())
+    if code: raise SystemExit(code)
+    match=re.search(rb'terminalSession=([a-f0-9]{32})',result.getvalue())
+    if match:
+        print('Watch installation with: macdroid terminal --attach '+match.group(1).decode())
 
 def upload():
     if not args.item:
@@ -182,7 +206,9 @@ def receive(output):
         output.write(tail[:match.start()])
         return int(match.group(1))
 
-if args.action=='upload':
+if args.action=='xcode-import':
+    import_xip()
+elif args.action=='upload':
     upload()
 elif args.action not in ('status','probe','sdks','server-profile','network-status','network-info','network-start','network-stop','jobs','cancel-all','clean-all',
                          'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','guest-start','guest-restart','guest-stop',
