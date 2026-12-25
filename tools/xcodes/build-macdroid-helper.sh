@@ -19,7 +19,9 @@ if [[ ! -d "$dependency" ]]; then
     exit 2
 fi
 git -C "$dependency" apply "$repo_root/upstream/xcodes/asynchttp-transport-error.patch"
-swift build --triple arm64-apple-macosx26.0 --build-path "$build_path" \
+cp "$repo_root/upstream/xcodes/MacDroidTransport.swift" "$dependency/AsyncNetworkService/MacDroidTransport.swift"
+python3 "$repo_root/tools/xcodes/configure-curl.py" "$dependency"
+swift build --jobs 1 --triple arm64-apple-macosx26.0 --build-path "$build_path" \
     -c release --package-path "$work_dir/xcodes"
 mkdir -p "$repo_root/app/assets"
 rm -f "$repo_root/app/assets/xcodes-patched-arm64.zip"

@@ -29,8 +29,8 @@ final class BuildEngine {
     private static final String XCODE_HELPER_URL = "https://github.com/XcodesOrg/xcodes/releases/download/2.2.1/xcodes.zip";
     private static final String XCODE_HELPER_ARCHIVE_SHA256 = "b7e60a095dcba4235a4634e6c996dbb7bbb65e3b580c79c3ed7eb5cf02e57ce3";
     private static final String XCODE_HELPER_BINARY_SHA256 = "a102fd8aa54dae6d92715f1c23746e11c95734aa15ce5a962181961bdfc76737";
-    private static final String MACDROID_XCODE_HELPER_ARCHIVE_SHA256 = "3c85d870ab0fa8cb22c84663059670dd561f6b651b4549034063a41629bb7d2c";
-    private static final String MACDROID_XCODE_HELPER_BINARY_SHA256 = "91f650c0ecc039ff4c955e5508d876130b4d86ebdc6fb35d8568be7e701566ed";
+    private static final String MACDROID_XCODE_HELPER_ARCHIVE_SHA256 = "c963f7e6beaf0259486a75b5d77bfa5eb4de5d734be28fbb67d63a3418f8dd0b";
+    private static final String MACDROID_XCODE_HELPER_BINARY_SHA256 = "9d9abd7b569a7d3792dbb803b0a9c3041824b1698a5666445b4dc500f9a66ecb";
     private static final String XCODE_HELPER_GUEST_PATH = "/private/var/tmp/macdroid/xcodes";
 
     private static final class TerminalSession {

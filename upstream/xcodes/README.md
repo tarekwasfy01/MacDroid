@@ -9,6 +9,13 @@ AsyncHTTPNetworkService patch also propagates the underlying URLSession error
 when Apple returns no HTTP response, rather than replacing it with a generic
 empty-response error.
 
+MacDroid also builds a curl transport for Apple authentication requests. It
+uses the guest's TLS verification, keeps cookies in the session cookie store,
+and removes its private temporary request and response files after each call.
+The transport is installed by `tools/xcodes/configure-curl.py` during the
+helper build. The Poco preflight reached the password prompt with this change.
+Full authentication and Xcode installation still require a device run.
+
 Rebuild the APK helper with `tools/xcodes/build-macdroid-helper.sh`. The script
 checks out the pinned upstream tag, applies the patch, builds for the ARM64
 macOS guest, and writes the compressed executable to
