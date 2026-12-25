@@ -29,8 +29,8 @@ final class BuildEngine {
     private static final String XCODE_HELPER_URL = "https://github.com/XcodesOrg/xcodes/releases/download/2.2.1/xcodes.zip";
     private static final String XCODE_HELPER_ARCHIVE_SHA256 = "b7e60a095dcba4235a4634e6c996dbb7bbb65e3b580c79c3ed7eb5cf02e57ce3";
     private static final String XCODE_HELPER_BINARY_SHA256 = "a102fd8aa54dae6d92715f1c23746e11c95734aa15ce5a962181961bdfc76737";
-    private static final String MACDROID_XCODE_HELPER_ARCHIVE_SHA256 = "53addc2af5ae7677cbe51930d0f461ac3c39410205a59ce105f51aaebd04df62";
-    private static final String MACDROID_XCODE_HELPER_BINARY_SHA256 = "d52a33be18ae25bb18bf29f807037717acc7d7d39b8b5a1bbf450da8ba7a98c3";
+    private static final String MACDROID_XCODE_HELPER_ARCHIVE_SHA256 = "db62e2371e77b81f8628afa48e1540b4b44594a0b0d2198ff7f643c4b0d53a0c";
+    private static final String MACDROID_XCODE_HELPER_BINARY_SHA256 = "03787acf4beee64de81718c91629ab4dd4d8e232aabbf8fe6eddbb36709a68a9";
     private static final String XCODE_HELPER_GUEST_PATH = "/private/var/tmp/macdroid/xcodes";
 
     private static final class TerminalSession {
@@ -512,7 +512,7 @@ final class BuildEngine {
                 "/bin/mkdir -p \"$cache_dir\" || exit 1; "+
                 "/usr/bin/printf '%s' \"$key\" > \"$cache_dir/apple-service-key.txt\" || exit 1; "+
                 "/bin/chmod 600 \"$cache_dir/apple-service-key.txt\" || exit 1; "+
-                "export MACDROID_WIDGET_KEY=\"$key\"; echo 'Apple sign-in service key cached.'; '"+XCODE_HELPER_GUEST_PATH+"' install '"+version+"' --directory /Applications --no-superuser && /usr/bin/xcodebuild -runFirstLaunch";
+                "export MACDROID_HTTPS_PROXY=http://127.0.0.1:18766; export MACDROID_WIDGET_KEY=\"$key\"; echo 'Apple sign-in service key cached.'; '"+XCODE_HELPER_GUEST_PATH+"' install '"+version+"' --directory /Applications --no-superuser && /usr/bin/xcodebuild -runFirstLaunch";
         installTerminalId=terminalStart(command);
         return installTerminalId;
     }

@@ -55,18 +55,35 @@ enum MacDroidTransport {
                 }
             }
         }
-        let stdin = Pipe(), stdout = Pipe()
-        process.standardInput = stdin
-        process.standardOutput = stdout
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        stdin.fileHandleForWriting.write(Data(config.utf8))
-        try stdin.fileHandleForWriting.close()
-        let statusData = stdout.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0,
-              let status = Int(String(decoding: statusData, as: UTF8.self)), status > 0 else {
-            throw URLError(.secureConnectionFailed)
+        let directArguments = process.arguments ?? []
+        let proxy = ProcessInfo.processInfo.environment["MACDROID_HTTPS_PROXY"]
+        func run(_ arguments: [String]) throws -> Int {
+            let child = Process()
+            child.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
+            child.arguments = arguments
+            let stdin = Pipe(), stdout = Pipe()
+            child.standardInput = stdin
+            child.standardOutput = stdout
+            child.standardError = FileHandle.nullDevice
+            try child.run()
+            stdin.fileHandleForWriting.write(Data(config.utf8))
+            try stdin.fileHandleForWriting.close()
+            let data = stdout.fileHandleForReading.readDataToEndOfFile()
+            child.waitUntilExit()
+            guard child.terminationStatus == 0 else { return 0 }
+            return Int(String(decoding: data, as: UTF8.self)) ?? 0
+        }
+        var status = 0
+        if let proxy, !proxy.isEmpty {
+            status = try run(["--config", "-", "--silent", "--max-time", "120",
+                              "--output", responseFile.path, "--dump-header", headerFile.path,
+                              "--write-out", "%{http_code}", "--proxy", proxy, "--noproxy", "",
+                              "--suppress-connect-headers"])
+        }
+        if status == 0 { status = try run(directArguments) }
+        guard status > 0 else {
+            throw NSError(domain: "MacDroid.AppleTransport", code: NSURLErrorCannotFindHost,
+                          userInfo: [NSLocalizedDescriptionKey: "Apple HTTPS connection failed for \(host), including available proxy fallback."])
         }
         let raw = try String(contentsOf: headerFile, encoding: .isoLatin1)
         var headers = [String:String]()
