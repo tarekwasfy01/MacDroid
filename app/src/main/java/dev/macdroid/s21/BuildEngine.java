@@ -505,14 +505,31 @@ final class BuildEngine {
         TerminalSession active=terminals.get(installTerminalId);
         if (active!=null && active.process.isAlive()) return installTerminalId;
         stageXcodes();
-        String command="/bin/stty -echo; key=$(/usr/bin/curl -fsSI --max-time 15 https://appstoreconnect.apple.com/logout | "+
+        String downloadDir="/private/var/tmp/macdroid/downloads";
+        String archive=downloadDir+"/Xcode_"+version+".xip";
+        String url="https://download.developer.apple.com/Developer_Tools/Xcode_"+version+"/Xcode_"+version+".xip";
+        String command="/bin/stty -echo; /bin/mkdir -p '"+downloadDir+"' || exit 1; "+
+                "if [ \"$(/usr/bin/head -c 4 '"+archive+"' 2>/dev/null)\" != 'xar!' ]; then "+
+                "echo 'Trying official Apple XIP download'; "+
+                "code=$(/usr/bin/curl --proto '=https' --connect-timeout 12 --speed-limit 1024 --speed-time 90 --fail --progress-bar --output '"+archive+".part' --write-out '%{http_code}' '"+url+"'); "+
+                "if [ \"$code\" = 200 ] && [ \"$(/usr/bin/head -c 4 '"+archive+".part' 2>/dev/null)\" = 'xar!' ]; then "+
+                "/bin/mv -f '"+archive+".part' '"+archive+"'; else /bin/rm -f '"+archive+".part'; fi; fi; "+
+                "if [ \"$(/usr/bin/head -c 4 '"+archive+"' 2>/dev/null)\" = 'xar!' ]; then "+
+                "echo 'Expanding cached Apple XIP'; /bin/mkdir -p '"+downloadDir+"/expanded' && cd '"+downloadDir+"/expanded' && "+
+                "/usr/bin/xip --expand '"+archive+"' && test -x Xcode.app/Contents/Developer/usr/bin/xcodebuild && "+
+                "test ! -e /Applications/Xcode.app && /bin/mv Xcode.app /Applications/Xcode.app && "+
+                "/usr/bin/xcode-select --switch /Applications/Xcode.app/Contents/Developer && /usr/bin/xcodebuild -license accept && "+
+                "/usr/bin/xcodebuild -runFirstLaunch && /usr/bin/xcodebuild -version; exit $?; fi; "+
+                "echo 'Direct Apple download requires authentication; trying Xcodes'; "+
+                "key=$(/usr/bin/curl -fsSI --max-time 15 https://appstoreconnect.apple.com/logout | "+
                 "/usr/bin/sed -n -E 's/^[Ll]ocation:.*[?&]widgetKey=([^&[:space:]]+).*/\\1/p' | /usr/bin/tr -d '\\r'); "+
-                "if [ -z \"$key\" ]; then echo 'Could not retrieve the Apple sign-in service key over guest HTTPS.'; exit 1; fi; "+
+                "if [ -z \"$key\" ]; then echo 'Could not retrieve Apple sign-in key.'; exit 1; fi; "+
                 "cache_dir=\"${HOME:-/var/root}/Library/Caches/org.xcodes.XcodesLoginKit\"; "+
-                "/bin/mkdir -p \"$cache_dir\" || exit 1; "+
-                "/usr/bin/printf '%s' \"$key\" > \"$cache_dir/apple-service-key.txt\" || exit 1; "+
-                "/bin/chmod 600 \"$cache_dir/apple-service-key.txt\" || exit 1; "+
-                "export MACDROID_HTTPS_PROXY=http://127.0.0.1:18766; export MACDROID_WIDGET_KEY=\"$key\"; echo 'Apple sign-in service key cached.'; '"+XCODE_HELPER_GUEST_PATH+"' install '"+version+"' --directory /Applications --no-superuser && /usr/bin/xcodebuild -runFirstLaunch";
+                "/bin/mkdir -p \"$cache_dir\" && /usr/bin/printf '%s' \"$key\" > \"$cache_dir/apple-service-key.txt\" || exit 1; "+
+                "/bin/chmod 600 \"$cache_dir/apple-service-key.txt\"; "+
+                "export MACDROID_HTTPS_PROXY=http://127.0.0.1:18766; export MACDROID_WIDGET_KEY=\"$key\"; "+
+                "'"+XCODE_HELPER_GUEST_PATH+"' install '"+version+"' --directory /Applications --no-superuser && /usr/bin/xcodebuild -runFirstLaunch";
+
         installTerminalId=terminalStart(command);
         return installTerminalId;
     }
