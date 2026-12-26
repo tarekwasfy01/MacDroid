@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO_ROOT=$PWD
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_*.py'
 export FIXTURE=$(mktemp -d)
 trap 'rm -rf "$FIXTURE"' EXIT
 export ADB="$PWD/tests/adb-fixture"

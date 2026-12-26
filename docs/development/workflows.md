@@ -141,12 +141,22 @@ tools/cli/macdroid-workflow validate ./macdroid-upload.json
 tools/cli/macdroid-workflow -s DEVICE_SERIAL run ./macdroid-upload.json
 ```
 
-It submits the project, lists schemes, resolves package dependencies, runs the
-build or archive, prints the job log, and downloads the job tarball into
-`artifactDirectory`. For HTTPS, add `--server "$MACDROID_SERVER"`; the token
+It submits the project, runs the build or archive, saves the job log even on
+failure, and downloads the successful job tarball into `artifactDirectory`.
+Scheme discovery and package resolution remain available as separate CLI
+commands. Xcode resolves dependencies during the build. For HTTPS, add `--server "$MACDROID_SERVER"`; the token
 and pin come from the environment variables above. `archive` is supported;
 the uploaded project's `ExportOptions.plist` can be used separately with the
-documented `macdroid export JOB` command.
+documented `macdroid export JOB` command. To export automatically, set
+`"action": "archive", "export": true`. Upload mode requires an
+`ExportOptions.plist` at the source root. The build log is saved before
+export, and the downloaded result includes the exported files if export
+succeeds. Signing identities and profiles must be available in the guest.
+
+For mounted SMB workflows, automatic export also requires `"allowSigning":
+true` and an `"exportOptions"` guest path inside the share. The options
+plist must explicitly set `destination` to `export`. The archive and
+exported files are written to the run's result directory.
 
 ## Workflow runner behavior
 
@@ -159,7 +169,10 @@ jobs by itself. A future always-on GitHub Actions-compatible worker would need
 separate trigger, credential, concurrency, and job-history support.
 
 The SMB path currently runs one build/archive command per workflow with a
-30-minute command limit. Scheme
+30-minute command limit. It saves the command output in `artifactDirectory`.
+When that field is set, a successful run also retrieves the result directory
+as a SHA-256-verified tarball. Otherwise the result remains on the share.
+Scheme
 discovery and arbitrary pre/post steps are available through the CLI/MCP
 command path but are not part of this JSON schema. The upload path uses the
 MacDroid queue, where jobs are serialized by the guest build engine.
@@ -179,6 +192,22 @@ runtime issue or claim a successful build. See the [current Poco evidence](../te
 In the latest read-only Poco check, `xcodebuild -version` returned Xcode
 27.3 (27C47), MCP was ready, and the guest mount list contained its APFS
 volumes but no SMB share. No share password or source path was inspected.
+
+## Retrieve an existing guest result
+
+The retrieval command works for results on a mounted share or in the guest
+workspace, including diagnostics from failed builds.
+
+```sh
+tools/cli/macdroid-fetch -s DEVICE_SERIAL /Users/darwin/MacDroid/JOB/results/RUN --output ./result.tar.gz
+tools/cli/macdroid-fetch --server "$MACDROID_SERVER" /Volumes/Share/Results/RUN --output ./shared-result.tar.gz
+```
+
+The output must not already exist. The client creates a temporary guest
+archive, reads it in chunks through MCP, verifies its SHA-256, and removes
+the temporary archive. Large results can be slow over this route. On failure
+the partial local output is removed. If cleanup cannot reach the guest, the
+client prints the temporary path for later cleanup.
 
 For ADB, MCP, HTTPS, terminal, and job command details, see the
 [command reference](command-reference.md).

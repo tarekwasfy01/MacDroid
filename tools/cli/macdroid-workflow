@@ -15,6 +15,7 @@ import uuid
 from urllib.parse import urlsplit
 
 CLI = Path(__file__).with_name("macdroid")
+FETCH = Path(__file__).with_name("macdroid-fetch")
 JOB_RE = re.compile(r"(?m)^([a-f0-9]{32})\s*$")
 
 
@@ -30,7 +31,8 @@ def load_workflow(path):
     if not isinstance(value, dict):
         fail("workflow root must be a JSON object")
     allowed = {"version", "name", "source", "scheme", "sdk", "configuration", "action",
-               "deployment", "allowSigning", "derivedDataPath", "resultRoot", "artifactDirectory"}
+               "deployment", "allowSigning", "derivedDataPath", "resultRoot", "artifactDirectory",
+               "export", "exportOptions"}
     unknown = set(value) - allowed
     if unknown:
         fail("unknown workflow fields: " + ", ".join(sorted(unknown)))
@@ -90,6 +92,19 @@ def load_workflow(path):
         fail("configuration must be a non-empty string")
     if "allowSigning" in value and not isinstance(value["allowSigning"], bool):
         fail("allowSigning must be true or false")
+    if "export" in value and not isinstance(value["export"], bool):
+        fail("export must be true or false")
+    if value.get("export") and value.get("action") != "archive":
+        fail("export requires action archive")
+    if "exportOptions" in value:
+        options = value["exportOptions"]
+        if (mode != "mounted-smb" or not value.get("export") or not isinstance(options, str)
+                or not PurePosixPath(options).is_absolute() or ".." in PurePosixPath(options).parts
+                or PurePosixPath(source["shareMount"]) not in PurePosixPath(options).parents):
+            fail("exportOptions must be a guest path inside the SMB share for an export")
+    if mode == "mounted-smb" and value.get("export") and (
+            not value.get("allowSigning") or "exportOptions" not in value):
+        fail("SMB export requires allowSigning and exportOptions")
     if mode == "upload" and value.get("allowSigning", False):
         fail("allowSigning is only supported by mounted-smb workflows; uploaded archives use project signing settings")
     if "derivedDataPath" in value and not isinstance(value["derivedDataPath"], str):
@@ -116,6 +131,20 @@ def call(args, action, *items, capture=False, cwd=None):
     if capture:
         return result
     return result.returncode
+
+
+def artifact_directory(workflow):
+    destination = Path(workflow.get("artifactDirectory", ".")).expanduser().resolve()
+    destination.mkdir(parents=True, exist_ok=True)
+    return destination
+
+
+def save_job_log(args, job, destination, suffix=""):
+    path = destination / (job + suffix + ".log")
+    with path.open("xb") as output:
+        code = subprocess.run(base_command(args) + ["log", job], stdout=output).returncode
+    print(f"Build log: {path}", file=sys.stderr)
+    return code
 
 
 def guest_share_workflow(args, workflow):
@@ -166,10 +195,35 @@ def guest_share_workflow(args, workflow):
         pieces.append("CODE_SIGNING_ALLOWED=NO")
     print(f"Workflow {workflow.get('name', 'unnamed')} · direct SMB source · run {run_id}", file=sys.stderr)
     print(f"Result path: {result_dir}", file=sys.stderr)
+    if workflow.get("export"):
+        options = shlex.quote(workflow["exportOptions"])
+        setup += [f"test -f {options}",
+                  f"test \"$(/usr/bin/plutil -extract destination raw -o - {options})\" = export"]
+        pieces += ["&&", "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild",
+                   "-exportArchive", "-archivePath", shlex.quote(str(result_dir / "App.xcarchive")),
+                   "-exportPath", shlex.quote(str(result_dir / "Exported")),
+                   "-exportOptionsPlist", options]
     command = base_command(args) + ["exec", "; ".join(setup) + "; " + " ".join(pieces), "--timeout", "1800"]
-    code = subprocess.call(command)
+    destination = artifact_directory(workflow)
+    log_path = destination / ("smb-" + run_id + ".log")
+    with log_path.open("xb") as log:
+        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+            for block in iter(lambda: process.stdout.read1(65536), b""):
+                log.write(block)
+                log.flush()
+                sys.stdout.buffer.write(block)
+                sys.stdout.buffer.flush()
+            code = process.wait()
+    print(f"Build log: {log_path}", file=sys.stderr)
     if code == 0:
         print(f"Workflow succeeded: {result_dir}")
+        if "artifactDirectory" in workflow:
+            fetch = [sys.executable, str(FETCH)]
+            if args.serial:
+                fetch += ["--serial", args.serial]
+            if args.server:
+                fetch += ["--server", args.server]
+            code = subprocess.call(fetch + [str(result_dir), "--output", str(destination / ("smb-" + run_id + ".tar.gz"))])
     return code
 
 
@@ -188,19 +242,26 @@ def upload_workflow(args, workflow):
         fail("upload completed without returning a job ID")
     job = match.group(1)
     print(f"Submitted job {job}")
-    for action, extra in (("schemes", ()), ("resolve", ("--scheme", workflow["scheme"])),
-                          (workflow.get("action", "build"), ("--scheme", workflow["scheme"],
-                           "--sdk", workflow.get("sdk", "iphoneos"),
-                           "--configuration", workflow.get("configuration", "Release")))):
-        code = call(args, action, job, *extra, *( ("--deployment", str(workflow["deployment"])) if action in ("build", "archive") and workflow.get("deployment") else () ))
+    destination = artifact_directory(workflow)
+    # xcodebuild resolves dependencies during the build. Optional discovery
+    # commands should not prevent a build that can otherwise succeed.
+    action = workflow.get("action", "build")
+    extra = ["--scheme", workflow["scheme"], "--sdk", workflow.get("sdk", "iphoneos"),
+             "--configuration", workflow.get("configuration", "Release")]
+    if workflow.get("deployment"):
+        extra += ["--deployment", str(workflow["deployment"])]
+    code = call(args, action, job, *extra)
+    log_code = save_job_log(args, job, destination)
+    if code or log_code:
+        return code or log_code
+    if workflow.get("export"):
+        code = call(args, "export", job)
+        log_code = save_job_log(args, job, destination, "-export")
         if code:
-            call(args, "log", job)
+            print("Export failed; the archive remains on the guest.", file=sys.stderr)
             return code
-    code = call(args, "log", job)
-    if code:
-        return code
-    destination = Path(workflow.get("artifactDirectory", ".")).expanduser().resolve()
-    destination.mkdir(parents=True, exist_ok=True)
+        if log_code:
+            return log_code
     code = call(args, "download", job, cwd=destination)
     if code == 0:
         print(f"Artifact: {destination / (job + '.tar.gz')}")
