@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "ios-release",
+  "project": "/Volumes/ProjectShare/MyApp/MyApp.xcworkspace",
+  "mount": "/Volumes/ProjectShare",
+  "shareURL": "smb://builder@192.168.1.20/ProjectShare",
+  "scheme": "MyApp",
+  "sdk": "iphoneos",
+  "configuration": "Release",
+  "action": "build",
+  "resultRoot": "/Users/darwin/MacDroid/WorkflowResults",
+  "derivedData": "/Users/darwin/MacDroid/WorkflowDerivedData",
+  "allowSigning": false,
+  "exportOptions": "",
+  "githubRepo": "",
+  "branch": "main",
+  "watchGitHub": false
+}

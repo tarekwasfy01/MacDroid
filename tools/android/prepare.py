@@ -54,6 +54,9 @@ change(manifest,'@drawable/macdroid','@drawable/launcher_macdroid')
 for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java','GuestTerminalActivity.java','XipExpander.java','CpioExtractor.java','LocalMcpService.java']:
     shutil.copy(authored/name,src)
 shutil.copy(authored/'NetworkBuildService.java',src)
+shutil.copy(authored/'WorkflowService.java',src)
+shutil.copy(authored/'WorkflowActivity.java',src)
+shutil.copy(authored/'WorkflowScheduler.java',src)
 # Copyright (c) 2026 Tarek Wasfy
 # If macOS cannot start its GPU host, preserve the normal boot by recording
 # the explicitly slower CPU path. Do not override a developer GPU request.
@@ -68,11 +71,14 @@ change(src/'Kernel.java', '''        boolean cpuDisplay = gpu.isEmpty() || gpu.c
         if (cpuDisplay && !safe && program.isEmpty() && !Gpu.cpuAllowed(c, home)
                 && !BootStats.requestsGpu(withProgram(extra))) {''')
 change(src/'DownloadService.java', '''                        if (!cancelled) installing.run();''', '''                        if (!cancelled && installing.run()) Setup.markDone(this);''')
-change(manifest,'<application','<uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>\n    <application')
+change(manifest,'<application','<uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n    <application')
 change(manifest,'</application>', '''    <provider android:name=".BuildProvider" android:authorities="dev.macdroid.s21.build"
             android:exported="true" android:grantUriPermissions="false" android:permission="android.permission.DUMP"/>
     <activity android:name=".GuestTerminalActivity" android:exported="false" android:screenOrientation="unspecified" />
     <service android:name=".NetworkBuildService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
+    <service android:name=".WorkflowService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
+    <service android:name=".WorkflowScheduler" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
+    <activity android:name=".WorkflowActivity" android:exported="false"/>
     </application>''')
 for pref in ['KEY','GUEST_KEY']:
     change(src/'AppLanguage.java','getString('+pref+', "")','getString('+pref+', "en-US")')

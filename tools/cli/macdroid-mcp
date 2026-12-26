@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--serial")
@@ -58,6 +59,41 @@ command_request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": 
     },
 }}
 
+workflow_tools = []
+for action in ("list", "status", "save", "run", "log", "history", "cancel", "delete"):
+    properties = {} if action in ("list", "status") else (
+        {"workflow": {"type": "object"}} if action == "save" else {"id": {"type": "string"}})
+    workflow_tools.append({"name": "macdroid_workflow_" + action,
+        "description": "MacDroid Android workflow " + action,
+        "inputSchema": {"type": "object", "properties": properties,
+                        "required": list(properties), "additionalProperties": False}})
+
+def workflow_request(request):
+    params=request.get("params", {})
+    name=params.get("name", "")
+    if name not in {tool["name"] for tool in workflow_tools}:
+        return None
+    action=name.removeprefix("macdroid_workflow_")
+    values=params.get("arguments", {})
+    command=cli.copy()
+    if args.server: command+=["--server",args.server]
+    command+=["workflow-"+action]
+    temporary=None
+    try:
+        if action=="save":
+            with tempfile.NamedTemporaryFile(mode="w",suffix=".json",delete=False) as f:
+                temporary=f.name
+                json.dump(values["workflow"],f)
+            command.append(temporary)
+        elif action not in ("list","status"):
+            command.append(values["id"])
+        reply=subprocess.run(command,capture_output=True,text=True,timeout=60)
+        return {"jsonrpc":"2.0","id":request["id"],"result":{
+            "content":[{"type":"text","text":reply.stdout or reply.stderr}],
+            "isError":reply.returncode!=0}}
+    finally:
+        if temporary: os.unlink(temporary)
+
 def local_request(port, token, line, request):
     connection = http.client.HTTPConnection("127.0.0.1", int(port), timeout=1860)
     try:
@@ -88,7 +124,10 @@ try:
         request = None
         try:
             request = json.loads(line)
-            if args.server:
+            result = workflow_request(request) if request.get("method")=="tools/call" and "id" in request else None
+            if result is not None:
+                pass
+            elif args.server:
                 reply = subprocess.run(network_cli, input=line.encode(), capture_output=True,
                                        timeout=args.timeout_seconds + 30)
                 if reply.returncode:
@@ -100,6 +139,8 @@ try:
                 result = local_request(port, token, line, request)
                 if result is None:
                     continue
+            if request.get("method")=="tools/list" and "result" in result:
+                result["result"].setdefault("tools",[]).extend(workflow_tools)
         except Exception as error:
             if not isinstance(locals().get("request"), dict) or "id" not in request:
                 continue

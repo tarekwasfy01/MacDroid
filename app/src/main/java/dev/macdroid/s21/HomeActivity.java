@@ -410,6 +410,7 @@ public class HomeActivity extends Activity {
             catch (android.content.ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
         });
         button("Network access",false,v -> showNetworkAccess());
+        button("Xcode workflows & SMB",false,v -> startActivity(new Intent(this,WorkflowActivity.class)));
         button("Local MCP server",false,v -> new android.app.AlertDialog.Builder(this)
                 .setTitle("Local MCP server")
                 .setMessage("Start the authenticated loopback MCP server in macOS. Full mode allows file changes and shell commands with the guest user's permissions. No tunnel is used.")

@@ -104,7 +104,10 @@ several Xcode projects, the CLI asks which one to upload. Build caches such as
 network connection instead of ADB, add `--server "$MACDROID_SERVER"` and keep
 the pairing token and certificate pin in local environment variables.
 
-See the [workflow guide](docs/development/workflows.md) for JSON workflows and
+Open **Xcode workflows & SMB** in the Android app to save and run workflows.
+The [Android workflow guide](docs/development/android-workflows.md) covers
+SMB, public GitHub branch polling, history and remote controls. See the
+[workflow guide](docs/development/workflows.md) for Mac-side JSON workflows and
 SMB setup, and the [command reference](docs/development/command-reference.md)
 for every CLI, MCP, and ADB path. The current device verification status is in
 the [real-project workflow](docs/development/real-project-workflow.md).

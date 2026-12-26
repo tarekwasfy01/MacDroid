@@ -194,7 +194,8 @@ public final class BuildProvider extends ContentProvider {
                 "network-status","network-stop","network-info","guest-status","guest-start",
                 "guest-restart","guest-stop","guest-diagnostics","guest-gpu-enable",
                 "guest-network-check","xcode-tools","xcode-install","xcode-import","xcode-fetch","xcode-expand-local","xcode-repair-local","xcode-finalize-local","xcode-complete-setup","terminal-start",
-                "terminal-read","terminal-write","terminal-stop","mcp-start","mcp-stop","mcp-status","mcp-info","mcp-log").contains(action);
+                "terminal-read","terminal-write","terminal-stop","mcp-start","mcp-stop","mcp-status","mcp-info","mcp-log",
+                "workflow-list","workflow-save","workflow-status","workflow-run","workflow-log","workflow-history","workflow-cancel","workflow-delete").contains(action);
         if (!engine.demo && !modeIndependent && !serverMode()) {
             out.write("Select XcodeServer mode in MacDroid before starting remote jobs.\n".getBytes("UTF-8"));
             return 77;
@@ -202,6 +203,26 @@ public final class BuildProvider extends ContentProvider {
         if (engine.demo && action.startsWith("guest-"))
             throw new IOException("Guest control is unavailable in simulation");
         switch (action) {
+            case "workflow-list":
+                out.write(WorkflowService.list(getContext()).toString().getBytes("UTF-8")); return 0;
+            case "workflow-save":
+                WorkflowService.save(getContext(),req.getJSONObject("workflow"));
+                out.write("Workflow saved\n".getBytes("UTF-8")); return 0;
+            case "workflow-status":
+                out.write(WorkflowService.status().getBytes("UTF-8")); return 0;
+            case "workflow-run":
+                WorkflowService.start(getContext(),id);
+                out.write("Workflow started\n".getBytes("UTF-8")); return 0;
+            case "workflow-log":
+                out.write(WorkflowService.log(getContext(),id).getBytes("UTF-8")); return 0;
+            case "workflow-history":
+                out.write(WorkflowService.history(getContext(),id).toString().getBytes("UTF-8")); return 0;
+            case "workflow-cancel":
+                WorkflowService.cancel(id);
+                out.write("Cancellation requested\n".getBytes("UTF-8")); return 0;
+            case "workflow-delete":
+                WorkflowService.delete(getContext(),id);
+                out.write("Workflow deleted\n".getBytes("UTF-8")); return 0;
             case "mcp-start":
                 if (engine.demo) throw new IOException("Local MCP is unavailable in simulation");
                 LocalMcpService.start(getContext(),engine);

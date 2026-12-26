@@ -12,6 +12,8 @@
 - [x] ADB CLI for Mac, project transfer, remote job control, logs, cancellation, and artifact retrieval
 - [x] Mac-side JSON workflow dispatcher with both the queued project-upload flow and direct builds from a guest-mounted SMB share
 - [x] Detailed CLI, MCP, ADB, HTTPS, workflow-schema, SMB-security, and licensing documentation
+- [x] Android workflow editor, SMB mounting, public GitHub checkout and periodic branch polling, run history, and remote workflow controls in source
+- [ ] Install the updated Android workflow interface and verify real SMB and GitHub Xcode builds on the Poco
 - [x] Native macOS SwiftUI control app for guest/server lifecycle, build jobs, logs, export, and artifact management
 - [x] Stream macOS CLI output during remote commands while withholding and redacting HTTPS pairing credentials
 - [x] Authenticated TLS network server and Mac CLI transport for all remote job functions over LAN and owner-managed VPN; retain ADB over USB/Wi-Fi as a supported transport

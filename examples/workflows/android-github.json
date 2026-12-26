@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "ios-github",
+  "project": "/Users/darwin/MacDroid/Repositories/ios-github/MyApp.xcworkspace",
+  "mount": "",
+  "shareURL": "",
+  "scheme": "MyApp",
+  "sdk": "iphoneos",
+  "configuration": "Release",
+  "action": "build",
+  "resultRoot": "/Users/darwin/MacDroid/WorkflowResults",
+  "derivedData": "/Users/darwin/MacDroid/WorkflowDerivedData",
+  "allowSigning": false,
+  "exportOptions": "",
+  "githubRepo": "owner/repository",
+  "branch": "main",
+  "watchGitHub": true
+}

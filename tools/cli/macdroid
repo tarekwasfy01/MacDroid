@@ -28,6 +28,7 @@ parser.add_argument('--demo',action='store_true',help='Run an isolated simulatio
 parser.add_argument('action',choices=['devices','open','screen','arm64-test','exec','mcp-rpc','status','upload','probe','sdks','schemes',
                                       'resolve','build','archive','export','cancel','cancel-all','jobs','clean','clean-all','log','download','server-profile',
                                       'network-status','network-info','network-start','network-stop',
+                                      'workflow-list','workflow-save','workflow-status','workflow-run','workflow-log','workflow-history','workflow-cancel','workflow-delete',
                                       'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','guest-start','guest-restart','guest-stop',
                                       'server-status','server-start','server-stop',
                                       'xcode-tools','xcode-install','xcode-import','xcode-fetch','xcode-expand-local','xcode-repair-local','xcode-finalize-local','xcode-complete-setup','terminal','terminal-start','terminal-read','terminal-write','terminal-stop',
@@ -120,6 +121,13 @@ request = dict(action=args.action,id=args.item or '',scheme=args.scheme,sdk=args
                configuration=args.configuration,deployment=args.deployment,demo=args.demo)
 if args.action=='terminal-write': request['input']=args.text if args.text is not None else sys.stdin.readline()
 if args.action=='terminal-read': request['offset']=args.offset
+if args.action=='workflow-save':
+    if not args.item: parser.error('workflow-save requires a JSON file')
+    try:
+        request['workflow']=json.loads(Path(args.item).read_text(encoding='utf-8'))
+    except (OSError,ValueError) as error:
+        parser.error(str(error))
+    request['id']=''
 
 def network_connection():
     from urllib.parse import urlsplit
@@ -335,7 +343,9 @@ elif args.action=='xcode-import':
     import_xip()
 elif args.action=='upload':
     upload()
-elif args.action not in ('status','probe','sdks','server-profile','network-status','network-info','network-start','network-stop','jobs','cancel-all','clean-all',
+elif args.action in ('workflow-run','workflow-log','workflow-history','workflow-cancel','workflow-delete'):
+    if not re.fullmatch('[a-zA-Z0-9_-]{1,64}',request['id']): parser.error('Workflow ID required')
+elif args.action not in ('workflow-list','workflow-save','workflow-status','status','probe','sdks','server-profile','network-status','network-info','network-start','network-stop','jobs','cancel-all','clean-all',
                          'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','guest-start','guest-restart','guest-stop',
                          'server-status','server-start','server-stop','xcode-tools','xcode-install','xcode-expand-local','xcode-repair-local','xcode-complete-setup','terminal','terminal-start','mcp-start','mcp-stop','mcp-status','mcp-info','mcp-log','trim-plan','trim-simulators') and not re.fullmatch('[a-f0-9]{32}',request['id']):
     parser.error('Job ID required')

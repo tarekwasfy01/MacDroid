@@ -100,6 +100,12 @@ used by the build queue. `--configuration` defaults to `Release`.
 
 ## Workflow runner
 
+Android saved workflows support `workflow-save FILE`, `workflow-list`,
+`workflow-status`, `workflow-run ID`, `workflow-log ID`,
+`workflow-history ID`, `workflow-cancel ID` and `workflow-delete ID`.
+The MCP bridge adds `macdroid_workflow_*` tools for these actions.
+See the [Android workflow guide](android-workflows.md) for the schema and UI.
+
 `tools/cli/macdroid-workflow validate FILE.json` checks a workflow locally.
 `tools/cli/macdroid-workflow [-s SERIAL | --server URL] run FILE.json`
 dispatches it. See [workflow schemas and SMB setup](workflows.md). The runner
