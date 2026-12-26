@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -39,21 +40,35 @@ type event struct {
 	Heartbeat bool   `json:"heartbeat,omitempty"`
 }
 
-// Bound output delivery to the request lifetime, including inherited pipes
-// held open by subprocesses after xcodebuild exits.
-type outputWriter struct {
-	ctx context.Context
-	ch  chan<- []byte
-}
-
-func (w outputWriter) Write(p []byte) (int, error) {
-	b := append([]byte(nil), p...)
-	select {
-	case w.ch <- b:
-		return len(p), nil
-	case <-w.ctx.Done():
-		return 0, w.ctx.Err()
+// Older Android clients can use the same verified Metal fallback. Preserve
+// explicit toolchain choices and leave non-build commands unchanged.
+func matchingMetalArgs(args []string, root string) []string {
+	build := false
+	for _, arg := range args {
+		if arg == "-toolchain" {
+			return args
+		}
+		if arg == "build" || arg == "archive" {
+			build = true
+		}
 	}
+	if !build {
+		return args
+	}
+	id := "com.apple.dt.toolchain.Metal.32023.925.10"
+	toolchain := filepath.Join(root, "Users/darwin/Library/Developer/Toolchains/Metal.xctoolchain")
+	info, err := os.ReadFile(filepath.Join(toolchain, "ToolchainInfo.plist"))
+	if err != nil || len(info) > 65536 || !bytes.Contains(info, []byte(id)) {
+		return args
+	}
+	version, err := os.ReadFile(filepath.Join(root, "Applications/Xcode.app/Contents/version.plist"))
+	if err != nil || len(version) > 65536 || !bytes.Contains(version, []byte("27C47")) {
+		return args
+	}
+	if _, err := os.Stat(filepath.Join(toolchain, "usr/metal/32023/bin/metal")); err != nil {
+		return args
+	}
+	return append([]string{"-toolchain", id}, args...)
 }
 
 func (w *worker) authorized(r *http.Request) bool {
@@ -112,7 +127,11 @@ func (w *worker) serveHTTP(out http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, w.executable, req.Args...)
+	// A shell trampoline keeps process creation independent of Xcode's
+	// bootstrap work on the emulated guest. Arguments are passed verbatim.
+	args := matchingMetalArgs(req.Args, "/")
+	command := append([]string{"-c", `exec "$@"`, "macdroid-xcode", w.executable}, args...)
+	cmd := exec.CommandContext(ctx, "/bin/sh", command...)
 	cmd.Dir = w.directory
 	// Give each build its own session and terminate its process group on
 	// cancellation. Xcode can spawn helpers that inherit output descriptors.
@@ -123,66 +142,106 @@ func (w *worker) serveHTTP(out http.ResponseWriter, r *http.Request) {
 		}
 		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 	}
-	// Preserve the guest environment and stream Xcode output promptly.
+	// File-backed output avoids inherited pipe descriptors and pipe backpressure
+	// when Xcode launches helpers in the emulated macOS session.
 	cmd.Env = append(os.Environ(), "NSUnbufferedIO=YES")
-	chunks := make(chan []byte, 16)
-	writer := outputWriter{ctx: ctx, ch: chunks}
-	cmd.Stdout = writer
-	cmd.Stderr = writer
-	cmd.WaitDelay = 3 * time.Second
-	if err := cmd.Start(); err != nil {
-		http.Error(out, "cannot start xcodebuild", 500)
+	logFile, err := os.CreateTemp("", "macdroid-xcode-*.log")
+	if err != nil {
+		http.Error(out, "cannot create build log", 500)
 		return
 	}
+	defer os.Remove(logFile.Name())
+	defer logFile.Close()
+	cmd.Stdout = logFile
+	cmd.Stderr = logFile
 	done := make(chan error, 1)
 	go func() {
-		err := cmd.Wait()
-		close(chunks)
-		done <- err
+		done <- cmd.Run()
 	}()
 	out.Header().Set("Content-Type", "application/x-ndjson")
 	out.Header().Set("Cache-Control", "no-store")
 	enc := json.NewEncoder(out)
 	controller := http.NewResponseController(out)
-	ticker := time.NewTicker(5 * time.Second)
+	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
-stream:
-	for {
-		var e event
-		select {
-		case buf, ok := <-chunks:
-			if !ok {
-				break stream
-			}
-			e.Data = base64.StdEncoding.EncodeToString(buf)
-		case <-ticker.C:
-			e.Heartbeat = true
-		case <-ctx.Done():
-			break stream
-		}
+	heartbeat := time.NewTicker(5 * time.Second)
+	defer heartbeat.Stop()
+	var offset int64
+	send := func(e event) error {
+		_ = controller.SetWriteDeadline(time.Now().Add(15 * time.Second))
 		if err := enc.Encode(e); err != nil {
-			cancel()
-			break
+			return err
 		}
-		if err := controller.Flush(); err != nil && err != http.ErrNotSupported {
-			cancel()
-			break
+		err := controller.Flush()
+		if err == http.ErrNotSupported {
+			return nil
+		}
+		return err
+	}
+	drain := func() error {
+		buf := make([]byte, 24*1024)
+		for {
+			n, err := logFile.ReadAt(buf, offset)
+			if n > 0 {
+				offset += int64(n)
+				if e := send(event{Data: base64.StdEncoding.EncodeToString(buf[:n])}); e != nil {
+					return e
+				}
+			}
+			if err == io.EOF {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 		}
 	}
-	err := <-done
+	// Send headers before waiting for the child to start or produce output.
+	if err := send(event{Heartbeat: true}); err != nil {
+		cancel()
+		<-done
+		return
+	}
+	var result error
+stream:
+	for {
+		select {
+		case result = <-done:
+			_ = drain()
+			break stream
+		case <-ticker.C:
+			if err := drain(); err != nil {
+				cancel()
+				<-done
+				return
+			}
+		case <-heartbeat.C:
+			if err := send(event{Heartbeat: true}); err != nil {
+				cancel()
+				<-done
+				return
+			}
+		case <-ctx.Done():
+			cancel()
+			<-done
+			return
+		}
+	}
 	code := 0
-	if err != nil {
-		if e, ok := err.(*exec.ExitError); ok {
+	if result != nil {
+		if e, ok := result.(*exec.ExitError); ok {
 			code = e.ExitCode()
 		} else {
-			code = 1
+			code = 127
 		}
 		if code < 0 {
 			code = 134
 		}
 	}
-	_ = enc.Encode(event{Exit: &code})
-	_ = controller.Flush()
+	_ = send(event{Exit: &code})
 }
 
 func main() {
