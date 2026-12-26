@@ -51,6 +51,14 @@ Manage the HTTPS listener from the Mac over USB or wireless ADB:
 
 Starting from a stopped state requires ADB because the HTTPS listener cannot receive its own start request. `network-start` and `server-start` print the pairing URL, bearer token, and certificate pin; `network-info` prints them again while the service is running. On Android 16 and newer, grant MacDroid Local network access once in the app before using the Mac command. Save the token locally and keep it private. `server-stop` cancels active builds, stops any interactive guest session, then closes the listener after the response returns. When the listener is available, server lifecycle commands also work over authenticated HTTPS.
 
+The app also provides **Start XcodeServer** and **Stop XcodeServer**.
+Starting from the app requests Local MCP after the network server starts.
+Starting through the CLI retains the separate app/ADB authorization for MCP.
+**Check Xcode & FSEvents** installs the bundled versioned diagnostic helper
+in the guest workspace and runs it in the isolated worker. The equivalent CLI
+action is `macdroid fsevents-check` over ADB or paired HTTPS. A nonzero
+result means the check failed. It does not repair the guest or certify a build.
+
 ## Test order for both modes
 
 1. Select **Mac VM**, prepare the guest, and verify its ordinary interactive launch.

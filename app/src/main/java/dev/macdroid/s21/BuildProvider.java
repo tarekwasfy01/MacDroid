@@ -80,6 +80,18 @@ public final class BuildProvider extends ContentProvider {
             if (data.length>0 && data[data.length-1]!='\n') out.write('\n');
         }
     }
+    private byte[] diagnosticAsset(String name) throws IOException {
+        try (InputStream input=getContext().getAssets().open(name);
+             ByteArrayOutputStream output=new ByteArrayOutputStream()) {
+            byte[] buffer=new byte[4096];
+            int count;
+            while ((count=input.read(buffer))!=-1) {
+                if (output.size()+count>65536) throw new IOException("Diagnostic asset exceeds size limit");
+                output.write(buffer,0,count);
+            }
+            return output.toByteArray();
+        }
+    }
     private static File copyBundledXcodesArchive(Context context) {
         File target=new File(context.getFilesDir(),"macdroid-xcodes-patched-arm64.zip");
         File temporary=new File(context.getFilesDir(),"macdroid-xcodes-patched-arm64.zip.part");
@@ -193,7 +205,7 @@ public final class BuildProvider extends ContentProvider {
         boolean modeIndependent=Arrays.asList("status","server-status","server-start","server-stop",
                 "network-status","network-stop","network-info","guest-status","guest-start",
                 "guest-restart","guest-stop","guest-diagnostics","guest-gpu-enable",
-                "guest-network-check","xcode-tools","xcode-install","xcode-import","xcode-fetch","xcode-expand-local","xcode-repair-local","xcode-finalize-local","xcode-complete-setup","terminal-start",
+                "guest-network-check","fsevents-check","xcode-tools","xcode-install","xcode-import","xcode-fetch","xcode-expand-local","xcode-repair-local","xcode-finalize-local","xcode-complete-setup","terminal-start",
                 "terminal-read","terminal-write","terminal-stop","mcp-start","mcp-stop","mcp-status","mcp-info","mcp-log",
                 "workflow-list","workflow-save","workflow-status","workflow-run","workflow-log","workflow-history","workflow-cancel","workflow-delete").contains(action);
         if (!engine.demo && !modeIndependent && !serverMode()) {
@@ -330,6 +342,10 @@ public final class BuildProvider extends ContentProvider {
                 return 0;
             case "guest-network-check":
                 return engine.guestNetworkCheck(out);
+            case "fsevents-check":
+                if (engine.demo) throw new IOException("FSEvents checks are unavailable in simulation");
+                return engine.guestFseventsCheck(diagnosticAsset("diagnostics/fsevents.c"),
+                        diagnosticAsset("diagnostics/check.sh"),out);
             case "guest-start":
                 if (engine.demo) throw new IOException("Guest control is unavailable in simulation");
                 if (!Kernel.hasFirmware(getContext())) throw new IOException("macOS firmware is not installed");
@@ -402,11 +418,12 @@ public final class BuildProvider extends ContentProvider {
                     } else {
                         ByteArrayOutputStream trim=new ByteArrayOutputStream();
                         int trimCode=real.trimSimulatorData(true,trim);
-                        setup.write(("xcodeSetup="+(trimCode==0 ? "ready" : "version_check_failed")+"\n")
+                        setup.write(("xcodeSetup="+(trimCode==0 ? "version_verified" : "version_check_failed")+"\n")
                                 .getBytes("UTF-8"));
                         setup.write(trim.toByteArray());
                     }
                 }
+                setup.write("buildVerification=not_run\n".getBytes("UTF-8"));
                 String pairing=startNetworkAndGetPairingInfo();
                 out.write(("XcodeServer started; headless build workers start on demand\n"+
                         setup.toString("UTF-8")+pairing+"\n")
@@ -417,6 +434,7 @@ public final class BuildProvider extends ContentProvider {
                 Context app=getContext().getApplicationContext();
                 guestControl.execute(() -> {
                     real.cancelAll();
+                    LocalMcpService.stop();
                     Kernel.shutdown();
                     new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
                             () -> NetworkBuildService.stop(app),2000);

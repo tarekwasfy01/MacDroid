@@ -20,6 +20,10 @@ shutil.copy(repo_root/'THIRD_PARTY_LICENSES/xcodes-MIT.txt',license_asset)
 shutil.copy(repo_root/'app/assets/xcodes-patched-arm64.zip',app/'assets/xcodes-patched-arm64.zip')
 shutil.copy(repo_root/'build/local-mcp/workspace-mcp-darwin-arm64',app/'assets/workspace-mcp-darwin-arm64')
 shutil.copy(repo_root/'upstream/local-workspace-mcp/LICENSE',app/'assets/third_party_licenses/local-workspace-mcp-MIT.txt')
+diagnostics = app/'assets/diagnostics'
+diagnostics.mkdir(parents=True,exist_ok=True)
+shutil.copy(repo_root/'tools/guest-probes/fsevents.c',diagnostics)
+shutil.copy(repo_root/'tools/guest-probes/check-fsevents.sh',diagnostics/'check.sh')
 def change(path, old, new):
     data = path.read_text()
     assert old in data,old
@@ -51,7 +55,7 @@ adaptive.mkdir(exist_ok=True)
     <foreground android:drawable="@drawable/macdroid"/>
 </adaptive-icon>""")
 change(manifest,'@drawable/macdroid','@drawable/launcher_macdroid')
-for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java','GuestTerminalActivity.java','XipExpander.java','CpioExtractor.java','LocalMcpService.java','GuestRestartGuard.java']:
+for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java','GuestTerminalActivity.java','XipExpander.java','CpioExtractor.java','LocalMcpService.java','GuestRestartGuard.java','GuestDiagnostics.java']:
     shutil.copy(authored/name,src)
 change(src/'Kernel.java', '''                    if (!unexpectedExit) {
                         ++generation;''', '''                    if (restart && !GuestRestartGuard.allow(android.os.SystemClock.elapsedRealtime())) {

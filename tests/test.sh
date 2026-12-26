@@ -15,8 +15,9 @@ cat > "$FIXTURE/source/ExportOptions.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>method</key><string>development</string></dict></plist>
 PLIST
-javac --release 8 -d "$FIXTURE/classes" app/src/main/java/dev/macdroid/s21/BuildEngine.java app/src/main/java/dev/macdroid/s21/DemoTools.java app/src/main/java/dev/macdroid/s21/GuestRestartGuard.java tests/java/Driver.java tests/java/XipExpander.java tests/java/GuestRestartGuardTest.java
+javac --release 8 -d "$FIXTURE/classes" app/src/main/java/dev/macdroid/s21/BuildEngine.java app/src/main/java/dev/macdroid/s21/DemoTools.java app/src/main/java/dev/macdroid/s21/GuestRestartGuard.java app/src/main/java/dev/macdroid/s21/GuestDiagnostics.java tests/java/Driver.java tests/java/XipExpander.java tests/java/GuestRestartGuardTest.java tests/java/GuestDiagnosticsTest.java
 java -cp "$FIXTURE/classes" dev.idroid.panel.GuestRestartGuardTest
+java -cp "$FIXTURE/classes" dev.idroid.panel.GuestDiagnosticsTest
 cli="$PWD/tools/cli/macdroid"
 "$cli" --help | grep -q 'cancel-all'
 "$cli" --help | grep -q 'clean-all'

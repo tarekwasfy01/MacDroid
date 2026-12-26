@@ -345,6 +345,27 @@ final class BuildEngine {
         return ready ? 0 : 24;
     }
 
+    int guestFseventsCheck(byte[] source, byte[] runner, OutputStream out) throws Exception {
+        if (demo) throw new IOException("FSEvents checks are unavailable in simulation");
+        if (!new File(root,"sbin/launchd").isFile() || !xcodebuildFile().isFile())
+            throw new IOException("Install macOS and Xcode before running diagnostics");
+        if (!slot.tryAcquire()) throw new IOException("The build worker is busy. Try again after the active job.");
+        String key="fsevents-"+UUID.randomUUID();
+        Task task=new Task();
+        tasks.put(key,task);
+        File scratch=null;
+        try {
+            String script=GuestDiagnostics.install(root,source,runner);
+            out.write(("diagnosticHelper="+script+"\n").getBytes(StandardCharsets.UTF_8));
+            scratch=Files.createTempDirectory(files.toPath(),"fsevents-check-").toFile();
+            return invoke(task,scratch,Arrays.asList("/bin/sh",script),out,null);
+        } finally {
+            tasks.remove(key,task);
+            try { if (scratch!=null) remove(scratch); }
+            finally { slot.release(); }
+        }
+    }
+
     int guestNetworkCheck(OutputStream out) throws Exception {
         if (demo) throw new IOException("Guest network checks are unavailable in simulation");
         File curl=new File(root,"usr/bin/curl");

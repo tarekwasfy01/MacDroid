@@ -16,21 +16,7 @@ transport.add_argument("--server")
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[2]
 source = (root / "tools/guest-probes/fsevents.c").read_bytes()
-runner = b"""#!/bin/sh
-set -eu
-here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-x=/Applications/Xcode.app/Contents/Developer
-sdk=$x/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
-echo '=== Xcode version ==='
-"$x/usr/bin/xcodebuild" -version
-echo '=== Worker launchd visibility ==='
-launchctl print system/com.apple.fseventsd 2>&1 | head -5 || true
-echo '=== FSEvents ==='
-"$x/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang" -isysroot "$sdk" "$here/fsevents.c" -framework CoreServices -framework CoreFoundation -o "$tmp/probe"
-"$tmp/probe"
-"""
+runner = (root / "tools/guest-probes/check-fsevents.sh").read_bytes()
 version = hashlib.sha256(source + runner).hexdigest()[:16]
 destination = "/Users/darwin/MacDroid/Diagnostics/fsevents-" + version
 encode = lambda data: base64.b64encode(data).decode("ascii")

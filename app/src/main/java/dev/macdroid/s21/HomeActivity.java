@@ -76,7 +76,18 @@ public class HomeActivity extends Activity {
         new Thread(() -> {
             java.io.ByteArrayOutputStream result=new java.io.ByteArrayOutputStream();
             int code=1;
-            try { code=BuildProvider.executeNetwork(new org.json.JSONObject().put("action",action),result); }
+            try {
+                code=BuildProvider.executeNetwork(new org.json.JSONObject().put("action",action),result);
+                if (code==0 && action.equals("server-start")) {
+                    try {
+                        result.write("\n".getBytes("UTF-8"));
+                        int mcp=BuildProvider.executeNetwork(new org.json.JSONObject().put("action","mcp-start"),result);
+                        if (mcp!=0) result.write("\nLocal MCP did not start.\n".getBytes("UTF-8"));
+                    } catch (Exception error) {
+                        result.write(("\nLocal MCP unavailable: "+error.getMessage()+"\n").getBytes("UTF-8"));
+                    }
+                }
+            }
             catch (Exception error) { try { result.write(String.valueOf(error.getMessage()).getBytes("UTF-8")); } catch (Exception ignored) { } }
             final int status=code;
             final String message=result.toString();
@@ -344,6 +355,18 @@ public class HomeActivity extends Activity {
                 ? (xcode ? "XcodeServer mode is selected. Start the server to verify Xcode and trim unused simulator data."
                          : "XcodeServer mode is selected. MacDroid can fetch the official XIP and guide Apple's sign-in in its guest terminal.")
                 : "Use server-start from your Mac to select XcodeServer and start headless remote builds, or choose it here.",15,GRAY,8);
+        button("Start XcodeServer",true,v -> new android.app.AlertDialog.Builder(this)
+                .setTitle("Start XcodeServer?")
+                .setMessage("Starts authenticated network access and Local MCP with guest file and shell control. When the latest Xcode is verified, setup removes unused CoreSimulator runtime data. Simulator builds will be unavailable. Use a private LAN or VPN.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Start",(d,w) -> {
+                    if (Build.VERSION.SDK_INT>=36 && checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"},REQUEST_SERVER_START);
+                    else runServerAction("server-start");
+                }).show());
+        button("Stop XcodeServer",false,v -> new android.app.AlertDialog.Builder(this)
+                .setTitle("Stop XcodeServer?")
+                .setMessage("Stops active builds, the Mac guest and network access.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Stop",(d,w) -> runServerAction("server-stop")).show());
         button("Set up Xcode 27.3",false,v -> showXcodeSetup());
         if (xcode) button("Complete Xcode setup",false,v ->
                 runXcodeSetupAction("xcode-complete-setup","Preparing Xcode in the guest…"));
@@ -411,6 +434,7 @@ public class HomeActivity extends Activity {
         });
         button("Network access",false,v -> showNetworkAccess());
         button("Xcode workflows & SMB",false,v -> startActivity(new Intent(this,WorkflowActivity.class)));
+        button("Check Xcode & FSEvents",false,v -> runFseventsCheck());
         button("Local MCP server",false,v -> new android.app.AlertDialog.Builder(this)
                 .setTitle("Local MCP server")
                 .setMessage("Start the authenticated loopback MCP server in macOS. Full mode allows file changes and shell commands with the guest user's permissions. No tunnel is used.")
@@ -437,6 +461,61 @@ public class HomeActivity extends Activity {
         progressHandler.removeCallbacks(progressPoll);
         progressHandler.post(progressPoll);
         ReleaseChecker.check(this,false,this::showReleaseResult);
+    }
+
+    private static final int REQUEST_SERVER_START=2711;
+
+    private void runServerAction(String action) {
+        android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+        progress.setIndeterminate(true);
+        progress.setCancelable(false);
+        progress.setMessage(action.equals("server-start") ? "Starting XcodeServer…" : "Stopping XcodeServer…");
+        progress.show();
+        new Thread(() -> {
+            java.io.ByteArrayOutputStream result=new java.io.ByteArrayOutputStream();
+            int code=1;
+            try { code=BuildProvider.executeNetwork(new org.json.JSONObject().put("action",action),result); }
+            catch (Exception error) {
+                try { result.write(String.valueOf(error.getMessage()).getBytes("UTF-8")); }
+                catch (java.io.IOException ignored) { }
+            }
+            final int status=code;
+            final String message=result.toString();
+            runOnUiThread(() -> {
+                progress.dismiss();
+                if (isFinishing() || isDestroyed()) return;
+                new android.app.AlertDialog.Builder(this).setTitle("XcodeServer")
+                        .setMessage("Exit: "+status+"\n\n"+message+"\nKeep pairing credentials private.")
+                        .setPositiveButton("Close",null).show();
+            });
+        },"MacDroid XcodeServer control").start();
+    }
+
+    private void runFseventsCheck() {
+        android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+        progress.setIndeterminate(true);
+        progress.setCancelable(false);
+        progress.setMessage("Checking the Xcode worker and FSEvents…");
+        progress.show();
+        new Thread(() -> {
+            java.io.ByteArrayOutputStream result=new java.io.ByteArrayOutputStream();
+            int code=1;
+            try {
+                code=BuildProvider.executeNetwork(new org.json.JSONObject().put("action","fsevents-check"),result);
+            } catch (Exception error) {
+                try { result.write(String.valueOf(error.getMessage()).getBytes("UTF-8")); }
+                catch (java.io.IOException ignored) { }
+            }
+            final int status=code;
+            final String message=result.toString();
+            runOnUiThread(() -> {
+                progress.dismiss();
+                if (isFinishing() || isDestroyed()) return;
+                new android.app.AlertDialog.Builder(this).setTitle("Xcode & FSEvents")
+                        .setMessage("Worker exit: "+status+"\n\n"+message)
+                        .setPositiveButton("Close",null).show();
+            });
+        },"MacDroid FSEvents check").start();
     }
 
     private void localMcpAction(String action) {
@@ -544,6 +623,11 @@ public class HomeActivity extends Activity {
         if (requestCode==REQUEST_NETWORK_ACCESS) {
             if (grantResults.length>0 && grantResults[0]==android.content.pm.PackageManager.PERMISSION_GRANTED) startNetworkServer();
             else Toast.makeText(this,"Local network permission is required for Network access",Toast.LENGTH_LONG).show();
+        }
+        if (requestCode==REQUEST_SERVER_START) {
+            if (grantResults.length>0 && grantResults[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)
+                runServerAction("server-start");
+            else Toast.makeText(this,"Local network permission is required for XcodeServer",Toast.LENGTH_LONG).show();
         }
     }
 
