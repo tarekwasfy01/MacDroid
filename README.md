@@ -1,7 +1,8 @@
 # MacDroid - XcodeServer
 
-[Version 1.0.0](docs/releases/1.0.0.md) is a source release. Android APK and AAB
-packages remain pending a successful full Xcode 27 project build on the phone.
+[Version 1.0.0](https://github.com/tarekwasfy01/MacDroid/releases/tag/v1.0.0)
+includes signed Android APK and AAB downloads. A full Xcode 27 project build
+on the phone is still pending.
 
 **An Android Mac VM with an optional remote Xcode build-server mode.** MacDroid lets you use the guest interactively on the phone as a Mac VM, or control build jobs from your Mac over USB/wireless ADB or authenticated HTTPS over LAN/private VPN.
 
@@ -42,7 +43,7 @@ Mac workstation ◀──────── logs, archives, artifacts ───�
 
 The authenticated HTTPS transport shares the same project upload, SDK/scheme inspection, resolve, build/archive, logs, cancellation, and artifact download operations as ADB. Start it from **Network access** in the app, then use the displayed URL, bearer token, and certificate pin with `--server`, `--token`, and `--pin` (or `MACDROID_TOKEN` and `MACDROID_CERT_PIN`). For use from another network, connect the phone and Mac to an owner-managed VPN. Do not expose the port directly to the internet. See the [network access guide](docs/architecture/network-access.md).
 
-The home screen shows live firmware download/install progress and offers a confirmed attempt below the estimated storage peak. Firmware download chunks resume after storage errors; a failed firmware install phase restarts after space is freed. The GitHub updater checks the latest release when the repository is publicly readable, and opens the release page for user-confirmed Android installation. This repository is currently private, so automatic release metadata checks require a future authenticated feed or a public release source. In-place updates signed with the same app key preserve Android app data, including the installed guest.
+The home screen shows live firmware download/install progress and offers a confirmed attempt below the estimated storage peak. Firmware download chunks resume after storage errors. A failed firmware install phase restarts after space is freed. The updater checks the latest public GitHub release and opens its page for user-confirmed installation. In-place updates signed with the same app key preserve Android app data, including the installed guest.
 
 ## Current capabilities
 
@@ -133,7 +134,7 @@ Run the workflow simulation with JDK 17, Python 3.9 or later, and `tar`:
 bash tests/test.sh
 ```
 
-For a connected phone, `tools/android/device-preflight.sh` reports the current app/provider and storage state without installing anything. `tools/android/build-preflight.sh` verifies the external Android/JDK inputs without packaging; APK/AAB packaging remains gated on a real Xcode 27 device build.
+For a connected phone, `tools/android/device-preflight.sh` reports the current app/provider and storage state without installing anything. `tools/android/build-preflight.sh` verifies the external Android/JDK inputs without packaging. The 1.0.0 packages were authorized while the full Xcode project build remains pending.
 
 The test uses a local ADB/Binder fixture and Java job engine. It covers project upload, SDK and scheme discovery, build/archive/export requests, streamed logs, downloads, failed jobs, cancellation, queue progression, and separation from the real workspace. It does not launch Apple tools or produce a real Xcode build or valid IPA. The recorded fixture transcript is in [simulation evidence](docs/testing/evidence/simulation.log).
 
