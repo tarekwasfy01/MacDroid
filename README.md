@@ -27,7 +27,7 @@ builds still need an end-to-end check on the mounted share.
 
 Automatic XcodeServer setup also installs the matching Metal compiler when needed. See [automatic Metal setup](docs/development/automatic-metal-setup.md) for supported builds, storage requirements and recovery.
 
-The optional privileged guest MCP is installed as a persistent macOS LaunchDaemon after administrator approval. See [privileged worker setup](docs/development/privileged-mcp.md) for access and security details.
+The full-access guest MCP runs as uid 0 through the MacDroid loader and is reachable over authenticated ADB or paired HTTPS. See [guest MCP access](docs/development/privileged-mcp.md) for control and runtime limits.
 
 Choose the mode in the app before using it. Mac VM is the default and keeps the interactive guest experience available. Selecting XcodeServer enables real remote build requests from the authorized ADB shell; the CLI status command reports the active mode. Demo jobs remain available for workflow simulation. Both modes use the same guest, so XcodeServer adds remote build control without replacing the regular Mac VM experience. Its build worker already runs without the interactive panel and excludes simulator SDK destinations; the profile report describes the current trimming and storage footprint.
 

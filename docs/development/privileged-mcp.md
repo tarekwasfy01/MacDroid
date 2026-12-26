@@ -1,37 +1,30 @@
-# Privileged guest worker
+# Root MCP in the guest
 
-XcodeServer starts the build worker and requests installation of the privileged
-MCP service when Xcode is present. The first installation opens Terminal in the
-unlocked macOS guest and asks for a macOS administrator password using sudo.
-MacDroid does not store or supply the password. Subsequent guest boots start
-the root MCP through the system LaunchDaemon `dev.macdroid.mcp`, with
-KeepAlive enabled. The build worker continues to run in the desktop session.
+XcodeServer starts a full-access MCP process through MacDroid's guest loader.
+The loader launches the worker as uid 0 inside its isolated macOS guest
+context. The MCP can read and write the guest filesystem and run shell
+commands as root. No sudo prompt or simulated typing in the guest desktop is
+needed. The service listens on guest loopback and MacDroid relays authenticated
+requests through the paired TLS API.
 
-The daemon exposes the full MCP profile with `computer=/`. Its command tool
-runs as root and can modify the guest. macOS protections such as SIP, TCC and
-filesystem restrictions still apply. The service listens on guest loopback
-and requires a randomly generated bearer credential. Android stores the
-credential in private app preferences and relays authenticated requests over
-the existing paired HTTPS endpoint. The app disables Android backups.
+The MCP has full permissions over computer=/. Commands can modify or remove
+guest data. Its bearer credential is generated on the phone and stored in
+private app preferences. Keep the paired HTTPS credential and device private.
+The loopback MCP endpoint requires its bearer token and rejects browser Origin
+headers.
 
 ## Control
 
-- `macdroid server-start` requests setup. Approve the sudo prompt in the
-  guest Terminal if `privilegedMcp=approval_required` appears.
-- `macdroid mcp-status` reports readiness. `macdroid mcp-start` retries
-  setup after a failed or dismissed prompt.
-- `macdroid-mcp` exposes the MCP interface over authorized ADB. Add
-  `--server https://PHONE:8765` with the pairing token and certificate pin
-  in `MACDROID_TOKEN` and `MACDROID_CERT_PIN` for the network relay.
-- `macdroid exec 'id'` runs a guest command through the same privileged
-  interface. Use the same `--server` option for network execution.
-- `macdroid mcp-stop` opens a sudo prompt to remove the LaunchDaemon and
-  its installed files. `server-stop` shuts down the guest and leaves the
-  installation available for the next boot.
+- macdroid server-start starts XcodeServer and the MCP worker.
+- macdroid mcp-status checks the authenticated loopback endpoint.
+- macdroid-mcp serves MCP over authorized ADB. Add
+  --server https://PHONE:8765 with MACDROID_TOKEN and
+  MACDROID_CERT_PIN to use the paired network relay.
+- macdroid exec 'id' checks the command identity.
+- macdroid mcp-stop stops the MCP process. server-stop shuts down the
+  guest and the network server.
 
-Never publish the pairing token or MCP credential. A client with the paired
-network token can invoke root commands. Use a trusted LAN or private VPN,
-and remove the service when privileged access is no longer needed. Root
-service installation and operation depend on the guest runtime supporting
-sudo and system launchd. Verify `macdroid exec 'id'` reports uid 0 on the
-target device before relying on privileged operations.
+The guest loader runs the process as uid 0, but guest services that depend on
+macOS's system launchd bootstrap domain may still be unavailable in this
+runtime. This does not change MCP filesystem or command access. Verify service
+specific behavior before relying on launchd-managed macOS features.

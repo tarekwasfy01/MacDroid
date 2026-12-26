@@ -278,8 +278,8 @@ public final class BuildProvider extends ContentProvider {
                 LocalMcpService.start(getContext(),engine);
                 out.write(("mcp="+LocalMcpService.status()+"\n").getBytes("UTF-8")); return 0;
             case "mcp-stop":
-                LocalMcpService.uninstall(engine);
-                out.write("mcp=removal_approval_requested\n".getBytes("UTF-8")); return 0;
+                LocalMcpService.stop();
+                out.write("mcp=stopped\n".getBytes("UTF-8")); return 0;
             case "mcp-status":
                 out.write(("mcp="+LocalMcpService.status()+"\n").getBytes("UTF-8")); return 0;
             case "mcp-info":
@@ -478,7 +478,7 @@ public final class BuildProvider extends ContentProvider {
                         LocalMcpService.start(getContext(),real);
                         setup.write(("privilegedMcp="+LocalMcpService.status()+"\n").getBytes("UTF-8"));
                         if (!LocalMcpService.isRunning())
-                            setup.write("Approve the macOS administrator prompt in the guest Terminal.\n".getBytes("UTF-8"));
+                            setup.write("See mcp-log for the guest MCP startup error.\n".getBytes("UTF-8"));
                     } catch (Exception error) {
                         setup.write(("privilegedMcp=unavailable\nreason="+error.getMessage()+"\n").getBytes("UTF-8"));
                     }

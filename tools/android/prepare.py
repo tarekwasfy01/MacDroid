@@ -22,8 +22,6 @@ shutil.copy(repo_root/'app/assets/xcodes-patched-arm64.zip',app/'assets/xcodes-p
 shutil.copy(repo_root/'build/local-mcp/workspace-mcp-darwin-arm64',app/'assets/workspace-mcp-darwin-arm64')
 shutil.copy(repo_root/'build/guest-worker/guest-worker-darwin-arm64',app/'assets/guest-worker-darwin-arm64')
 shutil.copy(repo_root/'tools/guest-worker/install-metal.py',app/'assets/install-metal.py')
-shutil.copy(repo_root/'tools/guest-worker/install-privileged-mcp.sh',app/'assets/install-privileged-mcp.sh')
-shutil.copy(repo_root/'tools/guest-worker/privileged-mcp.plist',app/'assets/privileged-mcp.plist')
 shutil.copy(repo_root/'build/deps/7zip/7zz',app/'assets/7zz')
 shutil.copy(repo_root/'THIRD_PARTY_LICENSES/7zip-License.txt',app/'assets/third_party_licenses/7zip-License.txt')
 shutil.copy(repo_root/'upstream/local-workspace-mcp/LICENSE',app/'assets/third_party_licenses/local-workspace-mcp-MIT.txt')

@@ -90,9 +90,23 @@ func main() {
 	}
 
 	server := NewServer(cfg)
+	var httpServer *http.Server
 	mux := http.NewServeMux()
 	mux.HandleFunc(cfg.MCPPath, server.HandleMCP)
 	mux.HandleFunc("/health", server.HandleHealth)
+	mux.HandleFunc("/admin/shutdown", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		w.WriteHeader(http.StatusAccepted)
+		go func() {
+			time.Sleep(100 * time.Millisecond)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = httpServer.Shutdown(ctx)
+		}()
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
@@ -101,7 +115,7 @@ func main() {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = fmt.Fprintf(w, "Local Workspace MCP v%s\nMCP endpoint: %s\nHealth endpoint: /health\n", version, cfg.MCPPath)
 	})
-	httpServer := &http.Server{
+	httpServer = &http.Server{
 		Addr: listen,
 		Handler: macOSecurityHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// A browser on the device must not be able to invoke local tools.
