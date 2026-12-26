@@ -7,11 +7,12 @@ commit `67615c68ee57f8820ffa6ee58a104cebcd325483`. Its recorded upstream
 provenance and license are preserved alongside the source.
 
 The MacDroid adaptation removes tunnel, installer and profile-control tools.
-The server binds to device loopback on port 8766 and requires a fresh bearer
-token on each start. Full access permits commands and file modifications with
-the guest user's permissions. Stop it from the app or CLI when finished.
-The Windows-only persistent shell tools are not advertised. Use `run_command`
-for individual commands. macOS permissions and guest compatibility still apply.
+The current guest MCP binds to loopback on port 8767 and requires an
+authenticated bearer token. In the 1.0.1 source, the MacDroid loader starts
+the MCP process as guest uid 0. This grants broad guest filesystem and shell
+access, subject to the isolated runtime's available macOS services. Stop it
+from the app or CLI when finished. The Windows-only persistent shell tools
+are not advertised. Use `run_command` for individual commands.
 
 ## Local connection
 
@@ -33,16 +34,25 @@ For HTTP clients, `mcp-info` returns the endpoint and bearer token. Keep that
 output private. The endpoint is on the phone and needs ADB forwarding for a
 computer to reach it.
 
-On the Poco, the local bridge completed MCP initialization, listed the tools,
-and ran a macOS shell command. The `macdroid -s DEVICE arm64-test` command
-compiled and executed a macOS arm64 Mach-O using the guest's Apple Clang.
-An Xcode project build requires a separate end-to-end test.
+On the Poco, the earlier Local MCP bridge completed MCP initialization, listed
+the tools, and ran a macOS shell command. The `macdroid -s DEVICE arm64-test`
+command compiled and executed a macOS arm64 Mach-O using the guest's Apple
+Clang. Real iOS and macOS Xcode project builds also succeeded on the Poco;
+see [build evidence](../testing/evidence/poco-real-projects-2026-12-26.md).
+Version 1.0.1 was installed on the Poco. `mcp-start` returned ready and an
+authenticated `id` command returned `uid=0(root)`. After the Xcode build
+checks, MCP status was stopped; a subsequent `mcp-start` brought it back to
+ready. On-demand operation is verified, while long-running persistence needs
+more observation. See [root MCP access](privileged-mcp.md) for its scope and
+launchd limitations.
 
 ## Guest administration over ADB and HTTPS
 
-The Poco's MCP worker runs as guest UID 0. Both `id` and `sudo -n id` returned
-UID 0 in a device test. Other installations follow their guest's account and
-sudo configuration. There is no shared sudo password in the clients.
+The current 1.0.1 APK was installed on the Poco. The authenticated MCP `id`
+command returned guest UID 0. The MCP can be started on demand after it is
+stopped; long-running persistence is still under observation. Other
+installations follow their guest's account and sudo configuration. No shared
+sudo password is embedded in the clients.
 
 ```sh
 tools/cli/macdroid -s DEVICE exec 'id'

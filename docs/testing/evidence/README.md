@@ -6,7 +6,11 @@ The [Galaxy S21 integration snapshot](s21-current-device.md) records the current
 
 The [Galaxy S21 wireless server smoke test](s21-network-smoke.md) records a live HTTPS, certificate-pin, authentication, and CLI status check from the Mac over the same Wi-Fi LAN.
 
-The [Poco real-project Xcode run](poco-real-xcode-build-2026-12-26.md) records a live iOS project transfer over ADB and HTTPS, MCP and terminal checks, and Xcode's abort before compilation.
+The [Poco real-project Xcode run](poco-real-projects-2026-12-26.md) records successful Xcode 27.3 builds of a user-owned generic iOS project and a macOS project on the Poco. The earlier [FSEvents failure report](poco-real-xcode-build-2026-12-26.md) is historical and was superseded by this successful run.
+
+The [version 1.0.1 live report](poco-real-projects-v17-2026-12-26.md) records those real builds again after installing version code 17, plus an authenticated root-MCP check and retrieval of both result archives.
+
+The [Android 1.0.1 package report](android-release-1.0.1.md) records the signed APK/AAB checks, bundle validation, device install, and SHA-256 digests.
 
 The [Galaxy S21 install storage observation](s21-install-storage-observation.md) records the incomplete firmware install attempt and the loss of wireless ADB before its final outcome could be confirmed.
 
@@ -16,6 +20,6 @@ The [S21 guest boot confirmation](s21-guest-boot-confirmation.md) records the us
 
 When device tests are run, add a concise report containing date, app revision, S21 model/build, guest configuration, command, outcome, and artifact checksum. Remove personal identifiers, Wi-Fi addresses, pairing codes, project contents, and credentials before adding evidence. Separate simulated, host-only, device, and real Xcode results explicitly.
 
-The [Poco FSEvents diagnosis](poco-fsevents-diagnosis.md) records the current real-build blocker and follow-up checks.
+The [Poco FSEvents diagnosis](poco-fsevents-diagnosis.md) records the earlier failure and runtime investigation; successful real-project builds are now recorded in the newer report above.
 
 [Native Xcode 27.3 GitHub build verification](github-xcode-27-3.md) records the successful unsigned iOS and macOS smoke builds.

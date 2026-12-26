@@ -4,7 +4,7 @@
 
 The current workstation is an Intel x86_64 iMac running macOS 26.7.4 with Xcode 26.5. Apple's [Xcode 27.3 release notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-27_3-release-notes) require macOS 26.6 or later, and the [Xcode 27 notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-27-release-notes) say it runs only on Apple-silicon Macs. The operating system version meets the minimum, but this Mac's processor does not. Installing Xcode 27 here is not a viable validation path.
 
-The intended Xcode 27 target remains the Mac guest installed on the Galaxy S21. It has not yet been probed with the real `xcodebuild` binary. The current Android host has no authorized ADB device attached or discoverable, so its guest cannot be inspected from this session.
+The Poco Mac guest has run Xcode 27.3 and completed real iOS and macOS project builds. See [the device evidence](../testing/evidence/poco-real-projects-2026-12-26.md). The Snapdragon guest remains a community runtime rather than an Apple-supported host; successful builds demonstrate observed behavior on this setup and do not establish Apple's support or compatibility guarantees.
 
 ## Local development inputs
 

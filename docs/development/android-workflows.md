@@ -89,6 +89,7 @@ phases can execute commands. Keep pairing tokens and signing material private.
 ## Device status
 
 Android Java and resources compile from the current source. A device install
-and a real Xcode build from SMB or GitHub still require live validation.
-The Poco's earlier Xcode project discovery failed in the guest with an
-FSEvents error. The updated app has not been installed on the Poco.
+and real Xcode builds from SMB still require live validation. The Poco's
+earlier Xcode project discovery failed with an FSEvents error; subsequent real
+iOS and macOS builds succeeded. The current root MCP service changes still
+need a live install and validation on the Poco.

@@ -14,9 +14,11 @@ This verifies the Mac CLI and Java build engine against the local ADB fixture. T
 
 `tools/android/build-preflight.sh` validates packaging inputs without producing an app. `tools/android/build.sh` packages the Android app outside the repository. It expects `SDK_WORK` to contain the local JDK 17, Android build tools, Android platform jar, official iDroid `base.apk`, and bundletool. `BUNDLETOOL` points to the pinned bundletool jar; `KEY_DIR` points to a private persistent Android signing-key directory. The script checks required input hashes and writes outputs under `outputs/`.
 
-The 1.0.0 packages were built with the explicit `--allow-unverified-xcode`
-option. This option authorizes packaging while project build validation is
-pending. Go 1.23 or later is required to build the bundled local MCP server.
+Release 1.0.1 uses version code 17 and the standard release packaging path.
+The recorded Xcode evidence marker is from successful real iOS and macOS
+project builds on the Poco with Xcode 27.3. Go 1.23 or later is required to
+build the bundled local MCP server. The authenticated root MCP changes in the
+release source still need installation and live validation on the Poco.
 
 For an explicitly requested private S21 test, `tools/android/build-test-apk.sh` builds and signs only `outputs/MacDroid-1.0.0-test.apk` with version code 4. It does not create an AAB; it is separate from the release packaging path.
 
@@ -32,6 +34,6 @@ The target device is the Galaxy S21. Start with the read-only [device test check
 
 ## Xcode guest checks
 
-Before enabling release packaging, verify a real Xcode 27 build on the target guest. Record the Xcode version and SDK list, then build a small Swift and Objective-C project, test asset-catalog handling, test Metal support where required, create an archive, and retrieve it to the Mac. The simulated test log is not acceptable as real-device evidence.
+Real Xcode 27.3 project builds are recorded in [Poco real-project evidence](../testing/evidence/poco-real-projects-2026-12-26.md). The iOS run compiled Swift and assets for a generic iOS destination; the macOS run built arm64 and x86_64 products with Quick Look extensions. Both were unsigned. Archive signing, IPA export, App Store upload and acceptance are separate checks and have not been verified.
 
 See [host and toolchain constraints](host-constraints.md) before choosing where to run this check. Xcode 27 is Apple-silicon-only, so the current Intel Mac cannot serve as the real Xcode 27 build host.

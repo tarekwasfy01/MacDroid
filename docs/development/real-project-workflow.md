@@ -75,20 +75,28 @@ asset catalog, and README. It was transferred both through ADB and through
 paired HTTPS. Both transfers completed. The project remains in the Poco build
 queue.
 
-The Poco reports Xcode 27.3 (27C47), and `xcodebuild -version` works through
-the MCP shell. The real iOS build did not reach source compilation. Xcode
-aborted in project discovery with `assertion failure: "error" -> 141`; the
-same failure occurred through the ADB build API, the HTTPS build API, and a
-direct MCP `xcodebuild -list` invocation. This points to the Xcode guest/runtime
-setup rather than a project-source error. No successful real Xcode build is
-claimed.
+On 26 December 2026, Xcode 27.3 (27C47) on the Poco completed a generic iOS
+Release build of BallisticsCalculatorX-iOS with signing disabled. Swift and
+the asset catalog compiled against the iOS 27.3 SDK. The STL File Extension
+project completed a generic macOS Release build for arm64 and x86_64, including
+both Quick Look extensions. Its Preview target needed an existing source file
+added to the target membership; the project and staged copy were then rebuilt
+successfully. Both app products and `.xcresult` bundles were returned and
+gzip-checked. The full report is in
+[Poco real-project evidence](../testing/evidence/poco-real-projects-2026-12-26.md).
+
+This verifies the actual Xcode 27.3 project-build path and supports using the
+iOS 27.3 SDK for projects targeting the April 2027 SDK floor. The run did not
+sign the iOS app, create a distribution archive, export an IPA, upload to App
+Store Connect, or verify App Review acceptance. Project deployment target and
+Apple signing setup remain project-specific.
 
 ## Transport choice
 
 | Path | Project transfer | Xcode commands | Job logs and artifacts | Current result |
 | --- | --- | --- | --- | --- |
-| ADB CLI | Yes | Build API and MCP shell | Yes | Transfer and command execution work; Xcode aborts before compiling |
-| HTTPS CLI | Yes | Build API and interactive terminal | Yes | Transfer works; Xcode aborts before compiling |
+| ADB CLI | Yes | Build API and MCP shell | Yes | The real iOS and macOS builds succeeded; returned products and result bundles were checked |
+| HTTPS CLI | Yes | Build API and interactive terminal | Yes | HTTPS status and project transport were checked; the real build succeeded through the configured remote worker |
 | MCP over ADB | Not a folder picker | Arbitrary guest shell commands | Shell output only | Tool list and `xcodebuild -version` verified |
 | MCP over HTTPS | Not a folder picker | Arbitrary guest shell commands | Shell output only | `/mcp` and Xcode version query verified on the updated release app |
 

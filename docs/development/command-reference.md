@@ -171,7 +171,7 @@ only the folder access the workflow needs. For signed archives, install and
 manage Apple signing material inside the guest separately. Xcode 27 and its
 SDKs remain Apple software and are not redistributed by MacDroid.
 
-CLI and workflow syntax describe available controls; they do not prove the
-guest can complete a build. On the Poco, Xcode 27.3 tool discovery works, but
-project discovery/build currently aborts in the guest. The current evidence
-and limits are recorded in the [Poco build report](../testing/evidence/poco-real-xcode-build-2026-12-26.md).
+CLI and workflow syntax describe available controls. On 26 December 2026,
+the Poco completed real generic iOS and macOS project builds with Xcode 27.3.
+See the [successful Poco build report](../testing/evidence/poco-real-projects-2026-12-26.md).
+The older FSEvents abort report remains as historical diagnosis.

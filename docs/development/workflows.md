@@ -184,10 +184,10 @@ needed to deploy those changes to a phone.
 ## Limits and status
 
 SMB mounting and direct shared-source builds have not yet been verified on the
-Poco. Xcode's project discovery and full build currently abort in the guest
-with an FSEvents-related failure, including on the staged fixture. The
-workflow runner organizes dispatch and files; it does not repair that guest
-runtime issue or claim a successful build. See the [current Poco evidence](../testing/evidence/poco-real-xcode-build-2026-12-26.md).
+Poco. Transferred user-owned iOS and macOS projects have since built
+successfully with Xcode 27.3; see the [real-project report](../testing/evidence/poco-real-projects-2026-12-26.md).
+The earlier FSEvents failure is historical and does not describe the latest
+project-build result. The workflow runner organizes dispatch and files.
 
 In the latest read-only Poco check, `xcodebuild -version` returned Xcode
 27.3 (27C47), MCP was ready, and the guest mount list contained its APFS

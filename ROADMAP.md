@@ -1,61 +1,38 @@
-# Roadmap
+# Roadmap and verified status
 
-- [x] MacDroid - XcodeServer branding, English interface, custom logo, and independent release controls
-- [x] Selectable interactive Mac VM and XcodeServer modes in the app, with remote jobs gated by the selected mode
-- [x] Headless XcodeServer launch settings, simulator-free SDK targets, and profile inspection command
-- [x] Galaxy S21 read-only preflight, pinned Android packaging inputs, and a documented hands-on test checklist
-- [x] Direct home-screen guest install with confirmed low-storage attempt and live transfer progress
-- [x] GitHub release-check button and automatic public-feed check; authenticated updates for the private repository remain open
-- [x] Compile the full adapted Android Java source tree and exercise the smoke project through the remote-job simulation
-- [x] Build and install the S21 private test APK with progress recovery; verify firmware download state and MacDroid CLI status
-- [x] Prepare an alpha candidate summary for the current S21 APK with its black-screen and no-Xcode limitations
-- [x] ADB CLI for Mac, project transfer, remote job control, logs, cancellation, and artifact retrieval
-- [x] Mac-side JSON workflow dispatcher with both the queued project-upload flow and direct builds from a guest-mounted SMB share
-- [x] Detailed CLI, MCP, ADB, HTTPS, workflow-schema, SMB-security, and licensing documentation
-- [x] Android workflow editor, SMB mounting, public GitHub checkout and periodic branch polling, run history, and remote workflow controls in source
-- [ ] Install the updated Android workflow interface and verify real SMB and GitHub Xcode builds on the Poco
-- [x] Prepare an optional checksum-pinned iDroid kernel with upstream FSEvents delivery
-- [ ] Verify the experimental kernel's boot, Xcode project discovery and real build on the Poco
-- [x] Native macOS SwiftUI control app for guest/server lifecycle, build jobs, logs, export, and artifact management
-- [x] Stream macOS CLI output during remote commands while withholding and redacting HTTPS pairing credentials
-- [x] Authenticated TLS network server and Mac CLI transport for all remote job functions over LAN and owner-managed VPN; retain ADB over USB/Wi-Fi as a supported transport
-- [x] Start, stop, and inspect the HTTPS build listener from the Mac through authorized USB/wireless ADB
-- [x] Start, restart, stop, and inspect the macOS guest through ADB or authenticated HTTPS RPC
-- [x] Combined headless XcodeServer start/status/stop commands, on-demand build workers, and first-run pairing details returned to the Mac CLI
-- [x] XcodeServer start checks current App Store Xcode metadata and automatically trims simulator data only after an exact installed-version match
-- [x] First-run XIP installation through a checksum-pinned ARM64 xcodes 2.2.1 helper with guest-PTY Apple authentication and a no-data federation fallback
-- [x] Refresh Apple sign-in/download host resolution from Android DNS before starting Xcodes in the macOS guest
-- [x] Fetch Apple's public sign-in widget key through the guest HTTPS path and seed XcodesLoginKit's private key cache before interactive Apple authentication
-- [x] Full guest terminal sessions over ADB or paired HTTPS and controls in MacDroidControl
-- [x] Include the xcodes upstream MIT license and copyright notice
-- [x] Document the companion Intel-Hao Xcode XIP installer flow, Apple authentication requirement, and reusable Xcodes licensing boundary
-- [x] Remote job inventory, cancel-all, and per-job cleanup for guest storage reclamation
-- [x] Guarded clean-all operation and macOS confirmation to remove completed job workspaces and reclaim server storage
-- [x] Live-test S21 HTTPS pairing, certificate pinning, authenticated CLI status, and unauthenticated rejection on the same LAN
-- [x] Build queue, isolated job workspaces, result handling, and end-to-end simulation fixture
-- [x] Cross-SDK smoke project for Swift, Objective-C, asset catalogs, Metal, and archive requests
-- [x] Xcode archive export operation for signed/local IPA output using project ExportOptions.plist; no Apple upload action
-- [x] Read-only XcodeServer profile report for firmware pruning, headless launch, simulator targets, and storage
-- [x] Explicit simulator-runtime trim plan and Xcode-27-gated removal of simulator data only
-- [x] Research notes, architecture guide, development instructions, and organized upstream notices
-- [ ] Install and live-validate the updated Android provider and UI on the Galaxy S21
-- [ ] Live-test HTTPS project transfer/build jobs and owner-managed VPN access on the Galaxy S21
-- [x] Install guest system files on the Galaxy S21 and confirm the macOS root is present through CLI status
-- [x] User-confirmed Mac guest startup on the Galaxy S21 after the install retry
-- [x] Add an automatic CPU-rendering fallback when the Mac guest GPU host cannot start; record the mode and show it on the home screen
-- [ ] Recheck the S21 display and validate repeatable interactive macOS operation when ADB is available
-- [x] Install the private MacDroid authentication-fix test APK on the Poco; release packaging remains gated on a real Xcode 27 build
-- [x] Verify HTTPS reachability to Apple's sign-out redirect and Olympus login endpoints from the Poco guest
-- [ ] Complete Apple Account sign-in and verify the XIP download and Xcode install on the Poco
-- [ ] Live-validate XIP download, interactive Apple authentication, Xcode install, active developer path, and SDK probes on the Poco
-- [ ] Verify whether the Snapdragon guest passes Apple's Xcode 27 Apple-silicon compatibility requirement; do not treat ARM64 alone as Apple-silicon support
-- [ ] Select and implement a supported Xcode 27 worker backend: hosted GitHub Actions for repository builds, Xcode Cloud, or a remote Apple-silicon Mac agent
-- [ ] Live-check Poco-to-host SMB reachability, mount persistence, shared-source Xcode behavior, and result-bundle writes
-- [ ] Add GitHub event/schedule polling and persistent workflow history if a true unattended GitHub Actions-compatible worker is still wanted; current workflow dispatch starts from the Mac CLI
-- [ ] Measure peak firmware-install storage and reduce temporary footprint safely before revising the free-space threshold
-- [ ] Evaluate real USB-C external-volume support for guest firmware and build data; retain accurate free-space checks until the storage path is verified
-- [ ] Run real Xcode 27 checks on an Apple-silicon worker for tool startup and SDK builds; the Poco-local worker remains unverified
-- [ ] Reconnect the Galaxy S21 through authorized ADB; current Intel Mac cannot run Xcode 27 locally
-- [ ] Validate archives, export, signing, and artifact retrieval
-- [ ] Package and validate APK and AAB for the first 1.0.0 release after a successful real Xcode 27 build
-- [ ] Validate the stripped macOS and headless XcodeServer profile with real Xcode 27 builds on the Galaxy S21
+## Working now
+
+- [x] English MacDroid - XcodeServer app with selectable interactive Mac VM and XcodeServer modes.
+- [x] Poco guest running Xcode 27.3 (27C47) with iOS and macOS 27.3 SDKs.
+- [x] A real user-owned iOS project built for generic iOS/Release, compiling Swift and an asset catalog with code signing disabled.
+- [x] A real user-owned macOS project built for arm64 and x86_64, including Quick Look extensions.
+- [x] ADB and paired HTTPS project transfer, build control, logs, cancellation and artifact download paths exercised on the Poco.
+- [x] Returned app products and `.xcresult` bundles checked after both real builds.
+- [x] GitHub-hosted Xcode 27.3 iOS and macOS smoke workflow.
+- [x] Android APK/AAB release packaging path and GPL/upstream notices.
+- [x] Simulator-free XcodeServer target selection and explicit simulator-data trimming controls.
+
+The detailed device evidence is [here](docs/testing/evidence/poco-real-projects-2026-12-26.md). The earlier FSEvents abort report is retained as historical diagnosis and was superseded by these later successful builds.
+
+## Current release
+
+- [x] MacDroid 1.0.1 source and documentation, Android version code 17.
+- [x] Xcode 27.3 evidence recorded for the iOS 27.3 SDK build path ahead of Apple's April 2027 SDK requirement.
+- [x] Build and validate final signed APK and AAB from the 1.0.1 source.
+- [ ] Publish the 1.0.1 GitHub release assets and verify the release page.
+- [ ] Install the new APK on the Poco over USB/ADB and confirm the installed version.
+
+## Next validation
+
+- [x] Install version 17 on the Poco and live-test the authenticated root MCP and CLI. The standard ADB install was restricted; the user-confirmed Android Package Installer flow completed the update. `mcp-start` and uid-0 command execution passed.
+- [ ] Observe root MCP uptime across idle periods and guest restart. The authenticated service starts on demand; one later status check found it stopped, then a new start succeeded.
+- [ ] Test repeat runs, job cancellation, cleanup, and artifact download with representative real iOS and macOS projects.
+- [ ] Verify signed `.xcarchive` creation and IPA export with an authorized Apple signing team and provisioning profiles.
+- [ ] Verify App Store Connect upload and project deployment targets. SDK 27 build success alone does not establish signing, upload or App Review acceptance.
+- [ ] Verify direct SMB-mounted project builds and persistent GitHub workflow dispatch on the Poco.
+- [ ] Measure Xcode and guest storage before considering additional macOS stripping. Preserve frameworks, services and files required by Xcode.
+- [ ] Verify app update installation preserves the guest and build data.
+
+## Support boundary
+
+The Poco result demonstrates that this specific Android-hosted guest ran Xcode 27.3 and built the tested real projects. It is not an Apple-supported hardware configuration, and it does not establish compatibility for every project or SDK feature. The real iOS and macOS builds were unsigned. Apple signing and distribution remain separate project-specific steps.

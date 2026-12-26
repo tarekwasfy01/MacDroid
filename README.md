@@ -1,12 +1,13 @@
 # MacDroid - XcodeServer
 
-[Version 1.0.0](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/releases/tag/v1.0.0)
-includes signed Android APK and AAB downloads. A full Xcode 27 project build
-on the phone is still pending.
+[Version 1.0.1](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/releases/tag/v1.0.1)
+is the current Android release. It includes signed APK and AAB downloads.
+MacDroid's Xcode 27.3 build path has completed real iOS and macOS project
+builds on the Poco; the evidence and exact limits are documented below.
 
 **An Android Mac VM with an optional remote Xcode build-server mode.** MacDroid lets you use the guest interactively on the phone as a Mac VM, or control build jobs from your Mac over USB/wireless ADB or authenticated HTTPS over LAN/private VPN.
 
-The repository includes the interactive guest launch flow, ADB-facing CLI, project transfer, build-job queue, log and artifact retrieval, Android service integration, and an isolated end-to-end simulation. Both use cases share the Android-hosted guest. A local workspace MCP sidecar adds file and shell control over ADB without a tunnel. On the Poco, Xcode 27.3 and the SDKs report correctly, but a real iOS project build currently aborts in Xcode project discovery before source compilation. See the [real-project run](docs/development/real-project-workflow.md).
+The repository includes the interactive guest launch flow, ADB-facing CLI, project transfer, build-job queue, log and artifact retrieval, Android service integration, and an isolated end-to-end simulation. Both use cases share the Android-hosted guest. A local workspace MCP sidecar provides file and shell control over ADB without a tunnel. On the Poco, Xcode 27.3 built a real user-owned iOS project and a real macOS project, and the returned products and result bundles were checked. See the [real-project run](docs/development/real-project-workflow.md).
 
 ## Local MCP
 
@@ -27,7 +28,7 @@ builds still need an end-to-end check on the mounted share.
 
 Automatic XcodeServer setup also installs the matching Metal compiler when needed. See [automatic Metal setup](docs/development/automatic-metal-setup.md) for supported builds, storage requirements and recovery.
 
-The full-access guest MCP runs as uid 0 through the MacDroid loader and is reachable over authenticated ADB or paired HTTPS. See [guest MCP access](docs/development/privileged-mcp.md) for control and runtime limits.
+The full-access guest MCP starts as uid 0 through the MacDroid loader. On the Poco, version 1.0.1 reported `mcp=ready` and its authenticated `id` command returned uid 0. Start it with `mcp-start` when needed; long-running persistence still needs more observation. See [guest MCP access](docs/development/privileged-mcp.md) for control and runtime limits.
 
 Choose the mode in the app before using it. Mac VM is the default and keeps the interactive guest experience available. Selecting XcodeServer enables real remote build requests from the authorized ADB shell; the CLI status command reports the active mode. Demo jobs remain available for workflow simulation. Both modes use the same guest, so XcodeServer adds remote build control without replacing the regular Mac VM experience. Its build worker already runs without the interactive panel and excludes simulator SDK destinations; the profile report describes the current trimming and storage footprint.
 
@@ -60,7 +61,9 @@ The home screen shows live firmware download/install progress and offers a confi
 | Job handling | Isolated job workspace, queued workers, output collection, and failure handling |
 | Workflow simulation | Full local fixture path exercises the client-to-job lifecycle without Apple tools |
 | Android target | Galaxy S21 firmware and guest files installed; user confirms the Mac guest now runs on-device |
-| Real Xcode 27 execution | On the Poco, Xcode 27.3 (27C47) listed the macOS and iOS 27.3 SDKs. Apple Clang compiled and ran a macOS arm64 executable. Full project builds are still under validation. |
+| Real Xcode 27 execution | Xcode 27.3 (27C47) on the Poco built a user-owned generic iOS Release project (Swift and asset catalog) and a macOS Release project for arm64 and x86_64, including Quick Look extensions. Both were unsigned and returned with result bundles. |
+| iOS 27 SDK build path | The real iOS project build used the iOS 27.3 SDK and succeeded without simulator destinations. This validates the build-side path for projects targeting the upcoming SDK requirement. |
+| App Store distribution | Build compatibility is demonstrated; Apple signing, provisioning, signed archive export, IPA upload, and App Review acceptance have not been verified. See [release readiness](docs/development/release.md). |
 
 MacDroid brings together a regular interactive Mac VM and an optional remote XcodeServer path. Later work can refine guest startup, unattended operation, resource use, signing, exports, and artifact delivery.
 
@@ -154,7 +157,7 @@ Run the workflow simulation with JDK 17, Python 3.9 or later, and `tar`:
 bash tests/test.sh
 ```
 
-For a connected phone, `tools/android/device-preflight.sh` reports the current app/provider and storage state without installing anything. `tools/android/build-preflight.sh` verifies the external Android/JDK inputs without packaging. The 1.0.0 packages were authorized while the full Xcode project build remains pending.
+For a connected phone, `tools/android/device-preflight.sh` reports the current app/provider and storage state without installing anything. `tools/android/build-preflight.sh` verifies the external Android/JDK inputs without packaging. Release 1.0.1 records real Xcode 27.3 project builds on the Poco; its APK and AAB are Android-signed with the existing MacDroid release key.
 
 The test uses a local ADB/Binder fixture and Java job engine. It covers project upload, SDK and scheme discovery, build/archive/export requests, streamed logs, downloads, failed jobs, cancellation, queue progression, and separation from the real workspace. It does not launch Apple tools or produce a real Xcode build or valid IPA. The recorded fixture transcript is in [simulation evidence](docs/testing/evidence/simulation.log).
 

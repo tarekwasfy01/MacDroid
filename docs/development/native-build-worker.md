@@ -1,9 +1,10 @@
 # Native Mac build worker
 
-The Poco scratch worker currently cannot start its FSEvents stream. Direct
-SwiftUI, Objective-C and asset compilation worked in the last Poco test, but
-full xcodebuild failed. A separate native Mac can run the real Xcode build
-system while the Android guest remains available for diagnostics and control.
+The Android-hosted Poco worker has now completed real Xcode 27.3 builds of a
+user-owned iOS project and a macOS project. See the [Poco build report](../testing/evidence/poco-real-projects-2026-12-26.md).
+The native Mac and GitHub-hosted workers below remain useful alternate paths
+for larger or repeatable builds; both return unsigned products unless a
+separate signing workflow is configured.
 
 ## SSH worker
 
@@ -78,4 +79,5 @@ repository. Run the reusable workflow from the private project repository
 instead. Signing and IPA export are not configured.
 
 The [verified native smoke run](../testing/evidence/github-xcode-27-3.md)
-passed on Xcode 27.3 for both platforms. Local Poco builds remain unresolved.
+passed on Xcode 27.3 for both platforms. Real Poco project builds also passed;
+signed distribution exports and App Store upload remain unverified.

@@ -451,7 +451,7 @@ public class HomeActivity extends Activity {
                 Toast.makeText(this,"License notice is unavailable",Toast.LENGTH_LONG).show();
             }
         });
-        line("MacDroid - XcodeServer 1.0.0\nGPL-3.0-or-later",12,GRAY,28);
+        line("MacDroid - XcodeServer "+AppInfo.currentVersion(this)+"\nGPL-3.0-or-later",12,GRAY,28);
         progressHandler.removeCallbacks(progressPoll);
         progressHandler.post(progressPoll);
         ReleaseChecker.check(this,false,this::showReleaseResult);
