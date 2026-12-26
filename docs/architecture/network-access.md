@@ -2,7 +2,7 @@
 
 ## Current state
 
-MacDroid includes an opt-in TLS server on port `8765` and a Mac CLI transport for build and guest control. The app's **Network access** control starts and stops the listener and shows LAN/VPN URLs, a random bearer token, and the SHA-256 certificate pin. ADB remains the recovery path to start or stop the listener when the network is unavailable. The API reuses the app's existing build provider and job engine. The current source still needs live regression testing on the Galaxy S21 before it is considered production-ready.
+MacDroid includes an opt-in TLS server on port `8765` and a Mac CLI transport for build and guest control. The app's **Network access** control starts and stops the listener and shows LAN/VPN URLs, a random bearer token, and the SHA-256 certificate pin. ADB remains the recovery path to start or stop the listener when the network is unavailable. The API reuses the app's existing build provider and job engine. On the Poco, HTTPS status, project upload, and terminal control were exercised on 2026-12-26. The installed test APK did not expose the `/mcp` route and returned HTTP 404. See the [real-project run](../testing/evidence/poco-real-xcode-build-2026-12-26.md). This is a tested transport result, not evidence that an Xcode build completed.
 
 ## Intended remote transport
 
