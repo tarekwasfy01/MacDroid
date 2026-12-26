@@ -33,9 +33,16 @@ extensions. Review the source directory before transfer.
 
 The manually triggered **Native Xcode 27 smoke** workflow checks the runner's
 installed Xcode and Metal toolchain, then builds the iOS and macOS fixtures.
-The selected image may not contain Xcode 27. In that case the job fails
+The workflow selects the official `xcode-27` ARM64 image and defaults to
+Xcode 27.3. The [image inventory](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)
+lists 27.3 (27C47), 27.2 and earlier versions. The [GA announcement](https://github.com/actions/runner-images/issues/15397)
+documents the runner label. If the requested version is absent, the job fails
 explicitly and lists available versions. No workflow runs automatically on
 push. A suitable self-hosted Apple-silicon Mac can use the SSH worker.
+
+Start the smoke test with `gh workflow run native-xcode-smoke.yml -f xcode_version=27.3`.
+Only the checked-in public smoke fixture is built. No private project or signing
+credentials are required. The job uploads unsigned results and logs.
 
 ## Verification
 

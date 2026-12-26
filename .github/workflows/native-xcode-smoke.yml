@@ -9,18 +9,24 @@ on:
         description: Download the official Metal toolchain if missing
         type: boolean
         default: false
+      xcode_version:
+        description: Exact Xcode version required on the runner
+        type: string
+        default: '27.3'
 
 permissions:
   contents: read
 
 jobs:
   smoke:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Find Xcode 27
         shell: bash
+        env:
+          REQUIRED_XCODE: ${{ inputs.xcode_version }}
         run: |
           set -euo pipefail
           found=""
@@ -28,7 +34,7 @@ jobs:
             developer="$app/Contents/Developer"
             [ -x "$developer/usr/bin/xcodebuild" ] || continue
             version=$(DEVELOPER_DIR="$developer" /usr/bin/xcodebuild -version | head -1 || true)
-            if [[ "$version" =~ ^Xcode\ 27([.]|$) ]]; then
+            if [[ "$version" == "Xcode $REQUIRED_XCODE" && "$REQUIRED_XCODE" == 27.* ]]; then
               found="$developer"
               break
             fi
