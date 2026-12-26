@@ -22,7 +22,9 @@ On the Mac that owns the project:
 
 1. In System Settings, open **General → Sharing → File Sharing**.
 2. Share a dedicated project folder and grant a dedicated account the access
-   it needs. Read-only access is enough for the project source.
+   it needs. Xcode only needs to read the project source; create a
+   `MacDroidResults` subfolder with write access for result bundles and
+   archives, or use a separate writable results share.
 3. Keep the share on the private LAN or an owner-managed VPN. Do not forward
    SMB port 445 from a router or expose it to the public internet.
 4. Find the host Mac's private IP address. Use that address in the SMB URL if
@@ -147,7 +149,8 @@ app does not poll a Git repository, react to GitHub events, or run scheduled
 jobs by itself. A future always-on GitHub Actions-compatible worker would need
 separate trigger, credential, concurrency, and job-history support.
 
-The SMB path currently runs one build/archive command per workflow. Scheme
+The SMB path currently runs one build/archive command per workflow with a
+30-minute command limit. Scheme
 discovery and arbitrary pre/post steps are available through the CLI/MCP
 command path but are not part of this JSON schema. The upload path uses the
 MacDroid queue, where jobs are serialized by the guest build engine.
