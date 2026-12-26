@@ -45,6 +45,7 @@ find classes -name '*.class' > dex.txt
 ls app/libs/runtime/*.jar >> dex.txt
 java -cp "$bt/lib/d8.jar" com.android.tools.r8.D8 --lib "$jar" --min-api 26 --output dex @dex.txt
 unzip -qo ../base.apk 'assets/*' 'lib/*'
+bash "$src/prepare-experimental-kernel.sh"
 cp -R app/assets/. assets/
 zip -qr app.apk assets lib
 zip -qj app.apk dex/classes.dex

@@ -22,6 +22,10 @@ For an explicitly requested private S21 test, `tools/android/build-test-apk.sh` 
 
 The iDroid v0.11.0 source archive is supplied locally using `UPSTREAM_ARCHIVE`; see [upstream source instructions](../../upstream/iDroid/README.md). Never commit the archive, signing keys, Apple software, or generated packages.
 
+An optional [experimental FSEvents kernel](experimental-kernel.md) can be
+selected with a checksum-pinned public iDroid beta APK. It remains unverified
+on the Poco and does not change the default runtime.
+
 ## Android integration checks
 
 The target device is the Galaxy S21. Start with the read-only [device test checklist](device-test.md) and `tools/android/device-preflight.sh`. Connect through USB debugging or paired wireless debugging, install the app built from this checkout, and choose **Mac VM** or **XcodeServer** in the home screen. Verify that real provider requests are gated until XcodeServer is selected, while status checks and demo jobs remain available in either mode. Then verify caller authorization, UI status, and CLI `status`, `server-profile`, `probe`, and `sdks` output. The headless guest profile and its limits are described in [XcodeServer test profile](server-profile.md). Preserve device build logs with their date, OS build, model, and app revision so they can be compared over time.

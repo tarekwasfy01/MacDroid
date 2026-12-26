@@ -39,6 +39,7 @@ ls app/libs/runtime/*.jar >> dex.txt
 java -cp "$sdk_work/android-16/lib/d8.jar" com.android.tools.r8.D8 \
     --lib "$sdk_work/android-37.0/android.jar" --min-api 26 --output dex @dex.txt
 unzip -qo "$sdk_work/base.apk" 'assets/*' 'lib/*'
+bash "$repo_root/tools/android/prepare-experimental-kernel.sh"
 if [[ -d app/assets ]]; then cp -R app/assets/. assets/; fi
 zip -qr app.apk assets lib
 zip -qj app.apk dex/classes.dex
