@@ -1,5 +1,8 @@
 # MacDroid - XcodeServer
 
+[Version 1.0.0](docs/releases/1.0.0.md) is a source release. Android APK and AAB
+packages remain pending a successful full Xcode 27 project build on the phone.
+
 **An Android Mac VM with an optional remote Xcode build-server mode.** MacDroid lets you use the guest interactively on the phone as a Mac VM, or control build jobs from your Mac over USB/wireless ADB or authenticated HTTPS over LAN/private VPN.
 
 The repository includes the interactive guest launch flow, ADB-facing CLI, project transfer, build-job queue, log and artifact retrieval, Android service integration, and an isolated end-to-end simulation. Both use cases share the Android-hosted guest. A local workspace MCP sidecar adds file and shell control over ADB without a tunnel. On the Poco, Xcode 27.3 reports its version, but resource repair and a real project build still require verification.
@@ -142,7 +145,7 @@ MacDroid builds on the open-source Android guest project [tiann/iDroid v0.11.0](
 
 The Xcode guest and Apple SDKs are separate software governed by Apple's terms. Read the [release notes](docs/development/release.md) before creating distributable packages.
 
-The current [alpha candidate notes](docs/releases/1.0.0-alpha.1.md) describe the S21 test APK and known limitations. It is not a stable release or a claim that Xcode builds work.
+The [historical alpha notes](docs/releases/1.0.0-alpha.1.md) document the earlier S21 test APK and its limitations.
 
 ## Project structure
 
@@ -153,7 +156,6 @@ licenses/                            MacDroid and upstream license texts
 tests/                               Workflow fixtures and tests
 tools/android/                       Android preparation and packaging scripts
 tools/cli/                           Mac-side ADB client
-tools/macos/                         macOS app build script
 upstream/iDroid/                     Upstream references, retrieval, and notices
 ```
 
