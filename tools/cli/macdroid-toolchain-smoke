@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Tarek Wasfy
+"""Run independent, disposable Apple toolchain probes through the guest CLI."""
+import argparse
+import base64
+from pathlib import Path
+import subprocess
+import sys
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--serial", "-s")
+parser.add_argument("--server", help="Paired HTTPS origin; use the standard token and pin environment variables")
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[2]
+cli = [str(root / "tools/cli/macdroid")]
+if args.serial:
+    cli += ["-s", args.serial]
+if args.server:
+    cli += ["--server", args.server]
+
+sources = root / "fixtures/xcode/SmokeApp/Sources"
+files = {
+    "SmokeApp.swift": sources / "SmokeApp.swift",
+    "SmokeProbe.h": sources / "SmokeProbe.h",
+    "SmokeProbe.m": sources / "SmokeProbe.m",
+    "SmokeKernel.metal": sources / "SmokeKernel.metal",
+    "fsevents.c": root / "tools/guest-probes/fsevents.c",
+    "Contents.json": root / "fixtures/xcode/SmokeApp/Assets.xcassets/SmokeAccent.colorset/Contents.json",
+}
+script = ['set -u', 'd=$(mktemp -d) || exit 1', 'trap \'rm -rf "$d"\' EXIT',
+          'mkdir -p "$d/Assets.xcassets/SmokeAccent.colorset" "$d/assets"']
+for name, path in files.items():
+    destination = '$d/Assets.xcassets/SmokeAccent.colorset/Contents.json' if name == "Contents.json" else '$d/' + name
+    encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+    script.append(f'printf %s "{encoded}" | /usr/bin/base64 -D > "{destination}" || exit 1')
+script.append("""
+x=/Applications/Xcode.app/Contents/Developer
+t=$x/Toolchains/XcodeDefault.xctoolchain/usr/bin
+sdk=$x/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk
+macsdk=$x/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
+failed=0
+probe() {
+    label=$1
+    shift
+    echo "=== $label ==="
+    "$@"
+    rc=$?
+    echo "probe=$label exit=$rc"
+    if [ "$rc" -ne 0 ]; then failed=1; fi
+    return 0
+}
+probe xcode-version "$x/usr/bin/xcodebuild" -version
+probe objc "$t/clang" -target arm64-apple-ios17.0 -isysroot "$sdk" -c "$d/SmokeProbe.m" -o "$d/probe.o"
+probe swiftui "$t/swiftc" -parse-as-library -target arm64-apple-ios17.0 -sdk "$sdk" -import-objc-header "$d/SmokeProbe.h" "$d/SmokeApp.swift" "$d/probe.o" -o "$d/SmokeApp"
+if [ -f "$d/SmokeApp" ]; then /usr/bin/file "$d/SmokeApp"; fi
+probe metal "$t/metal" -target air64-apple-ios17.0 -isysroot "$sdk" -c "$d/SmokeKernel.metal" -o "$d/kernel.air"
+probe assets "$x/usr/bin/actool" "$d/Assets.xcassets" --compile "$d/assets" --platform iphoneos --minimum-deployment-target 17.0 --output-format human-readable-text
+probe fsevents-compile "$t/clang" -isysroot "$macsdk" "$d/fsevents.c" -framework CoreServices -framework CoreFoundation -o "$d/fsevents"
+if [ -x "$d/fsevents" ]; then probe fsevents "$d/fsevents"; fi
+echo 'Direct compiler probes only; no xcodebuild project build or signed artifact was produced.'
+exit "$failed"
+""")
+sys.exit(subprocess.call(cli + ["--timeout", "300", "exec", "\n".join(script)]))

@@ -68,3 +68,16 @@ after recovery. App data was retained. The restart cause is unknown.
 The source now includes a rapid-restart guard and a test for its time
 window. The guard was compiled and unit tested locally; it has not been
 verified on the device. No AAB or public release was produced.
+
+## Repeatable component smoke test
+
+Run `tools/cli/macdroid-toolchain-smoke --serial <adb-serial>` with the local
+MCP service started. A paired HTTPS origin can be supplied with `--server`
+using the existing token and certificate-pin environment variables. The test
+uses temporary guest files and reports each component separately.
+
+On the recovered Poco runtime, Objective-C and SwiftUI compilation/linking,
+asset catalog compilation and FSEvents probe compilation succeeded. The
+Metal compiler reported its missing toolchain and the FSEvents stream failed
+to start. The command returned nonzero. These are direct toolchain probes,
+not an Xcode project build. The full Xcode build remains blocked.
