@@ -50,3 +50,32 @@ the fseventsd executable and launch plist are present. The newer kernel's
 event delivery alone therefore does not establish a working Xcode service
 context. Use `tools/cli/macdroid-fsevents-check` to test the worker and
 `tools/cli/macdroid-toolchain-smoke` for independent compiler checks.
+
+## Build the upstream kernel locally
+
+The native build script pins the full iDroid revision and requires a clean
+checkout, Android NDK r29, CMake and Ninja. It builds an Android ARM64
+executable without creating an APK or changing the installed guest.
+
+```sh
+export IDROID_SOURCE=/path/to/clean/iDroid
+git -C "$IDROID_SOURCE" checkout 231025678613d2036131341c8e0edf9a8f3a19c0
+export ANDROID_NDK=/path/to/android-ndk-r29
+tools/android/build-idroid-kernel.sh
+# Optional isolated native FSEvents tests on an authorized Android device
+tools/android/build-idroid-kernel.sh --test-device DEVICE_SERIAL
+```
+
+The output defaults to `build/idroid-kernel`. It includes the executable,
+revision, SHA-256 and upstream license notices. Set
+`MACDROID_LOCAL_KERNEL_DIR` to that directory to select it in the existing
+experimental packaging hook. The default kernel is unchanged.
+
+The locally compiled upstream FSEvents tests passed on the Poco, including
+30,000 events under concurrent writers. This checks the native event queue in
+an Android shell process. It does not verify macOS boot, launchd connectivity,
+or Xcode. The pinned revision is the same source revision as the previously
+tested beta kernel, which caused guest restart loops. Do not select it for
+the default installation until a compatible guest boot and genuine Xcode
+build have been verified. MacDroid APK/AAB packaging remains gated on a
+genuine target-device Xcode build.
