@@ -81,3 +81,25 @@ asset catalog compilation and FSEvents probe compilation succeeded. The
 Metal compiler reported its missing toolchain and the FSEvents stream failed
 to start. The command returned nonzero. These are direct toolchain probes,
 not an Xcode project build. The full Xcode build remains blocked.
+
+## Device and worker boundary
+
+`tools/cli/macdroid-fsevents-check -s DEVICE_SERIAL` runs the expanded
+probe in the isolated worker. On the Poco, opening `/dev/fsevents` and
+cloning a watcher succeeded, and the current event ID was zero. CoreServices
+created streams but could not start them, with or without file events, on both
+`/tmp` and the workspace. The service query returned error 141.
+
+The pinned iDroid 0.11.0 source implements the device with a synthetic
+descriptor and an idle pipe, and reports zero for its current event ID.
+Upstream commit `3b16fdf` adds event delivery. The earlier beta kernel trial
+still failed and caused a full-guest restart loop. The original kernel remains
+the default. These observations identify limitations in the compatibility layer
+and worker service visibility. They do not prove which one causes the Xcode
+assertion. The guest's `com.apple.fseventsd` plist exists, but the scratch
+worker cannot query its launchd domain.
+
+A temporary process-local experiment suppressing the stream-start failure
+still produced an Xcode abort. It supplied no events and was discarded.
+A fix needs a working service context and event delivery, followed by real
+iOS and macOS builds.

@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Tarek Wasfy
+"""Check FSEvents in the isolated MacDroid worker without changing system services."""
+import argparse
+import base64
+from pathlib import Path
+import subprocess
+import sys
+
+parser = argparse.ArgumentParser(description=__doc__)
+transport = parser.add_mutually_exclusive_group()
+transport.add_argument("-s", "--serial")
+transport.add_argument("--server", help="Paired HTTPS origin")
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[2]
+cli = [sys.executable, str(root / "tools/cli/macdroid")]
+if args.serial:
+    cli += ["-s", args.serial]
+if args.server:
+    cli += ["--server", args.server]
+source = base64.b64encode((root / "tools/guest-probes/fsevents.c").read_bytes()).decode()
+command = """
+set -eu
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+printf %s 'SOURCE' | /usr/bin/base64 -D > "$d/probe.c"
+x=/Applications/Xcode.app/Contents/Developer
+sdk=$x/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
+"$x/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang" -isysroot "$sdk" "$d/probe.c" -framework CoreServices -framework CoreFoundation -o "$d/probe"
+echo '=== Worker service visibility ==='
+launchctl print system/com.apple.fseventsd 2>&1 | head -5 || true
+echo '=== Device and stream probes ==='
+"$d/probe"
+""".replace("SOURCE", source)
+sys.exit(subprocess.call(cli + ["exec", command, "--timeout", "120"]))
