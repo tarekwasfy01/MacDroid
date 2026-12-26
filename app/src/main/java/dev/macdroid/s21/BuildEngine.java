@@ -287,6 +287,8 @@ final class BuildEngine {
             int result = p.waitFor();
             if (diagnostics.fsEventsFailed)
                 out.write("\nMacDroid: Xcode could not start its filesystem event stream in this worker.\n".getBytes(StandardCharsets.UTF_8));
+            if (diagnostics.aborted)
+                out.write("\nMacDroid: Xcode aborted in the guest worker. Check launchd and signing service availability with macdroid-service-check. The filesystem event warning alone does not establish the cause.\n".getBytes(StandardCharsets.UTF_8));
             if (diagnostics.metalMissing || diagnostics.metalCatalogFailed)
                 out.write("\nMacDroid: The matching Metal Toolchain is unavailable. Check Xcode component downloads and free storage.\n".getBytes(StandardCharsets.UTF_8));
             return task.cancelled ? 130 : diagnostics.aborted && result==0 ? 134 : result;
