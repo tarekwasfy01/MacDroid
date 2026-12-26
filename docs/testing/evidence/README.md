@@ -6,6 +6,8 @@ The [Galaxy S21 integration snapshot](s21-current-device.md) records the current
 
 The [Galaxy S21 wireless server smoke test](s21-network-smoke.md) records a live HTTPS, certificate-pin, authentication, and CLI status check from the Mac over the same Wi-Fi LAN.
 
+The [Poco real-project Xcode run](poco-real-xcode-build-2026-12-26.md) records a live iOS project transfer over ADB and HTTPS, MCP and terminal checks, and Xcode's abort before compilation.
+
 The [Galaxy S21 install storage observation](s21-install-storage-observation.md) records the incomplete firmware install attempt and the loss of wireless ADB before its final outcome could be confirmed.
 
 The [Samsung progress-status fix test](s21-progress-fix-test.md) records the updated test APK, the S21 status-recovery check, and the POCO handoff result.

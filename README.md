@@ -6,7 +6,7 @@ on the phone is still pending.
 
 **An Android Mac VM with an optional remote Xcode build-server mode.** MacDroid lets you use the guest interactively on the phone as a Mac VM, or control build jobs from your Mac over USB/wireless ADB or authenticated HTTPS over LAN/private VPN.
 
-The repository includes the interactive guest launch flow, ADB-facing CLI, project transfer, build-job queue, log and artifact retrieval, Android service integration, and an isolated end-to-end simulation. Both use cases share the Android-hosted guest. A local workspace MCP sidecar adds file and shell control over ADB without a tunnel. On the Poco, Xcode 27.3 reports its version, but resource repair and a real project build still require verification.
+The repository includes the interactive guest launch flow, ADB-facing CLI, project transfer, build-job queue, log and artifact retrieval, Android service integration, and an isolated end-to-end simulation. Both use cases share the Android-hosted guest. A local workspace MCP sidecar adds file and shell control over ADB without a tunnel. On the Poco, Xcode 27.3 and the SDKs report correctly, but a real iOS project build currently aborts in Xcode project discovery before source compilation. See the [real-project run](docs/development/real-project-workflow.md).
 
 ## Local MCP
 
@@ -14,9 +14,9 @@ Start **Local MCP server** in the app or run `tools/cli/macdroid -s DEVICE mcp-s
 Use `tools/cli/macdroid-mcp --serial DEVICE` as a local stdio MCP server.
 The authenticated loopback sidecar supports workspace operations and shell
 commands with the guest user's permissions. See [local MCP setup](docs/development/local-mcp.md).
-With both Android servers active, a paired HTTPS client can also use MCP
-without ADB. Run `macdroid exec 'id'` through either transport to check the
-guest command account.
+The current source also exposes MCP through the paired HTTPS server. The Poco's
+installed test APK is older than that route and returned HTTP 404 in a live
+check. MCP over ADB is verified; network MCP needs the updated app installed.
 
 ## Choose how to use MacDroid
 
@@ -84,7 +84,8 @@ Select **XcodeServer** in MacDroid before real server commands.
 ./tools/cli/macdroid probe
 ./tools/cli/macdroid sdks
 
-JOB=$(./tools/cli/macdroid upload "/path/to/App.xcworkspace")
+JOB=$(./tools/cli/macdroid upload)
+# Finder opens so you can select the project source folder.
 ./tools/cli/macdroid schemes "$JOB"
 ./tools/cli/macdroid resolve "$JOB" --scheme App
 ./tools/cli/macdroid build "$JOB" --scheme App --sdk iphoneos --deployment 17.0
@@ -95,6 +96,16 @@ JOB=$(./tools/cli/macdroid upload "/path/to/App.xcworkspace")
 ./tools/cli/macdroid download "$JOB"
 ./tools/cli/macdroid clean "$JOB"
 ```
+
+Select a folder containing one `.xcworkspace` or `.xcodeproj`. If it contains
+several Xcode projects, the CLI asks which one to upload. Build caches such as
+`DerivedData`, `.build`, and `build-*` folders are skipped. To use the paired
+network connection instead of ADB, add `--server "$MACDROID_SERVER"` and keep
+the pairing token and certificate pin in local environment variables.
+
+See the [real-project workflow](docs/development/real-project-workflow.md) for
+the complete ADB, HTTPS, MCP, and terminal paths and their current device
+verification status.
 
 Use `cancel-all` to stop all active jobs. `clean JOB` deletes one job's uploaded project, derived data, archives, and exported artifacts. `clean-all` removes all stored job data when no build is active, reclaiming guest storage without touching macOS or Xcode files.
 
