@@ -63,16 +63,20 @@ public class HomeActivity extends Activity {
     }
 
     private void retryDownloadedXip() {
+        runXcodeSetupAction("xcode-expand-local","Expanding the downloaded XIP on this device. Keep MacDroid open…");
+    }
+
+    private void runXcodeSetupAction(String action,String detail) {
         android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
         progress.setIndeterminate(true);
         progress.setCancelable(false);
-        progress.setMessage("Expanding the downloaded XIP on this device. Keep MacDroid open…");
+        progress.setMessage(detail);
         progress.show();
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         new Thread(() -> {
             java.io.ByteArrayOutputStream result=new java.io.ByteArrayOutputStream();
             int code=1;
-            try { code=BuildProvider.executeNetwork(new org.json.JSONObject().put("action","xcode-expand-local"),result); }
+            try { code=BuildProvider.executeNetwork(new org.json.JSONObject().put("action",action),result); }
             catch (Exception error) { try { result.write(String.valueOf(error.getMessage()).getBytes("UTF-8")); } catch (Exception ignored) { } }
             final int status=code;
             final String message=result.toString();
@@ -82,8 +86,8 @@ public class HomeActivity extends Activity {
                 java.util.regex.Matcher match=java.util.regex.Pattern.compile("terminalSession=([a-f0-9]{32})").matcher(message);
                 if (status==0 && match.find()) startActivity(new Intent(this,GuestTerminalActivity.class)
                         .putExtra("terminalSession",match.group(1)));
-                else new android.app.AlertDialog.Builder(this).setTitle("XIP expansion failed")
-                        .setMessage(message.isEmpty() ? "Could not expand the XIP." : message)
+                else new android.app.AlertDialog.Builder(this).setTitle("Xcode setup failed")
+                        .setMessage(message.isEmpty() ? "Could not start Xcode setup." : message)
                         .setPositiveButton("Close",null).show();
             });
         },"MacDroid local XIP expansion").start();
@@ -341,6 +345,8 @@ public class HomeActivity extends Activity {
                          : "XcodeServer mode is selected. MacDroid can fetch the official XIP and guide Apple's sign-in in its guest terminal.")
                 : "Use server-start from your Mac to select XcodeServer and start headless remote builds, or choose it here.",15,GRAY,8);
         button("Set up Xcode 27.3",false,v -> showXcodeSetup());
+        if (xcode) button("Complete Xcode setup",false,v ->
+                runXcodeSetupAction("xcode-complete-setup","Preparing Xcode in the guest…"));
         button("Import an existing Xcode XIP",false,v -> {
             chooseXipOnDevice();
         });

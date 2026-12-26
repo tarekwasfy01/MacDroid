@@ -30,6 +30,10 @@ mkdir classes hidden dex gen
 javac --release 8 -cp "$sdk_work/android-37.0/android.jar" -d hidden $(find app/hidden-api -name '*.java')
 javac --release 8 -cp "$sdk_work/android-37.0/android.jar:hidden:app/libs/runtime/*" \
     -d classes $(find app/src gen -name '*.java')
+if [[ "${MACDROID_COMPILE_ONLY:-0}" == 1 ]]; then
+    echo 'Android sources compiled. Packaging skipped.'
+    exit 0
+fi
 find classes -name '*.class' > dex.txt
 ls app/libs/runtime/*.jar >> dex.txt
 java -cp "$sdk_work/android-16/lib/d8.jar" com.android.tools.r8.D8 \

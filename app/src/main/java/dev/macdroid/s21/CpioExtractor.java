@@ -10,6 +10,16 @@ import java.util.*;
 
 /** Extracts a CPIO stream while postponing links and directory permissions. */
 final class CpioExtractor {
+    private static final byte[] CANARY="NULLcanary".getBytes(StandardCharsets.US_ASCII);
+
+    private static boolean isCanary(byte[] head,int length) {
+        if (length<CANARY.length) return false;
+        for (int i=0;i<length;i++) {
+            if (head[i]!=(i<CANARY.length ? CANARY[i] : 0)) return false;
+        }
+        return true;
+    }
+
     interface Visitor { void visit(String name,long ino,long size,boolean canary) throws Exception; }
 
     /** Scan Xcode's sorted CPIO. Some entries contain a NULLcanary in place of
@@ -38,11 +48,7 @@ final class CpioExtractor {
             if (path.equals("TRAILER!!!")) return;
             if ((mode & 0170000)==0100000 && size>0) {
                 byte[] head=new byte[(int)Math.min(size,64)]; in.readFully(head);
-                byte[] marker="NULLcanary".getBytes(StandardCharsets.US_ASCII);
-                boolean canary=head.length>=marker.length;
-                for (int i=0;canary && i<head.length;i++)
-                    if (head[i]!=(i<marker.length ? marker[i] : 0)) canary=false;
-                visitor.visit(path,ino,size,canary);
+                visitor.visit(path,ino,size,isCanary(head,head.length));
                 skip(in,size-head.length);
             } else skip(in,size);
             if (aligned) skip(in,(4-(size&3))&3);
@@ -59,7 +65,10 @@ final class CpioExtractor {
         List<Entry> dirs=new ArrayList<>(), symlinks=new ArrayList<>();
         Map<String,File> hardSources=new HashMap<>();
         Map<String,List<Entry>> hardPending=new HashMap<>();
+        Map<String,File> carriers=new HashMap<>();
+        Map<String,List<Entry>> placeholders=new HashMap<>();
         byte[] buffer=new byte[65536];
+        byte[] head=new byte[64];
         long total=0;
         while (true) {
             String magic=ascii(in,6);
@@ -105,21 +114,40 @@ final class CpioExtractor {
                     hardPending.computeIfAbsent(key,k -> new ArrayList<>()).add(new Entry(file,(int)mode,null));
                 } else {
                     if (file.exists() || !file.createNewFile()) throw new IOException("Duplicate CPIO file");
-                    try (OutputStream out=new BufferedOutputStream(new FileOutputStream(file),65536)) {
-                        long left=size;
-                        while (left>0) {
-                            int n=in.read(buffer,0,(int)Math.min(buffer.length,left));
-                            if (n<0) throw new EOFException();
-                            out.write(buffer,0,n); left-=n;
+                    int prefix=(int)Math.min(size,head.length);
+                    in.readFully(head,0,prefix);
+                    String payloadKey=ino+":"+size;
+                    if (isCanary(head,prefix)) {
+                        placeholders.computeIfAbsent(payloadKey,k -> new ArrayList<>())
+                                .add(new Entry(file,(int)mode,null));
+                        skip(in,size-prefix);
+                    } else {
+                        try (OutputStream out=new BufferedOutputStream(new FileOutputStream(file),65536)) {
+                            out.write(head,0,prefix);
+                            long left=size-prefix;
+                            while (left>0) {
+                                int n=in.read(buffer,0,(int)Math.min(buffer.length,left));
+                                if (n<0) throw new EOFException();
+                                out.write(buffer,0,n); left-=n;
+                            }
                         }
+                        Os.chmod(file.getAbsolutePath(),(int)mode & 0777);
+                        if (links>1) hardSources.put(key,file);
+                        if (size>0) carriers.putIfAbsent(payloadKey,file);
                     }
-                    Os.chmod(file.getAbsolutePath(),(int)mode & 0777);
-                    if (links>1) hardSources.put(key,file);
                     total+=size;
                     if (total>64L*1024*1024*1024) throw new IOException("CPIO exceeds size limit");
                 }
             } else throw new IOException("Unsupported CPIO entry type");
             if (aligned) skip(in,(4-(size&3))&3);
+        }
+        for (Map.Entry<String,List<Entry>> group:placeholders.entrySet()) {
+            File sourceFile=carriers.get(group.getKey());
+            if (sourceFile==null) throw new IOException("Missing data for XIP CPIO entry");
+            for (Entry entry:group.getValue()) {
+                Files.copy(sourceFile.toPath(),entry.file.toPath(),StandardCopyOption.REPLACE_EXISTING);
+                Os.chmod(entry.file.getAbsolutePath(),entry.mode & 0777);
+            }
         }
         for (Map.Entry<String,List<Entry>> group:hardPending.entrySet()) {
             File original=hardSources.get(group.getKey());

@@ -555,6 +555,38 @@ final class BuildEngine {
         } finally { if (!complete) destination.delete(); }
     }
 
+    static String xcodeFirstLaunchCommand() {
+        return "setup_xcode() { "+
+                "/usr/bin/xcode-select --switch /Applications/Xcode.app/Contents/Developer || return 1; "+
+                "/usr/bin/xcodebuild -license accept || return 1; "+
+                "if /usr/bin/xcodebuild -runFirstLaunch; then "+
+                "/usr/bin/xcodebuild -showsdks; return $?; fi; "+
+                "pkg=/Applications/Xcode.app/Contents/Resources/Packages/XcodeSystemResources.pkg; "+
+                "dest=/Library/Developer/PrivateFrameworks; "+
+                "test -f \"$pkg\" || return 1; "+
+                "echo 'Preparing bundled Xcode frameworks in the guest…'; "+
+                "(work=$(/usr/bin/mktemp -d) || exit 1; "+
+                "trap '/bin/chmod -R u+w \"$work\" 2>/dev/null; /bin/rm -rf \"$work\"' EXIT; "+
+                "/usr/sbin/pkgutil --expand-full \"$pkg\" \"$work/expanded\" || exit 1; "+
+                "src=\"$work/expanded/Payload/Library/Developer/PrivateFrameworks\"; "+
+                "test -d \"$src/CoreSimulator.framework\" && /bin/mkdir -p \"$dest\" || exit 1; "+
+                "for framework in \"$src/\"*.framework; do "+
+                "test -d \"$framework\" || continue; name=${framework##*/}; "+
+                "if [ ! -e \"$dest/$name\" ] && [ ! -L \"$dest/$name\" ]; then "+
+                "/bin/mv \"$framework\" \"$dest/$name\" || exit 1; fi; done) || return 1; "+
+                "test -x \"$dest/CoreSimulator.framework/Versions/A/CoreSimulator\" || return 1; "+
+                "/usr/bin/xcodebuild -showsdks || return 1; "+
+                "echo 'Xcode SDKs detected. Run a project build to verify the guest toolchain.'; }; setup_xcode";
+    }
+
+    synchronized String completeXcodeSetup() throws Exception {
+        if (demo || !xcodebuildFile().isFile()) throw new IOException("Xcode.app missing");
+        TerminalSession active=terminals.get(installTerminalId);
+        if (active!=null && active.process.isAlive()) return installTerminalId;
+        installTerminalId=terminalStart(xcodeFirstLaunchCommand());
+        return installTerminalId;
+    }
+
     synchronized String installXip(String id,String expected) throws Exception {
         if (expected==null || !expected.matches("[a-f0-9]{64}")) throw new IOException("SHA-256 required");
         File archive=xipFile(id);
@@ -565,16 +597,7 @@ final class BuildEngine {
             throw new IOException("Xcode.app already exists; preserve or move it before importing");
         TerminalSession active=terminals.get(installTerminalId);
         if (active!=null && active.process.isAlive()) throw new IOException("An Xcode installation is already active");
-        String dir="/private/var/tmp/macdroid/imports/"+id+"-expanded";
-        String guestArchive="/private/var/tmp/macdroid/imports/"+id+".xip";
-        String command="/bin/stty -echo; /bin/mkdir -p '"+dir+"' && cd '"+dir+"' && "+
-                "/usr/bin/xip --expand '"+guestArchive+"' && "+
-                "test -x Xcode.app/Contents/Developer/usr/bin/xcodebuild && "+
-                "test ! -e /Applications/Xcode.app && /bin/mv Xcode.app /Applications/Xcode.app && "+
-                "/usr/bin/xcode-select --switch /Applications/Xcode.app/Contents/Developer && "+
-                "/usr/bin/xcodebuild -license accept && /usr/bin/xcodebuild -runFirstLaunch && "+
-                "/usr/bin/xcodebuild -version && echo 'Xcode import completed.'";
-        installTerminalId=terminalStart(command);
+        installTerminalId=XipExpander.installArchive(this,archive,id);
         return installTerminalId;
     }
 
@@ -598,8 +621,7 @@ final class BuildEngine {
                 "echo 'Expanding cached Apple XIP'; /bin/mkdir -p '"+downloadDir+"/expanded' && cd '"+downloadDir+"/expanded' && "+
                 "/usr/bin/xip --expand '"+archive+"' && test -x Xcode.app/Contents/Developer/usr/bin/xcodebuild && "+
                 "test ! -e /Applications/Xcode.app && /bin/mv Xcode.app /Applications/Xcode.app && "+
-                "/usr/bin/xcode-select --switch /Applications/Xcode.app/Contents/Developer && /usr/bin/xcodebuild -license accept && "+
-                "/usr/bin/xcodebuild -runFirstLaunch && /usr/bin/xcodebuild -version; exit $?; fi; "+
+                "(" + xcodeFirstLaunchCommand() + "); exit $?; fi; "+
                 "echo 'Direct Apple download requires authentication; trying Xcodes'; "+
                 "key=$(/usr/bin/curl -fsSI --max-time 15 https://appstoreconnect.apple.com/logout | "+
                 "/usr/bin/sed -n -E 's/^[Ll]ocation:.*[?&]widgetKey=([^&[:space:]]+).*/\\1/p' | /usr/bin/tr -d '\\r'); "+
@@ -609,11 +631,11 @@ final class BuildEngine {
                 "/bin/chmod 600 \"$cache_dir/apple-service-key.txt\"; "+
                 "export MACDROID_WIDGET_KEY=\"$key\"; "+
                 "if '"+XCODE_HELPER_GUEST_PATH+"' install '"+version+"' --directory /Applications --no-superuser --no-aria2; then "+
-                "/usr/bin/xcodebuild -runFirstLaunch; exit $?; fi; "+
+                "(" + xcodeFirstLaunchCommand() + "); exit $?; fi; "+
                 "if [ -n \"$FASTLANE_SESSION\" ]; then "+
                 "echo 'Trying configured Fastlane Apple session'; "+
                 "if '"+XCODE_HELPER_GUEST_PATH+"' install '"+version+"' --directory /Applications --no-superuser --no-aria2 --use-fastlane-auth; then "+
-                "/usr/bin/xcodebuild -runFirstLaunch; exit $?; fi; fi; "+
+                "(" + xcodeFirstLaunchCommand() + "); exit $?; fi; fi; "+
                 "echo 'Apple authentication failed. Use macdroid xcode-import with an official local XIP to install without guest sign-in.'; exit 1";
 
         installTerminalId=terminalStart(command);

@@ -165,7 +165,7 @@ public final class BuildProvider extends ContentProvider {
         boolean modeIndependent=Arrays.asList("status","server-status","server-start","server-stop",
                 "network-status","network-stop","network-info","guest-status","guest-start",
                 "guest-restart","guest-stop","guest-diagnostics","guest-gpu-enable",
-                "guest-network-check","xcode-tools","xcode-install","xcode-import","xcode-fetch","xcode-expand-local","xcode-repair-local","xcode-finalize-local","terminal-start",
+                "guest-network-check","xcode-tools","xcode-install","xcode-import","xcode-fetch","xcode-expand-local","xcode-repair-local","xcode-finalize-local","xcode-complete-setup","terminal-start",
                 "terminal-read","terminal-write","terminal-stop","mcp-start","mcp-stop","mcp-status","mcp-info","mcp-log").contains(action);
         if (!engine.demo && !modeIndependent && !serverMode()) {
             out.write("Select XcodeServer mode in MacDroid before starting remote jobs.\n".getBytes("UTF-8"));
@@ -187,6 +187,8 @@ public final class BuildProvider extends ContentProvider {
                 out.write(LocalMcpService.connection().getBytes("UTF-8")); return 0;
             case "mcp-log":
                 LocalMcpService.log(engine,out); return 0;
+            case "xcode-complete-setup":
+                out.write(("terminalSession="+engine.completeXcodeSetup()+"\n").getBytes("UTF-8")); return 0;
             case "xcode-fetch": {
                 if (engine.demo) throw new IOException("XIP download is unavailable in simulation");
                 String hash=engine.fetchXip(id,req.optString("url",""));

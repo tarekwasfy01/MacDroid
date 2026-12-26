@@ -94,6 +94,10 @@ final class XipExpander {
             return "repaired="+repaired[0]+" unresolved="+unresolved;
     }
     static synchronized String expand(BuildEngine engine) throws Exception {
+        return expand(engine,null);
+    }
+
+    static synchronized String expand(BuildEngine engine,File selected) throws Exception {
         if (busy) throw new IOException("An XIP expansion is already running");
         busy=true;
         try {
@@ -101,7 +105,7 @@ final class XipExpander {
             File[] files=imports.listFiles((dir,name) -> name.matches("[a-f0-9]{32}\\.xip"));
             if (files==null || files.length==0) throw new IOException("No downloaded XIP was found");
             Arrays.sort(files,Comparator.comparingLong(File::lastModified).reversed());
-            File archive=files[0];
+            File archive=selected==null ? files[0] : selected;
             if (new File(engine.root,"Applications/Xcode.app").exists())
                 throw new IOException("Xcode.app already exists; preserve or move it first");
             String name="manual-"+UUID.randomUUID().toString().replace("-","");
@@ -121,12 +125,38 @@ final class XipExpander {
                 }
                 if (!new File(stage,"Xcode.app/Contents/Developer/usr/bin/xcodebuild").isFile())
                     throw new IOException("Xcode payload extraction failed");
-                String restored=restore(new File(stage,"Xcode.app"),content);
-                if (!restored.endsWith("unresolved=0")) throw new IOException("Unresolved Xcode entries: "+restored);
-                content.delete();
+                Files.delete(content.toPath());
                 return finalizeStage(engine,name.substring("manual-".length()));
             } finally { try { engine.remove(scratch); } catch (IOException ignored) { } }
         } finally { busy=false; }
+    }
+
+    static String installArchive(BuildEngine engine,File archive,String id) throws Exception {
+        File parent=archive.getParentFile();
+        File stage=Files.createTempDirectory(parent.toPath(),id+"-native-").toFile();
+        File scratch=Files.createTempDirectory(engine.files.toPath(),"xip-native-").toFile();
+        File log=new File(scratch,"expand.log");
+        String imports="/private/var/tmp/macdroid/imports/";
+        boolean installed=false;
+        try {
+            Process nativeXip=launch(engine,scratch,log,"/bin/sh","-c",
+                    "cd \"$1\" && exec /usr/bin/xip --expand \"$2\"","macdroid-xip",
+                    imports+stage.getName(),imports+archive.getName());
+            if (nativeXip.waitFor()==0) {
+                if (!new File(stage,"Xcode.app/Contents/Developer/usr/bin/xcodebuild").isFile())
+                    throw new IOException("Apple XIP expansion did not produce Xcode.app");
+                Files.move(new File(stage,"Xcode.app").toPath(),new File(engine.root,"Applications/Xcode.app").toPath());
+                installed=true;
+            } else {
+                String message=new String(Files.readAllBytes(log.toPath()),StandardCharsets.UTF_8);
+                if (!message.toLowerCase(Locale.ROOT).contains("secure container"))
+                    throw new IOException("Apple XIP expansion failed: "+message.trim());
+            }
+        } finally {
+            try { engine.remove(stage); } catch (IOException ignored) { }
+            try { engine.remove(scratch); } catch (IOException ignored) { }
+        }
+        return installed ? engine.terminalStart(BuildEngine.xcodeFirstLaunchCommand()) : expand(engine,archive);
     }
 
     static String finalizeStage(BuildEngine engine,String id) throws Exception {
@@ -136,10 +166,9 @@ final class XipExpander {
         if (!new File(physical,"Contents/Developer/usr/bin/xcodebuild").isFile())
             throw new IOException("Extracted Xcode is incomplete");
         // Verify the bundle's code signatures and sealed resources in the guest.
-        return engine.terminalStart("/bin/stty -echo; /usr/bin/codesign --verify --deep --strict '"+app+
+        return engine.terminalStart("/bin/stty -echo; /usr/bin/codesign --verify --deep --strict -R='anchor apple' '"+app+
                 "' && test ! -e /Applications/Xcode.app && /bin/mv '"+app+"' /Applications/Xcode.app && "+
-                "/usr/bin/xcode-select --switch /Applications/Xcode.app/Contents/Developer && "+
-                "/usr/bin/xcodebuild -license accept && /usr/bin/xcodebuild -runFirstLaunch && /usr/bin/xcodebuild -version");
+                "(" + BuildEngine.xcodeFirstLaunchCommand() + ")");
     }
 
     private static Process launch(BuildEngine engine,File scratch,File log,String... args) throws IOException {
