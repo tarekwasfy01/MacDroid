@@ -112,8 +112,8 @@ if args.action=='open':
     sys.exit(sp.call(adb+['shell','am','start','-n','dev.macdroid.s21/dev.idroid.panel.HomeActivity']))
 if args.action=='server-start' and not args.server:
     # Android requires a foreground activity to display the guest desktop.
-    sp.run(adb+['shell','am','start','-n','dev.macdroid.s21/dev.idroid.panel.MainActivity',
-                '--activity-clear-top','--activity-single-top'],
+    sp.run(adb+['shell','am','start','-W','-n','dev.macdroid.s21/dev.idroid.panel.MainActivity',
+                '-f','0x14000000','--activity-single-top'],
            check=True,stdout=sp.DEVNULL)
 if args.action in ('network-start','network-stop') and args.server:
     parser.error('network-start and network-stop require ADB; start the HTTPS service over USB or wireless ADB')
