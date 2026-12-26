@@ -22,6 +22,8 @@ shutil.copy(repo_root/'app/assets/xcodes-patched-arm64.zip',app/'assets/xcodes-p
 shutil.copy(repo_root/'build/local-mcp/workspace-mcp-darwin-arm64',app/'assets/workspace-mcp-darwin-arm64')
 shutil.copy(repo_root/'build/guest-worker/guest-worker-darwin-arm64',app/'assets/guest-worker-darwin-arm64')
 shutil.copy(repo_root/'tools/guest-worker/install-metal.py',app/'assets/install-metal.py')
+shutil.copy(repo_root/'build/deps/7zip/7zz',app/'assets/7zz')
+shutil.copy(repo_root/'THIRD_PARTY_LICENSES/7zip-License.txt',app/'assets/third_party_licenses/7zip-License.txt')
 shutil.copy(repo_root/'upstream/local-workspace-mcp/LICENSE',app/'assets/third_party_licenses/local-workspace-mcp-MIT.txt')
 diagnostics = app/'assets/diagnostics'
 diagnostics.mkdir(parents=True,exist_ok=True)
@@ -72,7 +74,7 @@ adaptive.mkdir(exist_ok=True)
     <foreground android:drawable="@drawable/macdroid"/>
 </adaptive-icon>""")
 change(manifest,'@drawable/macdroid','@drawable/launcher_macdroid')
-for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java','GuestTerminalActivity.java','XipExpander.java','CpioExtractor.java','LocalMcpService.java','GuestRestartGuard.java','GuestDiagnostics.java','GuestBuildWorker.java']:
+for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java','GuestTerminalActivity.java','XipExpander.java','CpioExtractor.java','LocalMcpService.java','GuestRestartGuard.java','GuestDiagnostics.java','GuestBuildWorker.java','MetalAssets.java']:
     shutil.copy(authored/name,src)
 change(src/'Kernel.java', '''                    if (!unexpectedExit) {
                         ++generation;''', '''                    if (restart && !GuestRestartGuard.allow(android.os.SystemClock.elapsedRealtime())) {

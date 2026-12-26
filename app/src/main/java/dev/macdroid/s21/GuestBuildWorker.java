@@ -29,7 +29,7 @@ final class GuestBuildWorker {
     private static final Pattern DATA=Pattern.compile("\"data\":\"([A-Za-z0-9+/=]+)\"");
     private static final Pattern EXIT=Pattern.compile("\"exit\":(-?[0-9]+)");
 
-    static String prepare(BuildEngine engine,InputStream input,InputStream metalInstaller) throws Exception {
+    static String prepare(BuildEngine engine,InputStream input,InputStream metalInstaller,InputStream sevenZip) throws Exception {
         File root=engine.root;
         File dir=BuildEngine.safe(root,DIRECTORY.substring(1));
         Files.createDirectories(dir.toPath());
@@ -41,22 +41,27 @@ final class GuestBuildWorker {
             Files.move(temp,target,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
         } finally { Files.deleteIfExists(temp); }
         Files.copy(metalInstaller,new File(dir,"install-metal.py").toPath(),StandardCopyOption.REPLACE_EXISTING);
+        File zip=new File(dir,"7zz");
+        Files.copy(sevenZip,zip.toPath(),StandardCopyOption.REPLACE_EXISTING);
+        if (!zip.setExecutable(true,true)) throw new IOException("Cannot make 7zz executable");
         Path start=new File(dir,"start-worker.sh").toPath();
         String startup="#!/bin/sh\nset -eu\n"+
                 "d="+DIRECTORY+"\n"+
+                "if [ -x /Users/darwin/Library/Developer/Toolchains/Metal.xctoolchain/usr/metal/32023/bin/metal ]; then rm -f \"$d/metal-27C47.aar\" \"$d/metal-27C47.key\"; fi\n"+
+                "if [ -f \"$d/metal-27C47.key\" ] || ( [ ! -x /Users/darwin/Library/Developer/Toolchains/Metal.xctoolchain/usr/metal/32023/bin/metal ] && ! /usr/bin/xcrun -sdk macosx metal -v >/dev/null 2>&1 ); then\n"+
+                "  if [ -f \"$d/metal-27C47.aar\" ] && [ -f \"$d/metal-27C47.key\" ]; then\n"+
+                "    if ! /usr/bin/python3 \"$d/install-metal.py\" --aea \"$d/metal-27C47.aar\" --key \"$d/metal-27C47.key\" --7zz \"$d/7zz\" > \"$d/metal-setup.log\" 2>&1; then\n"+
+                "      echo 'Metal installation failed; see metal-setup.log' >&2; exit 1; fi\n"+
+                "    rm -f \"$d/metal-27C47.aar\" \"$d/metal-27C47.key\"\n"+
+                "  else\n"+
+                "    if ! /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -downloadComponent metalToolchain > \"$d/metal-setup.log\" 2>&1; then\n"+
+                "      echo 'Metal component download failed; see metal-setup.log' >&2; exit 1; fi\n"+
+                "  fi\n"+
+                "fi\n"+
                 "if [ -f \"$d/token\" ] && [ -f \"$d/endpoint\" ]; then\n"+
                 "  if /usr/bin/python3 -c 'import pathlib,urllib.request,json; d=pathlib.Path(\""+DIRECTORY+"\"); p=int((d/\"endpoint\").read_text()); t=(d/\"token\").read_text().strip(); r=urllib.request.Request(\"http://127.0.0.1:%d/v1/status\"%p,headers={\"Authorization\":\"Bearer \"+t}); assert json.load(urllib.request.urlopen(r,timeout=5))[\"bootstrap_available\"]' >/dev/null 2>&1; then exit 0; fi\n"+
                 "fi\n"+
                 "rm -f \"$d/token\" \"$d/endpoint\"\n"+
-                "if [ ! -f /Users/darwin/Library/Developer/Toolchains/Metal.xctoolchain/ToolchainInfo.plist ] && ! /usr/bin/xcrun -sdk macosx metal -v >/dev/null 2>&1; then\n"+
-                "  ( if [ -f \"$d/metalToolchain.dmg\" ] && [ -x \"$d/7zz\" ]; then\n"+
-                "      /usr/bin/python3 \"$d/install-metal.py\" --dmg \"$d/metalToolchain.dmg\" --7zz \"$d/7zz\";\n"+
-                "    else xb=/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild;\n"+
-                "      if [ -f \"$d/metalToolchain.dmg\" ]; then \"$xb\" -importComponent metalToolchain -importPath \"$d/metalToolchain.dmg\";\n"+
-                "      else \"$xb\" -downloadComponent metalToolchain; fi\n"+
-                "    fi\n"+
-                "  ) > \"$d/metal-setup.log\" 2>&1 &\n"+
-                "fi\n"+
                 "exec \"$d/worker\" -token-file \"$d/token\"\n";
         Files.write(start,startup.getBytes(StandardCharsets.UTF_8));
         File agents=BuildEngine.safe(root,"Users/darwin/Library/LaunchAgents");
@@ -83,7 +88,7 @@ final class GuestBuildWorker {
         try {
             Process p=new ProcessBuilder(engine.loader.getAbsolutePath(),"--root",root.getAbsolutePath(),
                     "--scratch",scratch.getAbsolutePath(),"--panel-port","0","/usr/sbin/chown",
-                    "501:20",DIRECTORY,DIRECTORY+"worker",DIRECTORY+"start-worker.sh",DIRECTORY+"install-metal.py",
+                    "501:20",DIRECTORY,DIRECTORY+"worker",DIRECTORY+"start-worker.sh",DIRECTORY+"install-metal.py",DIRECTORY+"7zz",
                     "/Users/darwin/Desktop/Start-MacDroid-Server.command","/Users/darwin/Library/LaunchAgents",
                     "/Users/darwin/Library/LaunchAgents/dev.macdroid.xcode-desktop-worker.plist")
                     .redirectErrorStream(true).redirectOutput(new File(scratch,"chown.log")).start();
@@ -141,16 +146,16 @@ final class GuestBuildWorker {
     static synchronized void ensureRunning(BuildEngine engine) throws Exception {
         File directory=new File(engine.root,DIRECTORY.substring(1));
         if (!new File(directory,"worker").isFile()) return;
-        if (workerReady(directory)) return;
+        if (workerReady(directory) && !new File(directory,"metal-27C47.key").isFile()) return;
         if (!MacDroidPanelControl.available()) BuildProvider.showGuestDesktop();
         long panelDeadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(120);
         while (!MacDroidPanelControl.available() && System.nanoTime()<panelDeadline) Thread.sleep(500);
         if (!MacDroidPanelControl.available())
             throw new IOException("The macOS desktop is unavailable. Start the guest and unlock its desktop.");
         MacDroidPanelControl.launchWorker(DIRECTORY+"start-worker.sh");
-        long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(90);
+        long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(1200);
         while (System.nanoTime()<deadline) {
-            if (workerReady(directory)) return;
+            if (workerReady(directory) && !new File(directory,"metal-27C47.key").isFile()) return;
             Thread.sleep(500);
         }
         throw new IOException("The macOS desktop could not start the worker. Check Terminal in the guest.");

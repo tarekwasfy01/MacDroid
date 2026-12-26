@@ -474,6 +474,17 @@ public class HomeActivity extends Activity {
         progress.setCancelable(false);
         progress.setMessage(action.equals("server-start") ? "Starting XcodeServer…" : "Stopping XcodeServer…");
         progress.show();
+        android.os.Handler progressHandler=new android.os.Handler(getMainLooper());
+        Runnable update=new Runnable() {
+            public void run() {
+                if (!progress.isShowing()) return;
+                long total=MetalAssets.total, downloaded=MetalAssets.downloaded;
+                if (total>0) progress.setMessage("Downloading Apple Metal toolchain… "+(downloaded*100/total)+"%");
+                else if (downloaded>0) progress.setMessage("Downloading Apple Metal toolchain…");
+                progressHandler.postDelayed(this,500);
+            }
+        };
+        progressHandler.post(update);
         new Thread(() -> {
             java.io.ByteArrayOutputStream result=new java.io.ByteArrayOutputStream();
             int code=1;

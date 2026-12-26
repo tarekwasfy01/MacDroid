@@ -4,6 +4,8 @@
 """Install the tested compiler subset from Apple's matching local Metal DMG."""
 import argparse
 import hashlib
+import lzma
+import struct
 import os
 from pathlib import Path
 import plistlib
@@ -51,12 +53,83 @@ def install(dmg, sevenzip, developer, destination):
         os.rename(toolchain, destination)
 
 
+def unpack_pbzx(source, output):
+    # Apple MobileAsset wraps a PBZX stream in an Apple Archive metadata record.
+    header = source.read(65536)
+    marker = next((i for i in range(len(header) - 8)
+                   if header[i:i+4] == b"DATB" and header[i+8:i+12] == b"pbzx"), -1)
+    if marker < 0:
+        raise ValueError("Metal archive has no PBZX payload")
+    remaining = struct.unpack_from("<I", header, marker + 4)[0]
+    import io
+    class Stream:
+        def __init__(self, initial, rest):
+            self.initial, self.rest = io.BytesIO(initial), rest
+        def read(self, n):
+            first = self.initial.read(n)
+            return first + self.rest.read(n - len(first)) if len(first) < n else first
+    stream = Stream(header[marker+12:], source)
+    if len(stream.read(8)) != 8:
+        raise ValueError("Truncated PBZX header")
+    remaining -= 12
+    while remaining:
+        block = stream.read(16)
+        if len(block) != 16:
+            raise ValueError("Truncated PBZX header")
+        _, length = struct.unpack(">QQ", block)
+        if length > 64 * 1024 * 1024 or length + 16 > remaining:
+            raise ValueError("Invalid PBZX chunk length")
+        data = stream.read(length)
+        if len(data) != length:
+            raise ValueError("Truncated PBZX chunk")
+        if data.startswith(b"\xfd7zXZ\x00"):
+            data = lzma.decompress(data)
+        output.write(data)
+        remaining -= length + 16
+
+
+def extract_archive(archive, key, directory):
+    decrypt = subprocess.Popen(
+        ["/usr/bin/aea", "decrypt", "-i", str(archive), "-key", str(key)],
+        stdout=subprocess.PIPE)
+    extract = subprocess.Popen(
+        ["/usr/bin/aa", "extract", "-d", str(directory)], stdin=subprocess.PIPE)
+    try:
+        unpack_pbzx(decrypt.stdout, extract.stdin)
+    finally:
+        decrypt.stdout.close()
+        extract.stdin.close()
+        extract_status = extract.wait()
+        decrypt_status = decrypt.wait()
+    if decrypt_status or extract_status:
+        raise RuntimeError("Apple archive decryption or extraction failed")
+    images = list(Path(directory).rglob("*.dmg"))
+    if len(images) != 1:
+        raise ValueError("Expected exactly one Metal disk image")
+    return images[0]
+
+
+def install_archive(archive, key, sevenzip, developer, destination):
+    with tempfile.TemporaryDirectory(dir=archive.parent) as temp:
+        image = extract_archive(archive, key, temp)
+        install(image, sevenzip, developer, destination)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dmg", required=True, type=Path)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--dmg", type=Path)
+    source.add_argument("--aea", type=Path)
+    parser.add_argument("--key", type=Path)
     parser.add_argument("--7zz", required=True, dest="sevenzip", type=Path)
     parser.add_argument("--xcode", type=Path, default=Path("/Applications/Xcode.app"))
     parser.add_argument("--destination", type=Path,
                         default=Path.home() / "Library/Developer/Toolchains/Metal.xctoolchain")
     args = parser.parse_args()
-    install(args.dmg.resolve(), args.sevenzip.resolve(), args.xcode, args.destination)
+    if args.aea:
+        if not args.key:
+            parser.error("--key is required with --aea")
+        install_archive(args.aea.resolve(), args.key.resolve(), args.sevenzip.resolve(),
+                        args.xcode, args.destination)
+    else:
+        install(args.dmg.resolve(), args.sevenzip.resolve(), args.xcode, args.destination)

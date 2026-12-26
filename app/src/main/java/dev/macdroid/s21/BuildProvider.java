@@ -47,8 +47,10 @@ public final class BuildProvider extends ContentProvider {
     }
     private String stageWorker() throws Exception {
         try (InputStream input=getContext().getAssets().open("guest-worker-darwin-arm64");
-             InputStream metal=getContext().getAssets().open("install-metal.py")) {
-            String result=GuestBuildWorker.prepare(real,input,metal);
+             InputStream metal=getContext().getAssets().open("install-metal.py");
+             InputStream zip=getContext().getAssets().open("7zz")) {
+            String result=GuestBuildWorker.prepare(real,input,metal,zip);
+            MetalAssets.prepare(real);
             GuestBuildWorker.ensureRunning(real);
             return result;
         }
@@ -379,8 +381,9 @@ public final class BuildProvider extends ContentProvider {
             case "guest-worker-prepare":
                 if (engine.demo) throw new IOException("Guest worker is unavailable in simulation");
                 try (InputStream input=getContext().getAssets().open("guest-worker-darwin-arm64");
-                     InputStream metal=getContext().getAssets().open("install-metal.py")) {
-                    out.write(GuestBuildWorker.prepare(engine,input,metal).getBytes("UTF-8"));
+                     InputStream metal=getContext().getAssets().open("install-metal.py");
+             InputStream zip=getContext().getAssets().open("7zz")) {
+                    out.write(GuestBuildWorker.prepare(engine,input,metal,zip).getBytes("UTF-8"));
                 }
                 return 0;
             case "fsevents-check":

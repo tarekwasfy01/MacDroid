@@ -25,6 +25,8 @@ builds still need an end-to-end check on the mounted share.
 | **Mac VM** | Open MacDroid on Android and start the Mac guest | Use the guest interactively with its on-device interface |
 | **XcodeServer** | Connect from your Mac with `tools/cli/macdroid` over ADB or the app's paired HTTPS server | Upload projects, request builds or archives, watch logs, cancel jobs, and retrieve results |
 
+Automatic XcodeServer setup also installs the matching Metal compiler when needed. See [automatic Metal setup](docs/development/automatic-metal-setup.md) for supported builds, storage requirements and recovery.
+
 Choose the mode in the app before using it. Mac VM is the default and keeps the interactive guest experience available. Selecting XcodeServer enables real remote build requests from the authorized ADB shell; the CLI status command reports the active mode. Demo jobs remain available for workflow simulation. Both modes use the same guest, so XcodeServer adds remote build control without replacing the regular Mac VM experience. Its build worker already runs without the interactive panel and excludes simulator SDK destinations; the profile report describes the current trimming and storage footprint.
 
 ## How it fits together
