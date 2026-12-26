@@ -5,6 +5,9 @@ repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 sdk_work="${SDK_WORK:?Set SDK_WORK to the external Android/JDK build workspace}"
 upstream_archive="${UPSTREAM_ARCHIVE:?Set UPSTREAM_ARCHIVE to the pinned iDroid v0.11.0 source archive}"
 key_dir="${KEY_DIR:?Set KEY_DIR to the existing private MacDroid signing-key directory}"
+version_code="${MACDROID_TEST_VERSION_CODE:-4}"
+version_name="${MACDROID_TEST_VERSION_NAME:-1.0.0-test}"
+[[ "$version_code" =~ ^[1-9][0-9]*$ ]] || { echo 'Invalid test version code' >&2; exit 2; }
 for path in "$sdk_work/android-16/aapt2" "$sdk_work/android-16/zipalign" \
             "$sdk_work/android-16/lib/d8.jar" "$sdk_work/android-16/lib/apksigner.jar" \
             "$sdk_work/android-37.0/android.jar" "$sdk_work/base.apk" \
@@ -26,7 +29,7 @@ mkdir classes hidden dex gen
 "$sdk_work/android-16/aapt2" compile --dir app/res -o res.zip
 "$sdk_work/android-16/aapt2" link --rename-manifest-package dev.macdroid.s21 -o app.apk \
     -I "$sdk_work/android-37.0/android.jar" --manifest app/AndroidManifest.xml --java gen \
-    --version-code 4 --version-name 1.0.0-test res.zip
+    --version-code "$version_code" --version-name "$version_name" res.zip
 javac --release 8 -cp "$sdk_work/android-37.0/android.jar" -d hidden $(find app/hidden-api -name '*.java')
 javac --release 8 -cp "$sdk_work/android-37.0/android.jar:hidden:app/libs/runtime/*" \
     -d classes $(find app/src gen -name '*.java')

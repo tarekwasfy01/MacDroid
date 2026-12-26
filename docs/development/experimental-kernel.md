@@ -25,7 +25,13 @@ notices for the selected kernel, including the upstream build instructions.
 
 The new kernel has the same documented root, scratch and panel flags used by
 MacDroid. Other kernel interfaces, GPU helpers and guest compatibility may
-differ. Live validation should first check guest boot and recovery, then
-`xcodebuild -list`, a real build and artifact retrieval. Preserve the
-existing guest data before changing the runtime. No candidate package or
-successful Xcode build is established by this source inspection.
+differ. A private Poco test with the candidate failed `xcodebuild -list` and
+the iOS smoke build with the same FSEvents abort. The full guest also entered
+a rapid restart loop. The test was stopped and the original 0.11.0 kernel
+restored through an in-place app update. The original guest reported running
+after recovery. The precise cause of the restart remains unknown.
+
+Keep the original kernel as the default. MacDroid now limits repeated rapid
+automatic guest restarts. A future candidate needs a separate boot and
+filesystem investigation before another build test. No successful Xcode
+build has been established.

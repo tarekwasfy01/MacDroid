@@ -51,8 +51,15 @@ adaptive.mkdir(exist_ok=True)
     <foreground android:drawable="@drawable/macdroid"/>
 </adaptive-icon>""")
 change(manifest,'@drawable/macdroid','@drawable/launcher_macdroid')
-for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java','GuestTerminalActivity.java','XipExpander.java','CpioExtractor.java','LocalMcpService.java']:
+for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java','GuestTerminalActivity.java','XipExpander.java','CpioExtractor.java','LocalMcpService.java','GuestRestartGuard.java']:
     shutil.copy(authored/name,src)
+change(src/'Kernel.java', '''                    if (!unexpectedExit) {
+                        ++generation;''', '''                    if (restart && !GuestRestartGuard.allow(android.os.SystemClock.elapsedRealtime())) {
+                        restart = false;
+                        Log.e(TAG, "Guest automatic restart stopped after repeated rapid restarts");
+                    }
+                    if (!unexpectedExit) {
+                        ++generation;''')
 shutil.copy(authored/'NetworkBuildService.java',src)
 shutil.copy(authored/'WorkflowService.java',src)
 shutil.copy(authored/'WorkflowActivity.java',src)

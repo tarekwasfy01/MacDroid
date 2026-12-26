@@ -55,3 +55,16 @@ The temporary export directory was removed. The guest had approximately
 For comparison, a genuine smoke build with Xcode 27.2 on the Intel host
 aborted with an unresolved Objective-C import in SymbolicationDT. This is a
 separate host compatibility issue and does not validate the Poco build.
+
+## Experimental kernel trial and recovery
+
+A private diagnostic update with the pinned beta kernel was installed in
+place on the Poco. Scheme discovery and the real iOS build still aborted
+with the filesystem event error (exit 134). Starting the full guest caused
+repeated automatic restarts. The guest was stopped, the original 0.11.0
+kernel restored with an in-place update, and the guest reported running
+after recovery. App data was retained. The restart cause is unknown.
+
+The source now includes a rapid-restart guard and a test for its time
+window. The guard was compiled and unit tested locally; it has not been
+verified on the device. No AAB or public release was produced.
