@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "ios-queued",
+  "source": {
+    "mode": "upload",
+    "root": "/Users/me/Projects/MyApp",
+    "project": "/Users/me/Projects/MyApp/MyApp.xcworkspace"
+  },
+  "scheme": "MyApp",
+  "sdk": "iphoneos",
+  "configuration": "Release",
+  "action": "build",
+  "deployment": "17.0",
+  "artifactDirectory": "./macdroid-artifacts"
+}

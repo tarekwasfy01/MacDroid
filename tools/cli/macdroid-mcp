@@ -76,7 +76,7 @@ def local_request(port, token, line, request):
 
 try:
     if args.server:
-        network_cli = cli + ["--server", args.server, "mcp-rpc"]
+        network_cli = cli + ["--server", args.server, "mcp-rpc", "--timeout", str(args.timeout_seconds)]
     else:
         info = subprocess.run(cli + ["mcp-info"], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True)
         fields = dict(line.split("=", 1) for line in info.stdout.splitlines() if "=" in line)

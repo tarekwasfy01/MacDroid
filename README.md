@@ -1,6 +1,6 @@
 # MacDroid - XcodeServer
 
-[Version 1.0.0](https://github.com/tarekwasfy01/MacDroid/releases/tag/v1.0.0)
+[Version 1.0.0](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/releases/tag/v1.0.0)
 includes signed Android APK and AAB downloads. A full Xcode 27 project build
 on the phone is still pending.
 

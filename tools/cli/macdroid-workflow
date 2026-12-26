@@ -12,6 +12,7 @@ import shlex
 import subprocess
 import sys
 import uuid
+from urllib.parse import urlsplit
 
 CLI = Path(__file__).with_name("macdroid")
 JOB_RE = re.compile(r"(?m)^([a-f0-9]{32})\s*$")
@@ -53,8 +54,16 @@ def load_workflow(path):
         if project.suffix.lower() not in (".xcodeproj", ".xcworkspace"):
             fail("project must be an .xcodeproj or .xcworkspace directory")
     elif mode == "mounted-smb":
-        if set(source) - {"mode", "guestProject", "shareMount"} or not source.get("guestProject") or not source.get("shareMount"):
+        if set(source) - {"mode", "guestProject", "shareMount", "shareURL"} or not source.get("guestProject") or not source.get("shareMount"):
             fail("mounted-smb source requires guestProject and shareMount")
+        if "shareURL" in source:
+            if not isinstance(source["shareURL"], str):
+                fail("shareURL must be an SMB URL")
+            url = urlsplit(source["shareURL"])
+            if (url.scheme != "smb" or not url.hostname or url.password is not None
+                    or not url.path.strip("/") or url.query or url.fragment
+                    or any(c.isspace() for c in source["shareURL"])):
+                fail("shareURL must be smb://[user@]host/share without a password")
         mount = PurePosixPath(source["shareMount"])
         project = PurePosixPath(source["guestProject"])
         if not mount.is_absolute() or not project.is_absolute() or mount == PurePosixPath("/"):
@@ -124,12 +133,23 @@ def guest_share_workflow(args, workflow):
     result_dir = result_root / (workflow.get("name", "macdroid")[:40].replace("/", "-") + "-" + run_id)
     result_bundle = result_dir / "Build.xcresult"
     kind = "-workspace" if project.suffix.lower() == ".xcworkspace" else "-project"
-    pieces = ["set -eu", f"test -d {shlex.quote(str(project))}",
+    setup = ["set -eu"]
+    if source.get("shareURL"):
+        url = urlsplit(source["shareURL"])
+        mount_source = "//" + url.netloc + url.path
+        quoted_mount = shlex.quote(str(mount))
+        # Refuse to mount over an existing directory containing files.
+        setup += [f"if ! /sbin/mount -t smbfs | /usr/bin/grep -F -- {shlex.quote(' on ' + str(mount) + ' (')} >/dev/null; then "
+                   f"mkdir -p {quoted_mount}; "
+                   f"test -z \"$(/bin/ls -A {quoted_mount})\"; "
+                   f"/sbin/mount_smbfs -N {shlex.quote(mount_source)} {quoted_mount}; fi"]
+    setup += [f"/sbin/mount -t smbfs | /usr/bin/grep -F -- {shlex.quote(' on ' + str(mount) + ' (')} >/dev/null"]
+    setup += [f"test -d {shlex.quote(str(project))}",
               "version=$(/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -version)",
               "printf '%s\\n' \"$version\"",
               "printf '%s\\n' \"$version\" | /usr/bin/grep -Eq '^Xcode 27([.]|$)'",
-              f"mkdir -p {shlex.quote(str(result_dir))} {shlex.quote(build_dir)}",
-              "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild",
+              f"mkdir -p {shlex.quote(str(result_dir))} {shlex.quote(build_dir)}"]
+    pieces = ["/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild",
               kind, shlex.quote(str(project)), "-scheme", shlex.quote(workflow["scheme"]),
               "-configuration", shlex.quote(workflow.get("configuration", "Release")),
               "-sdk", sdk, "-destination", shlex.quote("generic/platform=" + platform),
@@ -146,7 +166,7 @@ def guest_share_workflow(args, workflow):
         pieces.append("CODE_SIGNING_ALLOWED=NO")
     print(f"Workflow {workflow.get('name', 'unnamed')} · direct SMB source · run {run_id}", file=sys.stderr)
     print(f"Result path: {result_dir}", file=sys.stderr)
-    command = base_command(args) + ["exec", " ".join(pieces), "--timeout", "1800"]
+    command = base_command(args) + ["exec", "; ".join(setup) + "; " + " ".join(pieces), "--timeout", "1800"]
     code = subprocess.call(command)
     if code == 0:
         print(f"Workflow succeeded: {result_dir}")

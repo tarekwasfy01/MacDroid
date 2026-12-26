@@ -22,9 +22,10 @@ On the Mac that owns the project:
 
 1. In System Settings, open **General → Sharing → File Sharing**.
 2. Share a dedicated project folder and grant a dedicated account the access
-   it needs. Xcode only needs to read the project source; create a
+   it needs. Xcode only needs to read the project source. Create a
    `MacDroidResults` subfolder with write access for result bundles and
-   archives, or use a separate writable results share.
+   archives. The current workflow requires the results folder to be inside
+   the same mounted share.
 3. Keep the share on the private LAN or an owner-managed VPN. Do not forward
    SMB port 445 from a router or expose it to the public internet.
 4. Find the host Mac's private IP address. Use that address in the SMB URL if
@@ -35,17 +36,24 @@ enter `smb://HOST-IP/SHARE-NAME`. Sign in with the share account and note the
 mounted path under `/Volumes`. The guest must be able to reach the host Mac on
 the network. That path is specific to the mounted share name.
 
-MacDroid does not currently store SMB passwords or mount the share on its own.
-Mount it in the guest first, then submit a workflow. This keeps share
-credentials out of workflow JSON and CLI arguments. The phone's reachability
-to a host share, SMB read/write behavior, and Xcode behavior on that mounted
-volume still need a live device check before this path can be called verified.
+You can mount the share in Finder first, or provide an optional `shareURL`
+such as `smb://builder@192.168.1.20/ProjectShare` in the workflow source.
+The runner then asks the guest to mount it using `mount_smbfs -N` when it is
+not already mounted. This requires guest credentials already available to
+macOS or a share that allows passwordless access. If authentication fails,
+connect in Finder and retry. The runner checks that the target is an SMB
+mount before building and refuses to mount over a nonempty directory.
+Never put a password in the URL. The phone's reachability to a host share,
+SMB read/write behavior, and Xcode behavior on that volume still need a
+live device check.
 
 ## Workflow file format
 
 The runner intentionally uses JSON so it needs no YAML package. A workflow
 contains one Xcode action and a source definition. Paths in `mounted-smb`
 refer to the guest macOS filesystem, not the Mac-side filesystem.
+Editable examples are in [examples/workflows](../../examples/workflows).
+Replace the example paths and scheme before running them.
 
 ### Build directly from a mounted share
 
@@ -56,6 +64,7 @@ refer to the guest macOS filesystem, not the Mac-side filesystem.
   "source": {
     "mode": "mounted-smb",
     "shareMount": "/Volumes/ProjectShare",
+    "shareURL": "smb://builder@192.168.1.20/ProjectShare",
     "guestProject": "/Volumes/ProjectShare/MyApp/MyApp.xcworkspace"
   },
   "scheme": "MyApp",
@@ -154,6 +163,10 @@ The SMB path currently runs one build/archive command per workflow with a
 discovery and arbitrary pre/post steps are available through the CLI/MCP
 command path but are not part of this JSON schema. The upload path uses the
 MacDroid queue, where jobs are serialized by the guest build engine.
+The 30-minute limit requires the updated MCP sidecar built from this source.
+Older installed APKs enforce a 5-minute limit. The current source also extends
+the Android HTTPS relay timeout. A source build and device installation are
+needed to deploy those changes to a phone.
 
 ## Limits and status
 

@@ -126,7 +126,7 @@ def network_connection():
     target=urlsplit(args.server)
     if target.scheme!='https' or not target.hostname or target.path not in ('','/'):
         parser.error('--server must be an HTTPS origin such as https://192.168.1.20:8765')
-    conn=http.client.HTTPSConnection(target.hostname,target.port or 443,timeout=300,
+    conn=http.client.HTTPSConnection(target.hostname,target.port or 443,timeout=max(300,args.timeout+30),
             context=ssl._create_unverified_context())
     conn.connect()
     cert=conn.sock.getpeercert(binary_form=True)

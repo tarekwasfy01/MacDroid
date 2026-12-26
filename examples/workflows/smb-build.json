@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "ios-release",
+  "source": {
+    "mode": "mounted-smb",
+    "shareMount": "/Volumes/ProjectShare",
+    "shareURL": "smb://builder@192.168.1.20/ProjectShare",
+    "guestProject": "/Volumes/ProjectShare/MyApp/MyApp.xcworkspace"
+  },
+  "scheme": "MyApp",
+  "sdk": "iphoneos",
+  "configuration": "Release",
+  "action": "build",
+  "deployment": "17.0",
+  "resultRoot": "/Volumes/ProjectShare/MacDroidResults"
+}
