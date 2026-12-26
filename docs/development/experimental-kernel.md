@@ -35,3 +35,18 @@ Keep the original kernel as the default. MacDroid now limits repeated rapid
 automatic guest restarts. A future candidate needs a separate boot and
 filesystem investigation before another build test. No successful Xcode
 build has been established.
+
+## Backport assessment
+
+The upstream `3b16fdf` patch changes 21 files, including BSD syscall,
+filesystem, process and descriptor handling. Applying it directly to the
+pinned 0.11.0 source fails in several kernel files. A clean backport needs
+those changes reconciled with the older kernel and tested for event delivery,
+descriptor lifetime and guest boot. Replacing only the new FSEvents header
+or source file is insufficient.
+
+The Poco worker's `launchctl` cannot query the system domain even though
+the fseventsd executable and launch plist are present. The newer kernel's
+event delivery alone therefore does not establish a working Xcode service
+context. Use `tools/cli/macdroid-fsevents-check` to test the worker and
+`tools/cli/macdroid-toolchain-smoke` for independent compiler checks.

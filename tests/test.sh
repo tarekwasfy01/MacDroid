@@ -31,6 +31,7 @@ demo jobs | grep "job=$id"
 demo probe
 demo sdks
 demo server-profile | grep '^profileReady=true'
+demo server-profile | grep '^previousRealBuild=simulation_only'
 demo server-profile | grep '^simulatorBuilds=false'
 simroot="$FIXTURE/simulation/mac/root"
 mkdir -p "$simroot/Library/Developer/CoreSimulator/Profiles/Runtimes/Unused.simruntime"

@@ -321,7 +321,26 @@ final class BuildEngine {
                 "compilerJobs=2\n"+
                 "freeBytes="+files.getUsableSpace()+"\n";
         boolean ready = demo || (launchd.isFile() && xcodebuild.isFile() && pruneVersion.startsWith("mac-"));
-        report += "profileReady="+ready+"\n"+"xcodeVersionVerified=false\n";
+        // A prepared filesystem does not establish that Xcode can build.
+        // Only successful real jobs publish a latest result pointer.
+        boolean previousBuild = false;
+        if (!demo) {
+            File[] jobs = inbox.listFiles(File::isDirectory);
+            if (jobs != null) for (File entry : jobs) {
+                String id = entry.getName();
+                if (!id.matches("[0-9a-f]{32}")) continue;
+                File latest = new File(entry,"latest");
+                if (!latest.isFile()) continue;
+                String result = new String(Files.readAllBytes(latest.toPath()),StandardCharsets.UTF_8).trim();
+                if (result.matches("results/[0-9a-fA-F-]{36}") &&
+                        new File(root,PROJECTS+id+"/"+result).isDirectory()) {
+                    previousBuild = true;
+                    break;
+                }
+            }
+        }
+        report += "profileReady="+ready+"\n"+"xcodeVersionVerified=false\n"+
+                "previousRealBuild="+(demo ? "simulation_only" : previousBuild ? "recorded" : "unverified")+"\n";
         out.write(report.getBytes(StandardCharsets.UTF_8));
         return ready ? 0 : 24;
     }
