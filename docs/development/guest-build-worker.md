@@ -49,3 +49,12 @@ Opening the launcher checks the bootstrap domain and attempts to download
 the matching Metal Toolchain when the Metal compiler is unavailable.
 It then starts the worker. A failed component download is shown in Terminal.
 The launcher remains a manual desktop item. It does not register a login item.
+
+## Metal catalog attempt
+
+A direct Xcode component download in the Poco scratch environment failed
+fetching the catalog for build 27C47. The booted worker remained busy during
+the retry. The desktop launcher runs the component installer before starting
+the worker, so reopening it can attempt the download in the desktop session.
+The worker now bounds waits on inherited output pipes after xcodebuild exits.
+The updated worker needs a new application build and a fresh worker start.

@@ -38,6 +38,23 @@ type event struct {
 	Error string `json:"error,omitempty"`
 }
 
+// Bound output delivery to the request lifetime, including inherited pipes
+// held open by subprocesses after xcodebuild exits.
+type outputWriter struct {
+	ctx context.Context
+	ch  chan<- []byte
+}
+
+func (w outputWriter) Write(p []byte) (int, error) {
+	b := append([]byte(nil), p...)
+	select {
+	case w.ch <- b:
+		return len(p), nil
+	case <-w.ctx.Done():
+		return 0, w.ctx.Err()
+	}
+}
+
 func (w *worker) authorized(r *http.Request) bool {
 	header := r.Header.Get("Authorization")
 	if !strings.HasPrefix(header, "Bearer ") {
@@ -98,37 +115,35 @@ func (w *worker) serveHTTP(out http.ResponseWriter, r *http.Request) {
 	cmd.Dir = w.directory
 	// Preserve the actual guest user's environment and bootstrap context.
 	cmd.Env = os.Environ()
-	pipe, err := cmd.StdoutPipe()
-	if err != nil {
-		http.Error(out, "cannot open output", 500)
-		return
-	}
-	cmd.Stderr = cmd.Stdout
-	if err = cmd.Start(); err != nil {
+	chunks := make(chan []byte, 16)
+	writer := outputWriter{ctx: ctx, ch: chunks}
+	cmd.Stdout = writer
+	cmd.Stderr = writer
+	cmd.WaitDelay = 3 * time.Second
+	if err := cmd.Start(); err != nil {
 		http.Error(out, "cannot start xcodebuild", 500)
 		return
 	}
+	done := make(chan error, 1)
+	go func() {
+		err := cmd.Wait()
+		close(chunks)
+		done <- err
+	}()
 	out.Header().Set("Content-Type", "application/x-ndjson")
 	out.Header().Set("Cache-Control", "no-store")
 	enc := json.NewEncoder(out)
 	flush, _ := out.(http.Flusher)
-	buf := make([]byte, 8192)
-	for {
-		n, readErr := pipe.Read(buf)
-		if n > 0 {
-			if err = enc.Encode(event{Data: base64.StdEncoding.EncodeToString(buf[:n])}); err != nil {
-				cancel()
-				break
-			}
-			if flush != nil {
-				flush.Flush()
-			}
-		}
-		if readErr != nil {
+	for buf := range chunks {
+		if err := enc.Encode(event{Data: base64.StdEncoding.EncodeToString(buf)}); err != nil {
+			cancel()
 			break
 		}
+		if flush != nil {
+			flush.Flush()
+		}
 	}
-	err = cmd.Wait()
+	err := <-done
 	code := 0
 	if err != nil {
 		if e, ok := err.(*exec.ExitError); ok {
