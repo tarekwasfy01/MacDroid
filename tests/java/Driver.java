@@ -34,11 +34,13 @@ public final class Driver {
             } finally { pool.shutdownNow(); }
         } else if (action.equals("output-check")) {
             BuildEngine.XcodeOutput output = new BuildEngine.XcodeOutput();
-            for (String part : new String[]{"ikernel: abort_with_", "payload\n", "** BUILD SUC", "CEEDED **\n"}) {
+            for (String part : new String[]{"ikernel: abort_with_", "payload\n", "** BUILD SUC", "CEEDED **\n",
+                    "Failed to start fs event ", "stream\nmissing Metal Tool", "chain\nFailed fetching catalog for assetType (com.apple.MobileAsset.", "MetalToolchain)"}) {
                 byte[] bytes = part.getBytes("UTF-8");
                 output.accept(bytes,bytes.length);
             }
-            if (!output.aborted || !output.succeeded) throw new AssertionError("Split diagnostics missing");
+            if (!output.aborted || !output.succeeded || !output.fsEventsFailed || !output.metalMissing || !output.metalCatalogFailed)
+                throw new AssertionError("Split diagnostics missing");
             System.out.println("PASS: split Xcode success and abort diagnostics");
         } else if (action.equals("gates")) {
             BuildEngine real = new BuildEngine(files,new File(files,"absent"),false);

@@ -37,3 +37,21 @@ and returns nonzero if stream startup or event delivery fails.
 
 The Android worker now detects loader aborts even when its exit code is zero
 and requires an Xcode success marker before publishing build results.
+
+## Follow-up compiler and component checks
+
+The same uploaded smoke sources compiled with the installed Apple clang and
+Swift compiler for arm64 iOS. The SwiftUI executable linked successfully
+(Mach-O arm64). This direct compiler test does not run the Xcode build system
+or produce a signed app.
+
+The Metal compiler reported a missing Metal Toolchain. An Xcode component
+query returned no downloaded Metal Toolchain assets. An official
+`xcodebuild -downloadComponent metaltoolchain -exportPath <temporary-directory>`
+attempt failed with exit 70 while fetching the catalog for build 27C47.
+The temporary export directory was removed. The guest had approximately
+4.4 GiB free at the time. The cause of the catalog failure is unconfirmed.
+
+For comparison, a genuine smoke build with Xcode 27.2 on the Intel host
+aborted with an unresolved Objective-C import in SymbolicationDT. This is a
+separate host compatibility issue and does not validate the Poco build.

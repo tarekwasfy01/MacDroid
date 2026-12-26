@@ -180,13 +180,16 @@ final class BuildEngine {
     // Guest diagnostics can be split across process output reads.
     static final class XcodeOutput {
         private String overlap = "";
-        boolean aborted, succeeded;
+        boolean aborted, succeeded, fsEventsFailed, metalMissing, metalCatalogFailed;
         void accept(byte[] bytes, int length) {
             String chunk = overlap + new String(bytes, 0, length, StandardCharsets.ISO_8859_1);
             aborted |= chunk.contains("ikernel: abort_with_payload") ||
                     chunk.contains("assertion failure: \"error\" ->");
             succeeded |= chunk.contains("** BUILD SUCCEEDED **") || chunk.contains("** ARCHIVE SUCCEEDED **");
-            overlap = chunk.substring(Math.max(0, chunk.length() - 80));
+            fsEventsFailed |= chunk.contains("Failed to start fs event stream");
+            metalMissing |= chunk.contains("missing Metal Toolchain") || chunk.contains("No downloaded assets found: Failed querying assets for assetType (com.apple.MobileAsset.MetalToolchain)");
+            metalCatalogFailed |= chunk.contains("Failed fetching catalog for assetType (com.apple.MobileAsset.MetalToolchain)");
+            overlap = chunk.substring(Math.max(0, chunk.length() - 160));
         }
     }
 
@@ -282,6 +285,10 @@ final class BuildEngine {
                 }
             }
             int result = p.waitFor();
+            if (diagnostics.fsEventsFailed)
+                out.write("\nMacDroid: Xcode could not start its filesystem event stream in this worker.\n".getBytes(StandardCharsets.UTF_8));
+            if (diagnostics.metalMissing || diagnostics.metalCatalogFailed)
+                out.write("\nMacDroid: The matching Metal Toolchain is unavailable. Check Xcode component downloads and free storage.\n".getBytes(StandardCharsets.UTF_8));
             return task.cancelled ? 130 : diagnostics.aborted && result==0 ? 134 : result;
         } finally {
             if (p.isAlive()) p.destroyForcibly();
