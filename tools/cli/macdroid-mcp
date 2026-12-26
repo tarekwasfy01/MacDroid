@@ -16,7 +16,10 @@ parser.add_argument("--adb", default=os.environ.get("ADB"))
 parser.add_argument("--server", help="Paired Android HTTPS origin; reads MACDROID_TOKEN and MACDROID_CERT_PIN")
 parser.add_argument("--arm64-test", action="store_true", help="Compile and run a macOS arm64 C program in the guest")
 parser.add_argument("--command", help="Run one guest shell command and return its exit code")
+parser.add_argument("--timeout-seconds", type=int, default=60, help="Timeout for --command (1–1800 seconds)")
 args = parser.parse_args()
+if not 1 <= args.timeout_seconds <= 1800:
+    parser.error("--timeout-seconds must be between 1 and 1800")
 if args.arm64_test and args.command is not None:
     parser.error("Choose either --arm64-test or --command")
 root = Path(__file__).resolve().parents[2]
@@ -50,7 +53,8 @@ one_shot = args.arm64_test or args.command is not None
 command_request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
     "name": "run_command", "arguments": {
         "root": "computer", "working_directory": ".",
-        "command": arm64_command if args.arm64_test else args.command, "timeout_seconds": 60,
+        "command": arm64_command if args.arm64_test else args.command,
+        "timeout_seconds": 60 if args.arm64_test else args.timeout_seconds,
     },
 }}
 
@@ -85,7 +89,8 @@ try:
         try:
             request = json.loads(line)
             if args.server:
-                reply = subprocess.run(network_cli, input=line.encode(), capture_output=True, timeout=330)
+                reply = subprocess.run(network_cli, input=line.encode(), capture_output=True,
+                                       timeout=args.timeout_seconds + 30)
                 if reply.returncode:
                     raise RuntimeError(reply.stderr.decode(errors="replace").strip())
                 if "id" not in request:

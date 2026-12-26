@@ -48,7 +48,7 @@ func ToolDefinitions(cfg *Config) []map[string]any {
 		{"name": "copy_path", "title": "Copy file or directory", "description": "Copy a file or directory between allowed roots. Destination root must be read-write.", "inputSchema": schema(map[string]any{"source_root": rootProp, "source_path": pathProp, "dest_root": rootProp, "dest_path": pathProp, "overwrite": map[string]any{"type": "boolean"}}, "source_root", "source_path", "dest_root", "dest_path"), "annotations": rwAnnotations(false, false)},
 		{"name": "move_path", "title": "Move file or directory", "description": "Move/rename a file or directory between allowed roots. This removes the source as part of the move and requires copy_move permission.", "inputSchema": schema(map[string]any{"source_root": rootProp, "source_path": pathProp, "dest_root": rootProp, "dest_path": pathProp, "overwrite": map[string]any{"type": "boolean"}}, "source_root", "source_path", "dest_root", "dest_path"), "annotations": rwAnnotations(false, true)},
 		{"name": "delete_path", "title": "Delete file or directory", "description": "Delete a path only when the global delete permission is explicitly enabled. Disabled by default.", "inputSchema": schema(map[string]any{"root": rootProp, "path": pathProp, "recursive": map[string]any{"type": "boolean"}}, "root", "path"), "annotations": rwAnnotations(false, true)},
-		{"name": "run_command", "title": "Run local command", "description": "Run a shell command with working directory inside an allowed root. HIGH RISK: shell commands are not sandboxed and can access outside roots. Disabled by default.", "inputSchema": schema(map[string]any{"root": rootProp, "working_directory": pathProp, "command": map[string]any{"type": "string"}, "timeout_seconds": map[string]any{"type": "integer", "minimum": 1, "maximum": 300}}, "root", "working_directory", "command"), "annotations": rwAnnotations(false, true)},
+		{"name": "run_command", "title": "Run local command", "description": "Run a shell command with working directory inside an allowed root. HIGH RISK: shell commands are not sandboxed and can access outside roots. Disabled by default.", "inputSchema": schema(map[string]any{"root": rootProp, "working_directory": pathProp, "command": map[string]any{"type": "string"}, "timeout_seconds": map[string]any{"type": "integer", "minimum": 1, "maximum": 1800}}, "root", "working_directory", "command"), "annotations": rwAnnotations(false, true)},
 	}
 
 	stringArray := map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
@@ -859,8 +859,8 @@ func (s *Server) toolCommand(args map[string]any) (map[string]any, error) {
 	if timeout < 1 {
 		timeout = 1
 	}
-	if timeout > 300 {
-		timeout = 300
+	if timeout > 1800 {
+		timeout = 1800
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
 	defer cancel()

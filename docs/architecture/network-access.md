@@ -2,7 +2,7 @@
 
 ## Current state
 
-MacDroid includes an opt-in TLS server on port `8765` and a Mac CLI transport for build and guest control. The app's **Network access** control starts and stops the listener and shows LAN/VPN URLs, a random bearer token, and the SHA-256 certificate pin. ADB remains the recovery path to start or stop the listener when the network is unavailable. The API reuses the app's existing build provider and job engine. On the Poco, HTTPS status, project upload, and terminal control were exercised on 2026-12-26. The installed test APK did not expose the `/mcp` route and returned HTTP 404. See the [real-project run](../testing/evidence/poco-real-xcode-build-2026-12-26.md). This is a tested transport result, not evidence that an Xcode build completed.
+MacDroid includes an opt-in TLS server on port `8765` and a Mac CLI transport for build and guest control. The app's **Network access** control starts and stops the listener and shows LAN/VPN URLs, a random bearer token, and the SHA-256 certificate pin. ADB remains the recovery path to start or stop the listener when the network is unavailable. The API reuses the app's existing build provider and job engine. On the Poco, HTTPS status, project upload, terminal control, and MCP `xcodebuild -version` were exercised on 2026-12-26. The earlier `/mcp` HTTP 404 came from an older test APK; the updated release app exposes the MCP route. This verifies transport, not a successful Xcode project build.
 
 ## Intended remote transport
 
@@ -16,6 +16,7 @@ Required safeguards before enabling it:
 - Authorize every request, limit upload sizes and concurrent requests, validate paths and project archives, and keep build secrets out of logs.
 - Keep XcodeServer mode gating for real builds; demo requests remain visibly marked as simulation.
 - The Mac CLI accepts `--server`, `--token`, and `--pin` (or `MACDROID_TOKEN` and `MACDROID_CERT_PIN`). Remote operations include project upload, SDK/scheme discovery, resolution, build/archive/export, job listing, individual or all-job cancellation, per-job or all-job cleanup, status/profile, log streaming, and artifact download; `-s SERIAL` remains the ADB option.
+- `tools/cli/macdroid-workflow` dispatches JSON workflows over ADB or HTTPS. Upload mode uses the shared build queue. `mounted-smb` mode tells the guest to build directly from a previously mounted share; the project is not copied into the job inbox. SMB itself remains inside the private guest/host LAN or VPN path and is not exposed by MacDroid's HTTPS server.
 - `guest-status`, `guest-start`, `guest-restart`, and `guest-stop` operate the macOS guest through ADB or authenticated HTTPS. `network-status`, `network-start`, and `network-stop` manage the listener over ADB so a stopped listener can be recovered from the Mac.
 
 ## Validation gate

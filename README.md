@@ -14,9 +14,9 @@ Start **Local MCP server** in the app or run `tools/cli/macdroid -s DEVICE mcp-s
 Use `tools/cli/macdroid-mcp --serial DEVICE` as a local stdio MCP server.
 The authenticated loopback sidecar supports workspace operations and shell
 commands with the guest user's permissions. See [local MCP setup](docs/development/local-mcp.md).
-The current source also exposes MCP through the paired HTTPS server. The Poco's
-installed test APK is older than that route and returned HTTP 404 in a live
-check. MCP over ADB is verified; network MCP needs the updated app installed.
+The paired HTTPS server also exposes MCP while Local MCP is active. The updated
+Poco app returned Xcode version output over this route. Direct SMB project
+builds still need an end-to-end check on the mounted share.
 
 ## Choose how to use MacDroid
 
@@ -51,6 +51,7 @@ The home screen shows live firmware download/install progress and offers a confi
 | --- | --- |
 | Interactive Mac VM | Android app installs and launches the on-device Mac guest directly from the home screen |
 | Remote XcodeServer workflow | ADB and authenticated TLS network provider with project upload, status, SDK/scheme inspection, build/archive requests, logs, cancellation, and downloads |
+| Workflow dispatch | Mac-side JSON runner supports queued uploads or direct Xcode builds from an SMB share mounted in guest macOS |
 | Android app identity and English interface | MacDroid branding, custom logo, direct install flow, and MacDroid release-check UI |
 | Job handling | Isolated job workspace, queued workers, output collection, and failure handling |
 | Workflow simulation | Full local fixture path exercises the client-to-job lifecycle without Apple tools |
@@ -103,9 +104,10 @@ several Xcode projects, the CLI asks which one to upload. Build caches such as
 network connection instead of ADB, add `--server "$MACDROID_SERVER"` and keep
 the pairing token and certificate pin in local environment variables.
 
-See the [real-project workflow](docs/development/real-project-workflow.md) for
-the complete ADB, HTTPS, MCP, and terminal paths and their current device
-verification status.
+See the [workflow guide](docs/development/workflows.md) for JSON workflows and
+SMB setup, and the [command reference](docs/development/command-reference.md)
+for every CLI, MCP, and ADB path. The current device verification status is in
+the [real-project workflow](docs/development/real-project-workflow.md).
 
 Use `cancel-all` to stop all active jobs. `clean JOB` deletes one job's uploaded project, derived data, archives, and exported artifacts. `clean-all` removes all stored job data when no build is active, reclaiming guest storage without touching macOS or Xcode files.
 
@@ -153,6 +155,15 @@ The ready-to-upload smoke project at [fixtures/xcode](fixtures/xcode/README.md) 
 
 ## Upstream and licensing
 
+MacDroid-authored source in this repository is licensed under GPL-3.0-or-later;
+the full text is in [LICENSE](LICENSE). The app includes code and components
+derived from iDroid, which is GPL-3.0-or-later. Redistributing the app requires
+preserving applicable notices and making the corresponding source and license
+terms available. Other bundled components retain their own licenses in
+[the license index](licenses/README.md). Apple Xcode, macOS, and Apple SDKs are
+separate proprietary software and are not included in MacDroid's source or
+release packages.
+
 MacDroid builds on the open-source Android guest project [tiann/iDroid v0.11.0](https://github.com/tiann/iDroid/tree/v0.11.0), licensed under GPL-3.0-or-later. The v0.11.0 Turnip update adds Adreno 619 support by removing its missing 16-bit storage feature from the required floor. The upstream archive is intentionally not stored in this repository; [upstream instructions and attribution](upstream/iDroid/README.md) identify the pinned source and explain how a developer can obtain it locally. The upstream GPL, dependency license bundle, AEA MIT license, GPU notices, and trademark notice are included in [the license index](licenses/README.md). MacDroid has its own app name, package identifier, CLI, service, and logo.
 
 The Xcode guest and Apple SDKs are separate software governed by Apple's terms. Read the [release notes](docs/development/release.md) before creating distributable packages.
@@ -163,11 +174,11 @@ The [historical alpha notes](docs/releases/1.0.0-alpha.1.md) document the earlie
 
 ```text
 app/src/main/java/dev/macdroid/s21/  Android app and build service
-docs/                                Research, architecture, development, evidence
+docs/                                Research, architecture, workflows, commands, evidence
 licenses/                            MacDroid and upstream license texts
 tests/                               Workflow fixtures and tests
 tools/android/                       Android preparation and packaging scripts
-tools/cli/                           Mac-side ADB client
+tools/cli/                           Mac-side ADB, HTTPS, MCP and workflow clients
 upstream/iDroid/                     Upstream references, retrieval, and notices
 ```
 

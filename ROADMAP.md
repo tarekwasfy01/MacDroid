@@ -10,6 +10,8 @@
 - [x] Build and install the S21 private test APK with progress recovery; verify firmware download state and MacDroid CLI status
 - [x] Prepare an alpha candidate summary for the current S21 APK with its black-screen and no-Xcode limitations
 - [x] ADB CLI for Mac, project transfer, remote job control, logs, cancellation, and artifact retrieval
+- [x] Mac-side JSON workflow dispatcher with both the queued project-upload flow and direct builds from a guest-mounted SMB share
+- [x] Detailed CLI, MCP, ADB, HTTPS, workflow-schema, SMB-security, and licensing documentation
 - [x] Native macOS SwiftUI control app for guest/server lifecycle, build jobs, logs, export, and artifact management
 - [x] Stream macOS CLI output during remote commands while withholding and redacting HTTPS pairing credentials
 - [x] Authenticated TLS network server and Mac CLI transport for all remote job functions over LAN and owner-managed VPN; retain ADB over USB/Wi-Fi as a supported transport
@@ -44,6 +46,8 @@
 - [ ] Live-validate XIP download, interactive Apple authentication, Xcode install, active developer path, and SDK probes on the Poco
 - [ ] Verify whether the Snapdragon guest passes Apple's Xcode 27 Apple-silicon compatibility requirement; do not treat ARM64 alone as Apple-silicon support
 - [ ] Select and implement a supported Xcode 27 worker backend: hosted GitHub Actions for repository builds, Xcode Cloud, or a remote Apple-silicon Mac agent
+- [ ] Live-check Poco-to-host SMB reachability, mount persistence, shared-source Xcode behavior, and result-bundle writes
+- [ ] Add GitHub event/schedule polling and persistent workflow history if a true unattended GitHub Actions-compatible worker is still wanted; current workflow dispatch starts from the Mac CLI
 - [ ] Measure peak firmware-install storage and reduce temporary footprint safely before revising the free-space threshold
 - [ ] Evaluate real USB-C external-volume support for guest firmware and build data; retain accurate free-space checks until the storage path is verified
 - [ ] Run real Xcode 27 checks on an Apple-silicon worker for tool startup and SDK builds; the Poco-local worker remains unverified
