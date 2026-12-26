@@ -9,13 +9,27 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.regex.*;
 
-/** Optional Xcode worker explicitly started in the booted guest. */
+/** Xcode worker and matching Metal setup in the booted guest. */
 final class GuestBuildWorker {
     static final String DIRECTORY="/Users/darwin/MacDroid/guest-worker/";
+    private static final String METAL_ID="com.apple.dt.toolchain.Metal.32023.925.10";
+
+    // The extracted Metal component is selected only for its matching Xcode build.
+    static void selectMatchingMetal(BuildEngine engine,List<String> args) throws IOException {
+        File info=new File(engine.root,"Users/darwin/Library/Developer/Toolchains/Metal.xctoolchain/ToolchainInfo.plist");
+        File compiler=new File(info.getParentFile(),"usr/metal/32023/bin/metal");
+        File version=new File(engine.root,"Applications/Xcode.app/Contents/version.plist");
+        if (!info.isFile() || !compiler.isFile() || !version.isFile()) return;
+        if (info.length()>65536 || version.length()>65536) return;
+        String metadata=new String(Files.readAllBytes(info.toPath()),StandardCharsets.ISO_8859_1);
+        String build=new String(Files.readAllBytes(version.toPath()),StandardCharsets.ISO_8859_1);
+        if (metadata.contains(METAL_ID) && build.contains("27C47"))
+            Collections.addAll(args,"-toolchain",METAL_ID);
+    }
     private static final Pattern DATA=Pattern.compile("\"data\":\"([A-Za-z0-9+/=]+)\"");
     private static final Pattern EXIT=Pattern.compile("\"exit\":(-?[0-9]+)");
 
-    static String prepare(BuildEngine engine,InputStream input) throws Exception {
+    static String prepare(BuildEngine engine,InputStream input,InputStream metalInstaller) throws Exception {
         File root=engine.root;
         File dir=BuildEngine.safe(root,DIRECTORY.substring(1));
         Files.createDirectories(dir.toPath());
@@ -26,25 +40,41 @@ final class GuestBuildWorker {
             if (!temp.toFile().setExecutable(true,true)) throw new IOException("Cannot make worker executable");
             Files.move(temp,target,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
         } finally { Files.deleteIfExists(temp); }
+        Files.copy(metalInstaller,new File(dir,"install-metal.py").toPath(),StandardCopyOption.REPLACE_EXISTING);
+        Path start=new File(dir,"start-worker.sh").toPath();
+        String startup="#!/bin/sh\nset -eu\n"+
+                "d="+DIRECTORY+"\n"+
+                "if [ -f \"$d/token\" ] && [ -f \"$d/endpoint\" ]; then\n"+
+                "  if /usr/bin/python3 -c 'import pathlib,urllib.request; d=pathlib.Path(\"/Users/darwin/MacDroid/guest-worker\"); p=int((d/\"endpoint\").read_text()); t=(d/\"token\").read_text().strip(); r=urllib.request.Request(\"http://127.0.0.1:%d/v1/status\"%p,headers={\"Authorization\":\"Bearer \"+t}); urllib.request.urlopen(r,timeout=5).close()' >/dev/null 2>&1; then exit 0; fi\n"+
+                "fi\n"+
+                "rm -f \"$d/token\" \"$d/endpoint\"\n"+
+                "if [ ! -f /Users/darwin/Library/Developer/Toolchains/Metal.xctoolchain/ToolchainInfo.plist ] && ! /usr/bin/xcrun -sdk macosx metal -v >/dev/null 2>&1; then\n"+
+                "  ( if [ -f \"$d/metalToolchain.dmg\" ] && [ -x \"$d/7zz\" ]; then\n"+
+                "      /usr/bin/python3 \"$d/install-metal.py\" --dmg \"$d/metalToolchain.dmg\" --7zz \"$d/7zz\";\n"+
+                "    else xb=/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild;\n"+
+                "      if [ -f \"$d/metalToolchain.dmg\" ]; then \"$xb\" -importComponent metalToolchain -importPath \"$d/metalToolchain.dmg\";\n"+
+                "      else \"$xb\" -downloadComponent metalToolchain; fi\n"+
+                "    fi\n"+
+                "  ) > \"$d/metal-setup.log\" 2>&1 &\n"+
+                "fi\n"+
+                "exec \"$d/worker\" -token-file \"$d/token\"\n";
+        Files.write(start,startup.getBytes(StandardCharsets.UTF_8));
+        File agents=BuildEngine.safe(root,"Users/darwin/Library/LaunchAgents");
+        Files.createDirectories(agents.toPath());
+        Path agent=new File(agents,"dev.macdroid.xcode-worker.plist").toPath();
+        String plist="<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"+
+                "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"+
+                "<plist version=\"1.0\"><dict><key>Label</key><string>dev.macdroid.xcode-worker</string>"+
+                "<key>ProgramArguments</key><array><string>/bin/sh</string><string>"+DIRECTORY+"start-worker.sh</string></array>"+
+                "<key>RunAtLoad</key><true/><key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>"+
+                "<key>ThrottleInterval</key><integer>30</integer>"+
+                "<key>StandardOutPath</key><string>"+DIRECTORY+"launcher.log</string>"+
+                "<key>StandardErrorPath</key><string>"+DIRECTORY+"launcher.log</string></dict></plist>\n";
+        Files.write(agent,plist.getBytes(StandardCharsets.UTF_8));
         File desktop=BuildEngine.safe(root,"Users/darwin/Desktop");
         Files.createDirectories(desktop.toPath());
         Path launcher=new File(desktop,"Start-MacDroid-Worker.command").toPath();
-        String script="#!/bin/sh\nworker="+DIRECTORY+"worker\n"+
-                "if [ ! -x \"$worker\" ]; then echo 'Worker missing'; exit 1; fi\n"+
-                "if ! /bin/launchctl print system >/dev/null 2>&1; then echo 'Bootstrap unavailable'; exit 1; fi\n"+
-                "if [ -f "+DIRECTORY+"token ]; then echo 'Worker token exists. Check the running worker before restarting.'; exit 1; fi\n"+
-                "if ! /usr/bin/xcrun -sdk macosx metal -v >/dev/null 2>&1; then\n"+
-                "  xb=/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild\n"+
-                "  dmg="+DIRECTORY+"metalToolchain.dmg\n"+
-                "  if [ -f \"$dmg\" ]; then\n"+
-                "    \"$xb\" -importComponent metalToolchain -importPath \"$dmg\" || echo 'Metal import failed.'\n"+
-                "  else\n"+
-                "    \"$xb\" -downloadComponent metalToolchain || echo 'Metal download failed. A matching exported component can be placed at the guest-worker/metalToolchain.dmg path.'\n"+
-                "  fi\n"+
-                "  /usr/bin/xcrun -sdk macosx metal -v >/dev/null 2>&1 || echo 'Metal builds remain unavailable.'\n"+
-                "fi\n"+
-                "echo 'Starting MacDroid Xcode worker. Press Control-C to stop.'\n"+
-                "exec \"$worker\" -token-file "+DIRECTORY+"token\n";
+        String script="#!/bin/sh\nexec /bin/sh "+DIRECTORY+"start-worker.sh\n";
         if (!Files.exists(launcher,LinkOption.NOFOLLOW_LINKS)) {
             Files.write(launcher,script.getBytes(StandardCharsets.UTF_8),StandardOpenOption.CREATE_NEW);
             if (!launcher.toFile().setExecutable(true,true)) throw new IOException("Cannot make launcher executable");
@@ -53,7 +83,9 @@ final class GuestBuildWorker {
         try {
             Process p=new ProcessBuilder(engine.loader.getAbsolutePath(),"--root",root.getAbsolutePath(),
                     "--scratch",scratch.getAbsolutePath(),"--panel-port","0","/usr/sbin/chown",
-                    "501:20",DIRECTORY,DIRECTORY+"worker","/Users/darwin/Desktop/Start-MacDroid-Worker.command")
+                    "501:20",DIRECTORY,DIRECTORY+"worker",DIRECTORY+"start-worker.sh",DIRECTORY+"install-metal.py",
+                    "/Users/darwin/Desktop/Start-MacDroid-Worker.command","/Users/darwin/Library/LaunchAgents",
+                    "/Users/darwin/Library/LaunchAgents/dev.macdroid.xcode-worker.plist")
                     .redirectErrorStream(true).redirectOutput(new File(scratch,"chown.log")).start();
             if (!p.waitFor(30,java.util.concurrent.TimeUnit.SECONDS)) {
                 p.destroyForcibly();
@@ -61,7 +93,7 @@ final class GuestBuildWorker {
             }
             if (p.exitValue()!=0) throw new IOException("Guest worker ownership setup failed");
         } finally { BuildEngine.remove(scratch); }
-        return "Worker staged. Open Start-MacDroid-Worker.command on the macOS desktop.\n";
+        return "Worker staged for the next macOS login. Open Start-MacDroid-Worker.command to start it now.\n";
     }
 
     private static HttpURLConnection connect(String path,String token,int port) throws IOException {

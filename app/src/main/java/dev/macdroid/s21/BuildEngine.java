@@ -877,6 +877,7 @@ final class BuildEngine {
                 Collections.addAll(args,"-scheme",scheme,"-configuration",configuration,"-sdk",sdk,
                     "-destination","generic/platform="+(ios ? "iOS" : "macOS"),"-derivedDataPath",
                     base+"/DerivedData","-jobs","2");
+                if (!demo) GuestBuildWorker.selectMatchingMetal(this,args);
                 if (!deployment.isEmpty()) {
                     if (!deployment.matches("[0-9]+([.][0-9]+){0,2}")) throw new IOException("Invalid deployment target");
                     args.add((ios ? "IPHONEOS_DEPLOYMENT_TARGET=" : "MACOSX_DEPLOYMENT_TARGET=")+deployment);

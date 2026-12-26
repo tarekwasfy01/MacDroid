@@ -1,10 +1,15 @@
 # Guest Xcode worker
 
-The optional worker runs xcodebuild inside the macOS session that starts it.
-MacDroid stages the ARM64 executable with `macdroid guest-worker-prepare`.
-Start the displayed executable in Terminal in the booted macOS guest.
-MacDroid's scratch terminal starts a separate kernel instance and cannot
-provide the same bootstrap context.
+The worker runs xcodebuild inside the booted macOS session.
+MacDroid stages the ARM64 executable, desktop launcher and login agent with
+`macdroid guest-worker-prepare`. The agent starts at the next guest login.
+The desktop launcher can start it immediately. MacDroid's scratch terminal
+starts a separate kernel instance and cannot provide the same bootstrap context.
+
+The [Metal setup guide](metal-toolchain.md) describes the version-specific
+Poco fallback. The [real Metal build evidence](../testing/evidence/poco-metal-xcode-27-3.md)
+covers a direct Terminal build. The new Android worker integration still
+requires a packaged device test.
 
 The worker checks the system launchd domain before accepting jobs. It listens
 on an automatically assigned loopback port and creates private token and endpoint files. MacDroid uses
