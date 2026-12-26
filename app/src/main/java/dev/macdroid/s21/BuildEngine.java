@@ -169,11 +169,14 @@ final class BuildEngine {
         volatile boolean cancelled;
         volatile boolean xcodeSuccess;
         volatile Process process;
+        volatile HttpURLConnection connection;
         String state() { return cancelled ? "stopping" : process == null ? "queued" : "running"; }
         void cancel() {
             cancelled = true;
             Process p = process;
             if (p != null) p.destroyForcibly();
+            HttpURLConnection c=connection;
+            if (c!=null) c.disconnect();
         }
     }
 
@@ -261,6 +264,8 @@ final class BuildEngine {
     private int invoke(Task task, File scratch, List<String> args, OutputStream out,
                        ByteArrayOutputStream capture) throws Exception {
         if (demo) return DemoTools.invoke(task,root,args,out,capture);
+        int guestResult=GuestBuildWorker.invoke(this,task,args,out,capture);
+        if (guestResult!=-1) return guestResult;
         List<String> cmd = new ArrayList<>(Arrays.asList(loader.getAbsolutePath(),
                 "--root",root.getAbsolutePath(),"--scratch",scratch.getAbsolutePath(),"--panel-port","0"));
         cmd.addAll(args);

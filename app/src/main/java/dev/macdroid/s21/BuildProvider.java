@@ -205,7 +205,7 @@ public final class BuildProvider extends ContentProvider {
         boolean modeIndependent=Arrays.asList("status","server-status","server-start","server-stop",
                 "network-status","network-stop","network-info","guest-status","guest-start",
                 "guest-restart","guest-stop","guest-diagnostics","guest-gpu-enable",
-                "guest-network-check","fsevents-check","xcode-tools","xcode-install","xcode-import","xcode-fetch","xcode-expand-local","xcode-repair-local","xcode-finalize-local","xcode-complete-setup","terminal-start",
+                "guest-network-check","guest-worker-prepare","fsevents-check","xcode-tools","xcode-install","xcode-import","xcode-fetch","xcode-expand-local","xcode-repair-local","xcode-finalize-local","xcode-complete-setup","terminal-start",
                 "terminal-read","terminal-write","terminal-stop","mcp-start","mcp-stop","mcp-status","mcp-info","mcp-log",
                 "workflow-list","workflow-save","workflow-status","workflow-run","workflow-log","workflow-history","workflow-cancel","workflow-delete").contains(action);
         if (!engine.demo && !modeIndependent && !serverMode()) {
@@ -342,6 +342,12 @@ public final class BuildProvider extends ContentProvider {
                 return 0;
             case "guest-network-check":
                 return engine.guestNetworkCheck(out);
+            case "guest-worker-prepare":
+                if (engine.demo) throw new IOException("Guest worker is unavailable in simulation");
+                try (InputStream input=getContext().getAssets().open("guest-worker-darwin-arm64")) {
+                    out.write(GuestBuildWorker.prepare(engine.root,input).getBytes("UTF-8"));
+                }
+                return 0;
             case "fsevents-check":
                 if (engine.demo) throw new IOException("FSEvents checks are unavailable in simulation");
                 return engine.guestFseventsCheck(diagnosticAsset("diagnostics/fsevents.c"),

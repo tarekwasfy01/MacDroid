@@ -25,6 +25,7 @@ bt="$PWD/android-16"
 jar="$PWD/android-37.0/android.jar"
 echo '27369108944b10dbbcd2ed744eb497fe0f6a691b36a92b3a4f38b01d12616e7c  base.apk' | shasum -a 256 -c -
 bash "$src/build-local-mcp.sh"
+bash "$src/build-guest-worker.sh"
 build=$(mktemp -d "$PWD/build.XXXXXX")
 trap 'rm -rf "$build"' EXIT
 cd "$build"

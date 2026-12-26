@@ -29,7 +29,7 @@ parser.add_argument('action',choices=['devices','open','screen','arm64-test','ex
                                       'resolve','build','archive','export','cancel','cancel-all','jobs','clean','clean-all','log','download','server-profile',
                                       'network-status','network-info','network-start','network-stop',
                                       'workflow-list','workflow-save','workflow-status','workflow-run','workflow-log','workflow-history','workflow-cancel','workflow-delete',
-                                      'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','fsevents-check','guest-start','guest-restart','guest-stop',
+                                      'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','guest-worker-prepare','fsevents-check','guest-start','guest-restart','guest-stop',
                                       'server-status','server-start','server-stop',
                                       'xcode-tools','xcode-install','xcode-import','xcode-fetch','xcode-expand-local','xcode-repair-local','xcode-finalize-local','xcode-complete-setup','terminal','terminal-start','terminal-read','terminal-write','terminal-stop',
                                       'mcp-start','mcp-stop','mcp-status','mcp-info','mcp-log','trim-plan','trim-simulators'])
@@ -346,7 +346,7 @@ elif args.action=='upload':
 elif args.action in ('workflow-run','workflow-log','workflow-history','workflow-cancel','workflow-delete'):
     if not re.fullmatch('[a-zA-Z0-9_-]{1,64}',request['id']): parser.error('Workflow ID required')
 elif args.action not in ('workflow-list','workflow-save','workflow-status','status','probe','sdks','server-profile','network-status','network-info','network-start','network-stop','jobs','cancel-all','clean-all',
-                         'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','fsevents-check','guest-start','guest-restart','guest-stop',
+                         'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','guest-worker-prepare','fsevents-check','guest-start','guest-restart','guest-stop',
                          'server-status','server-start','server-stop','xcode-tools','xcode-install','xcode-expand-local','xcode-repair-local','xcode-complete-setup','terminal','terminal-start','mcp-start','mcp-stop','mcp-status','mcp-info','mcp-log','trim-plan','trim-simulators') and not re.fullmatch('[a-f0-9]{32}',request['id']):
     parser.error('Job ID required')
 if args.action in ('build','archive','resolve') and not args.scheme:

@@ -1,0 +1,22 @@
+# Guest Xcode worker
+
+The optional worker runs xcodebuild inside the macOS session that starts it.
+MacDroid stages the ARM64 executable with `macdroid guest-worker-prepare`.
+Start the displayed executable in Terminal in the booted macOS guest.
+MacDroid's scratch terminal starts a separate kernel instance and cannot
+provide the same bootstrap context.
+
+The worker checks the system launchd domain before accepting jobs. It listens
+on loopback port 8767 and creates a private, random token file. MacDroid uses
+that file to authenticate requests and streams output back to the build log.
+Stop the worker with Ctrl-C. If it terminates abruptly, check that no worker
+is running before removing its stale token file.
+
+When no token file exists, builds continue to use the existing scratch worker.
+A token with an unavailable worker produces an error. The worker permits one
+Xcode invocation at a time and limits it to 30 minutes. Xcode build scripts
+can execute code from the submitted project. Use trusted projects.
+
+Android compilation and repository simulation tests passed. The worker has
+not been started in the booted Poco guest and no real Xcode build has passed
+through it. The Android changes have not been packaged or installed.

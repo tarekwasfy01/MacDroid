@@ -19,6 +19,7 @@ license_asset.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy(repo_root/'THIRD_PARTY_LICENSES/xcodes-MIT.txt',license_asset)
 shutil.copy(repo_root/'app/assets/xcodes-patched-arm64.zip',app/'assets/xcodes-patched-arm64.zip')
 shutil.copy(repo_root/'build/local-mcp/workspace-mcp-darwin-arm64',app/'assets/workspace-mcp-darwin-arm64')
+shutil.copy(repo_root/'build/guest-worker/guest-worker-darwin-arm64',app/'assets/guest-worker-darwin-arm64')
 shutil.copy(repo_root/'upstream/local-workspace-mcp/LICENSE',app/'assets/third_party_licenses/local-workspace-mcp-MIT.txt')
 diagnostics = app/'assets/diagnostics'
 diagnostics.mkdir(parents=True,exist_ok=True)
@@ -31,6 +32,16 @@ def change(path, old, new):
 change(src/'Device.java','d = PHONE;', 'd = MAC;')
 change(src/'Device.java','{PHONE, PAD, MAC, WATCH}', '{MAC}')
 manifest = app/'AndroidManifest.xml'
+change(manifest,'<application', '<application android:networkSecurityConfig="@xml/macdroid_network_security"')
+network=app/'res/xml/macdroid_network_security.xml'
+network.write_text('''<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>
+''')
 change(manifest,'android:label="iDroid"','android:label="MacDroid - XcodeServer"')
 change(manifest,'@mipmap/ic_launcher','@drawable/macdroid')
 for suffix in ['logs','files','privilege','settings','shizuku']:
@@ -55,7 +66,7 @@ adaptive.mkdir(exist_ok=True)
     <foreground android:drawable="@drawable/macdroid"/>
 </adaptive-icon>""")
 change(manifest,'@drawable/macdroid','@drawable/launcher_macdroid')
-for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java','GuestTerminalActivity.java','XipExpander.java','CpioExtractor.java','LocalMcpService.java','GuestRestartGuard.java','GuestDiagnostics.java']:
+for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java','GuestTerminalActivity.java','XipExpander.java','CpioExtractor.java','LocalMcpService.java','GuestRestartGuard.java','GuestDiagnostics.java','GuestBuildWorker.java']:
     shutil.copy(authored/name,src)
 change(src/'Kernel.java', '''                    if (!unexpectedExit) {
                         ++generation;''', '''                    if (restart && !GuestRestartGuard.allow(android.os.SystemClock.elapsedRealtime())) {
