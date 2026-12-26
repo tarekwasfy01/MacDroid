@@ -103,3 +103,15 @@ A temporary process-local experiment suppressing the stream-start failure
 still produced an Xcode abort. It supplied no events and was discarded.
 A fix needs a working service context and event delivery, followed by real
 iOS and macOS builds.
+
+The versioned guest helper can be installed without an APK:
+
+```sh
+tools/cli/macdroid-deploy-diagnostics -s DEVICE_SERIAL
+tools/cli/macdroid -s DEVICE_SERIAL exec '/Users/darwin/MacDroid/Diagnostics/fsevents-HASH/check.sh'
+```
+
+The first command prints the exact path. It installs only diagnostic source
+and a runner under the guest workspace. It does not update the Android app,
+replace the kernel or change startup services. The Poco helper was run and
+reported the same stream-start failure.

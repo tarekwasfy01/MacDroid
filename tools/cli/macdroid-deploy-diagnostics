@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Tarek Wasfy
+"""Install a versioned FSEvents diagnostic helper in the guest workspace."""
+import argparse
+import base64
+import hashlib
+from pathlib import Path
+import subprocess
+import sys
+
+parser = argparse.ArgumentParser(description=__doc__)
+transport = parser.add_mutually_exclusive_group()
+transport.add_argument("-s", "--serial")
+transport.add_argument("--server")
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[2]
+source = (root / "tools/guest-probes/fsevents.c").read_bytes()
+runner = b"""#!/bin/sh
+set -eu
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+x=/Applications/Xcode.app/Contents/Developer
+sdk=$x/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
+echo '=== Xcode version ==='
+"$x/usr/bin/xcodebuild" -version
+echo '=== Worker launchd visibility ==='
+launchctl print system/com.apple.fseventsd 2>&1 | head -5 || true
+echo '=== FSEvents ==='
+"$x/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang" -isysroot "$sdk" "$here/fsevents.c" -framework CoreServices -framework CoreFoundation -o "$tmp/probe"
+"$tmp/probe"
+"""
+version = hashlib.sha256(source + runner).hexdigest()[:16]
+destination = "/Users/darwin/MacDroid/Diagnostics/fsevents-" + version
+encode = lambda data: base64.b64encode(data).decode("ascii")
+command = """
+set -eu
+umask 077
+parent=/Users/darwin/MacDroid/Diagnostics
+dest=DESTINATION
+mkdir -p "$parent"
+if mkdir "$dest" 2>/dev/null; then
+    printf %s 'SOURCE' | /usr/bin/base64 -D > "$dest/fsevents.c"
+    printf %s 'RUNNER' | /usr/bin/base64 -D > "$dest/check.sh"
+    chmod 700 "$dest/check.sh"
+else
+    test -f "$dest/fsevents.c" && test -f "$dest/check.sh"
+    test "$(/usr/bin/shasum -a 256 "$dest/fsevents.c" | cut -d ' ' -f 1)" = SOURCEHASH
+    test "$(/usr/bin/shasum -a 256 "$dest/check.sh" | cut -d ' ' -f 1)" = RUNNERHASH
+fi
+echo "diagnosticHelper=$dest/check.sh"
+""".replace("DESTINATION", destination).replace("SOURCEHASH", hashlib.sha256(source).hexdigest()
+).replace("RUNNERHASH", hashlib.sha256(runner).hexdigest()).replace("SOURCE", encode(source)).replace("RUNNER", encode(runner))
+cli = [sys.executable, str(root / "tools/cli/macdroid")]
+if args.serial:
+    cli += ["-s", args.serial]
+if args.server:
+    cli += ["--server", args.server]
+sys.exit(subprocess.call(cli + ["exec", command, "--timeout", "60"]))
