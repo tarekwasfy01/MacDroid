@@ -46,6 +46,7 @@ parser.add_argument('--offset',type=int,default=0,help='Output offset for termin
 parser.add_argument('--attach',help='Attach to an existing terminal session')
 parser.add_argument('--viewer',help='Path to the scrcpy executable')
 parser.add_argument('--open-app',action='store_true',help='Bring MacDroid to the front when opening the screen')
+parser.add_argument('--timeout',type=int,default=300,help='Timeout in seconds for exec (1–1800)')
 args = parser.parse_args()
 local_adb = Path(__file__).resolve().parents[2] / 'build/local-deps/platform-tools/platform-tools/adb'
 bundled_adb = Path(__file__).resolve().parent/'scrcpy/adb'
@@ -59,9 +60,11 @@ if args.action=='devices':
 if args.action in ('arm64-test','exec'):
     if args.demo: parser.error('A real macOS guest is required')
     bridge=Path(__file__).resolve().with_name('macdroid-mcp')
+    if not 1<=args.timeout<=1800: parser.error('--timeout must be between 1 and 1800 seconds')
     if args.action=='exec' and not args.item: parser.error('Pass a guest shell command to exec')
     command=[sys.executable,str(bridge),'--adb',adb[0]]
     command+=['--arm64-test'] if args.action=='arm64-test' else ['--command',args.item]
+    if args.action=='exec': command+=['--timeout-seconds',str(args.timeout)]
     if args.serial: command+=['--serial',args.serial]
     environment=os.environ.copy()
     if args.server:

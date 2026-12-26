@@ -7,8 +7,12 @@ The Android home screen offers two selectable modes. **Mac VM** is the default f
 ```mermaid
 flowchart LR
   M[Mac workstation] --> C[macdroid CLI]
+  M --> W[macdroid-workflow JSON runner]
+  W --> C
   C --> A[ADB over USB or paired Wi-Fi]
+  C --> H[Paired HTTPS over LAN or VPN]
   A --> P[Android build provider]
+  H --> P
   P --> Q[Job queue and isolated workspace]
   Q --> G[Dedicated macOS guest]
   G --> X[Xcode 27 and Apple SDKs]
@@ -16,11 +20,14 @@ flowchart LR
   Q --> A
   A --> C
   C --> M
+  M --> S[SMB share mounted in guest]
+  S --> G
 ```
 
 ## Components
 
 - `tools/cli/macdroid`: Mac-side command line for device discovery, status, project transfer, job control, log streaming, and artifact download.
+- `tools/cli/macdroid-workflow`: JSON workflow dispatcher. Upload workflows use the job queue; mounted-SMB workflows invoke Xcode directly through MCP and keep DerivedData on guest storage.
 - `app/src/main/java/dev/macdroid/s21/BuildProvider.java`: Android entry point used by the authorized ADB shell caller. The provider does not open a TCP listener.
 - `BuildEngine.java`: job workspace, build request, queue, process supervision, logs, cancellation, and result handling.
 - `DemoTools.java`: explicit fixture path for exercising the CLI and job lifecycle without invoking Apple tools.
@@ -32,6 +39,8 @@ flowchart LR
 The client sends a request via Android's provider call mechanism, uploads sources to a per-job workspace, then polls status or streams logs. The service validates requests, separates job data, and runs its queue. Build and archive operations are delegated to `xcodebuild` inside the configured guest. Completed products are returned as downloadable artifacts over the same ADB channel.
 
 The current simulation exercises this contract and checks job isolation and failure behavior. A real guest run must validate process invocation, project compatibility, permissions, storage, and artifact integrity before the path is considered operational with Xcode 27.
+
+SMB is an optional source path. The share is mounted inside macOS, so Xcode reads project files from that network volume without a separate MacDroid project upload. Workflow execution and SMB access are currently documented and implemented in the Mac-side runner, but guest-to-host reachability and a successful build from a mounted share still need a live Poco check.
 
 ## Security and operations
 

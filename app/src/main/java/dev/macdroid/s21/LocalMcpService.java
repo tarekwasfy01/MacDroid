@@ -83,7 +83,9 @@ final class LocalMcpService {
         }
         try (Socket socket=new Socket()) {
             socket.connect(new InetSocketAddress("127.0.0.1",PORT),2000);
-            socket.setSoTimeout(310000);
+            // run_command supports up to 30 minutes. Leave a small transport
+            // margin so long Xcode workflows can finish without a relay timeout.
+            socket.setSoTimeout(1830000);
             OutputStream upstream=socket.getOutputStream();
             upstream.write(("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\n"+
                     "Authorization: Bearer "+credential+"\r\nContent-Type: application/json\r\n"+

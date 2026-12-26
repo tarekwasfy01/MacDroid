@@ -62,10 +62,11 @@ normal project work because they track a project job and collect logs and
 artifacts.
 
 The HTTPS service has a dedicated MCP route when Local MCP is active. On the
-Poco tested on 2026-12-26, the HTTPS build API accepted project upload and
-scheme-discovery requests, while `POST /mcp` returned HTTP 404. MCP requests
-over ADB worked. Network MCP therefore needs a live device-side regression
-before it should be used as the remote default.
+Poco release app updated on 2026-12-26, `POST /mcp` and `xcodebuild -version`
+were verified over HTTPS. Network build and project-upload API requests also
+worked. This updates the earlier 404 observation, which came from the older
+test APK. Direct SMB workflow execution and guest reachability to a host share
+remain unverified. See the [workflow guide](workflows.md).
 
 ## Verified Poco run
 
@@ -89,7 +90,7 @@ claimed.
 | ADB CLI | Yes | Build API and MCP shell | Yes | Transfer and command execution work; Xcode aborts before compiling |
 | HTTPS CLI | Yes | Build API and interactive terminal | Yes | Transfer works; Xcode aborts before compiling |
 | MCP over ADB | Not a folder picker | Arbitrary guest shell commands | Shell output only | Tool list and `xcodebuild -version` verified |
-| MCP over HTTPS | Not a folder picker | Intended to match Local MCP | Shell output only | HTTP 404 on the tested device |
+| MCP over HTTPS | Not a folder picker | Arbitrary guest shell commands | Shell output only | `/mcp` and Xcode version query verified on the updated release app |
 
 Use the CLI upload and build job flow for routine work. Use MCP or the terminal
 for diagnostics and commands that need direct Xcode arguments.

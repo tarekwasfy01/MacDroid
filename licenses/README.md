@@ -2,6 +2,8 @@
 
 MacDroid contains original code and adaptations of upstream iDroid. The full license texts and notices are kept together here so the large upstream source archive does not need to be committed to this repository.
 
+The root [`LICENSE`](../LICENSE) is the user-facing project license: GPL-3.0-or-later. The same full license text is retained below as `MacDroid-GPL-3.0-or-later.txt` for the license index.
+
 - [`MacDroid-GPL-3.0-or-later.txt`](MacDroid-GPL-3.0-or-later.txt): project license for MacDroid-authored source in this repository.
 - [`upstream/iDroid-GPL-3.0-or-later.txt`](upstream/iDroid-GPL-3.0-or-later.txt): upstream iDroid license, copied from the v0.11.0 source.
 - [`upstream/iDroid-components-LICENSES.txt`](upstream/iDroid-components-LICENSES.txt): upstream notices and the Apache License 2.0 text for bundled Android dependencies, including Shizuku, AndroidHiddenApiBypass, and AndroidX Annotation.
