@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "macdroid-control",
+  "version": "1.0.0",
+  "description": "Guide ChatGPT through MacDroid XcodeServer over ADB, MCP, CLI, or its authenticated network API.",
+  "author": {
+    "name": "Tarek Wasfy"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "MacDroid Control",
+        "shortDescription": "Control remote Xcode builds",
+        "longDescription": "A workflow skill for operating an existing MacDroid XcodeServer from ChatGPT. It helps select an available ADB, MCP, CLI, or paired HTTPS route, submit and monitor Xcode jobs, and retrieve results. It does not host a MacDroid server or include device pairing secrets.",
+        "developerName": "Tarek Wasfy",
+        "category": "Developer Tools",
+        "defaultPrompt": "Build this project on my MacDroid Xcode server and return the results."
+      }
+    }
+  }
+}
