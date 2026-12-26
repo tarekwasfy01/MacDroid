@@ -11,12 +11,13 @@ import java.util.regex.*;
 
 /** Optional Xcode worker explicitly started in the booted guest. */
 final class GuestBuildWorker {
-    static final String DIRECTORY="/private/var/tmp/macdroid/guest-worker/";
+    static final String DIRECTORY="/Users/darwin/MacDroid/guest-worker/";
     private static final String ORIGIN="http://127.0.0.1:8767";
     private static final Pattern DATA=Pattern.compile("\"data\":\"([A-Za-z0-9+/=]+)\"");
     private static final Pattern EXIT=Pattern.compile("\"exit\":(-?[0-9]+)");
 
-    static String prepare(File root,InputStream input) throws Exception {
+    static String prepare(BuildEngine engine,InputStream input) throws Exception {
+        File root=engine.root;
         File dir=BuildEngine.safe(root,DIRECTORY.substring(1));
         Files.createDirectories(dir.toPath());
         Path target=new File(dir,"worker").toPath();
@@ -26,7 +27,35 @@ final class GuestBuildWorker {
             if (!temp.toFile().setExecutable(true,true)) throw new IOException("Cannot make worker executable");
             Files.move(temp,target,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
         } finally { Files.deleteIfExists(temp); }
-        return "Worker staged. Start it inside the booted macOS Terminal with "+DIRECTORY+"worker\n";
+        File desktop=BuildEngine.safe(root,"Users/darwin/Desktop");
+        Files.createDirectories(desktop.toPath());
+        Path launcher=new File(desktop,"Start-MacDroid-Worker.command").toPath();
+        String script="#!/bin/sh\nworker="+DIRECTORY+"worker\n"+
+                "if [ ! -x \"$worker\" ]; then echo 'Worker missing'; exit 1; fi\n"+
+                "if ! /bin/launchctl print system >/dev/null 2>&1; then echo 'Bootstrap unavailable'; exit 1; fi\n"+
+                "if ! /usr/bin/xcrun -sdk macosx metal -v >/dev/null 2>&1; then\n"+
+                "  echo 'Installing the matching Metal Toolchain through Xcode.'\n"+
+                "  /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -downloadComponent metaltoolchain || echo 'Metal installation failed. Check Xcode output and free storage.'\n"+
+                "fi\n"+
+                "echo 'Starting MacDroid Xcode worker. Press Control-C to stop.'\n"+
+                "exec \"$worker\" -token-file "+DIRECTORY+"token\n";
+        if (!Files.exists(launcher,LinkOption.NOFOLLOW_LINKS)) {
+            Files.write(launcher,script.getBytes(StandardCharsets.UTF_8),StandardOpenOption.CREATE_NEW);
+            if (!launcher.toFile().setExecutable(true,true)) throw new IOException("Cannot make launcher executable");
+        }
+        File scratch=Files.createTempDirectory(engine.files.toPath(),"worker-setup-").toFile();
+        try {
+            Process p=new ProcessBuilder(engine.loader.getAbsolutePath(),"--root",root.getAbsolutePath(),
+                    "--scratch",scratch.getAbsolutePath(),"--panel-port","0","/usr/sbin/chown",
+                    "501:20",DIRECTORY,DIRECTORY+"worker","/Users/darwin/Desktop/Start-MacDroid-Worker.command")
+                    .redirectErrorStream(true).redirectOutput(new File(scratch,"chown.log")).start();
+            if (!p.waitFor(30,java.util.concurrent.TimeUnit.SECONDS)) {
+                p.destroyForcibly();
+                throw new IOException("Guest worker ownership setup timed out");
+            }
+            if (p.exitValue()!=0) throw new IOException("Guest worker ownership setup failed");
+        } finally { BuildEngine.remove(scratch); }
+        return "Worker staged. Open Start-MacDroid-Worker.command on the macOS desktop.\n";
     }
 
     private static HttpURLConnection connect(String path,String token) throws IOException {

@@ -345,7 +345,7 @@ public final class BuildProvider extends ContentProvider {
             case "guest-worker-prepare":
                 if (engine.demo) throw new IOException("Guest worker is unavailable in simulation");
                 try (InputStream input=getContext().getAssets().open("guest-worker-darwin-arm64")) {
-                    out.write(GuestBuildWorker.prepare(engine.root,input).getBytes("UTF-8"));
+                    out.write(GuestBuildWorker.prepare(engine,input).getBytes("UTF-8"));
                 }
                 return 0;
             case "fsevents-check":
@@ -428,6 +428,9 @@ public final class BuildProvider extends ContentProvider {
                                 .getBytes("UTF-8"));
                         setup.write(trim.toByteArray());
                     }
+                }
+                try (InputStream input=getContext().getAssets().open("guest-worker-darwin-arm64")) {
+                    setup.write(GuestBuildWorker.prepare(real,input).getBytes("UTF-8"));
                 }
                 setup.write("buildVerification=not_run\n".getBytes("UTF-8"));
                 String pairing=startNetworkAndGetPairingInfo();

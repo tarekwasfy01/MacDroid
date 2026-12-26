@@ -40,3 +40,12 @@ failed with exit 65 because the matching Metal Toolchain was missing.
 A follow-up build of a temporary project copy without Metal was attempted.
 The first MCP request exceeded its timeout and the worker subsequently
 returned HTTP 409 while still busy. No successful build is claimed.
+
+## Desktop setup
+
+XcodeServer setup stages the worker and creates
+`Start-MacDroid-Worker.command` on the guest desktop if it is absent.
+Opening the launcher checks the bootstrap domain and attempts to download
+the matching Metal Toolchain when the Metal compiler is unavailable.
+It then starts the worker. A failed component download is shown in Terminal.
+The launcher remains a manual desktop item. It does not register a login item.

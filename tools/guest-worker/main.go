@@ -147,7 +147,7 @@ func (w *worker) serveHTTP(out http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	tokenPath := flag.String("token-file", "/private/var/tmp/macdroid/guest-worker/token", "private token file")
+	tokenPath := flag.String("token-file", "/Users/darwin/MacDroid/guest-worker/token", "private token file")
 	address := flag.String("listen", "127.0.0.1:8767", "loopback listener")
 	directory := flag.String("workspace", "/Users/darwin/MacDroid", "existing guest workspace")
 	flag.Parse()
