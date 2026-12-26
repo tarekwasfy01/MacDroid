@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Tarek Wasfy
+"""Check guest launchd and signing services without changing system settings."""
+import argparse
+import base64
+from pathlib import Path
+import subprocess
+import sys
+
+parser = argparse.ArgumentParser(description=__doc__)
+transport = parser.add_mutually_exclusive_group()
+transport.add_argument("-s", "--serial")
+transport.add_argument("--server", help="Paired HTTPS origin")
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[2]
+cli = [sys.executable, str(root / "tools/cli/macdroid")]
+if args.serial:
+    cli += ["-s", args.serial]
+if args.server:
+    cli += ["--server", args.server]
+source = base64.b64encode((root / "tools/guest-probes/service-check.sh").read_bytes()).decode()
+command = 'd=$(mktemp); trap \'rm -f "$d"\' EXIT; printf %s ' + source + ' | /usr/bin/base64 -D > "$d"; /bin/sh "$d"'
+sys.exit(subprocess.call(cli + ["exec", command, "--timeout", "120"]))
