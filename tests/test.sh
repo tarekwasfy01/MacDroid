@@ -14,7 +14,7 @@ cat > "$FIXTURE/source/ExportOptions.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict><key>method</key><string>development</string></dict></plist>
 PLIST
-javac --release 8 -d "$FIXTURE/classes" app/src/main/java/dev/macdroid/s21/BuildEngine.java app/src/main/java/dev/macdroid/s21/DemoTools.java tests/java/Driver.java
+javac --release 8 -d "$FIXTURE/classes" app/src/main/java/dev/macdroid/s21/BuildEngine.java app/src/main/java/dev/macdroid/s21/DemoTools.java tests/java/Driver.java tests/java/XipExpander.java
 cli="$PWD/tools/cli/macdroid"
 "$cli" --help | grep -q 'cancel-all'
 "$cli" --help | grep -q 'clean-all'
