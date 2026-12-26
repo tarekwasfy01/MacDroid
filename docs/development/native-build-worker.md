@@ -52,3 +52,30 @@ CoreSimulator framework. The Xcode 27.2 installation on the same host also
 failed with an unresolved Objective-C import in SymbolicationDT. The remote
 SSH path and GitHub-hosted workflow have not been live-tested. This backend
 does not repair local Poco xcodebuild.
+
+## Build a project in its own GitHub repository
+
+The reusable `native-xcode-build.yml` workflow accepts a project or workspace
+path, shared scheme, SDK, action and exact Xcode version. A caller in another
+repository can use the following job. It checks out the caller's repository
+and uploads unsigned results to that run's artifacts.
+
+```yaml
+jobs:
+  build:
+    uses: tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/.github/workflows/native-xcode-build.yml@main
+    with:
+      project: App.xcodeproj
+      scheme: App
+      sdk: iphoneos
+      action: build
+      xcode_version: '27.3'
+```
+
+The same workflow can be started manually in the MacDroid repository for
+projects already committed there. Do not copy private source into this public
+repository. Run the reusable workflow from the private project repository
+instead. Signing and IPA export are not configured.
+
+The [verified native smoke run](../testing/evidence/github-xcode-27-3.md)
+passed on Xcode 27.3 for both platforms. Local Poco builds remain unresolved.

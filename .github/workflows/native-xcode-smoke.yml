@@ -71,6 +71,11 @@ jobs:
           tools/cli/macdroid-native-build --local --root fixtures/xcode \
             --project SmokeApp.xcodeproj --scheme MacDroidSmoke --sdk macosx \
             --developer-dir "$DEVELOPER_DIR" --output "$RUNNER_TEMP/macdroid-macos"
+      - name: Archive iOS smoke project without signing
+        run: |
+          tools/cli/macdroid-native-build --local --root fixtures/xcode \
+            --project SmokeApp.xcodeproj --scheme MacDroidSmoke --sdk iphoneos --action archive \
+            --developer-dir "$DEVELOPER_DIR" --output "$RUNNER_TEMP/macdroid-ios-archive"
       - name: Upload diagnostics and results
         if: always()
         uses: actions/upload-artifact@v4
@@ -79,4 +84,5 @@ jobs:
           path: |
             ${{ runner.temp }}/macdroid-ios
             ${{ runner.temp }}/macdroid-macos
+            ${{ runner.temp }}/macdroid-ios-archive
           if-no-files-found: warn

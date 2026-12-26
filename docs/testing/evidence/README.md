@@ -17,3 +17,5 @@ The [S21 guest boot confirmation](s21-guest-boot-confirmation.md) records the us
 When device tests are run, add a concise report containing date, app revision, S21 model/build, guest configuration, command, outcome, and artifact checksum. Remove personal identifiers, Wi-Fi addresses, pairing codes, project contents, and credentials before adding evidence. Separate simulated, host-only, device, and real Xcode results explicitly.
 
 The [Poco FSEvents diagnosis](poco-fsevents-diagnosis.md) records the current real-build blocker and follow-up checks.
+
+[Native Xcode 27.3 GitHub build verification](github-xcode-27-3.md) records the successful unsigned iOS and macOS smoke builds.

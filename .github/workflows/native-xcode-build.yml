@@ -1,0 +1,125 @@
+# Copyright (c) 2026 Tarek Wasfy
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Native Xcode build
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Project or workspace path relative to the repository
+        default: fixtures/xcode/SmokeApp.xcodeproj
+        required: true
+      scheme:
+        description: Shared Xcode scheme
+        default: MacDroidSmoke
+        required: true
+      sdk:
+        type: choice
+        options: [iphoneos, macosx]
+        default: iphoneos
+      action:
+        type: choice
+        options: [build, archive]
+        default: build
+      xcode_version:
+        description: Exact installed Xcode version
+        default: '27.3'
+        required: true
+  workflow_call:
+    inputs:
+      project:
+        type: string
+        required: true
+      scheme:
+        type: string
+        required: true
+      sdk:
+        type: string
+        default: iphoneos
+      action:
+        type: string
+        default: build
+      xcode_version:
+        type: string
+        default: '27.3'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        shell: bash
+        env:
+          REQUIRED_XCODE: ${{ inputs.xcode_version }}
+        run: |
+          set -euo pipefail
+          [[ "$REQUIRED_XCODE" == 27.* ]] || { echo "Xcode 27 required"; exit 1; }
+          for app in /Applications/Xcode*.app; do
+            developer="$app/Contents/Developer"
+            [ -x "$developer/usr/bin/xcodebuild" ] || continue
+            version=$(DEVELOPER_DIR="$developer" /usr/bin/xcodebuild -version | head -1 || true)
+            if [[ "$version" == "Xcode $REQUIRED_XCODE" ]]; then
+              echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          echo "Requested Xcode $REQUIRED_XCODE is not installed."
+          exit 1
+      - name: Build unsigned project
+        shell: bash
+        env:
+          PROJECT: ${{ inputs.project }}
+          SCHEME: ${{ inputs.scheme }}
+          SDK: ${{ inputs.sdk }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          case "$SDK" in
+            iphoneos) platform=iOS ;;
+            macosx) platform=macOS ;;
+            *) echo "Invalid SDK"; exit 2 ;;
+          esac
+          case "$ACTION" in build|archive) ;; *) echo "Invalid action"; exit 2 ;; esac
+          [[ -n "$SCHEME" && "$SCHEME" != -* ]] || { echo "Invalid scheme"; exit 2; }
+          project=$(python3 - <<'PYTHON'
+          import os
+          from pathlib import Path
+          root = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+          path = (root / os.environ["PROJECT"]).resolve()
+          if root not in path.parents or not path.is_dir() or path.suffix not in (".xcodeproj", ".xcworkspace"):
+              raise SystemExit("Invalid project path")
+          print(path)
+          PYTHON
+          )
+          case "$project" in
+            *.xcworkspace) kind=-workspace ;;
+            *) kind=-project ;;
+          esac
+          results="$RUNNER_TEMP/macdroid-results"
+          mkdir -p "$results"
+          args=("$kind" "$project" -scheme "$SCHEME" -configuration Release
+                -sdk "$SDK" -destination "generic/platform=$platform"
+                -derivedDataPath "$RUNNER_TEMP/macdroid-derived"
+                -resultBundlePath "$results/Build.xcresult"
+                "CODE_SIGNING_ALLOWED=NO" "SYMROOT=$results/Products")
+          if [ "$ACTION" = archive ]; then args+=(-archivePath "$results/App.xcarchive"); fi
+          /usr/bin/xcodebuild "${args[@]}" "$ACTION" 2>&1 | tee "$results/build.log"
+      - name: Package results
+        if: always()
+        shell: bash
+        run: |
+          if [ -d "$RUNNER_TEMP/macdroid-results" ]; then
+            tar -czf "$RUNNER_TEMP/macdroid-results.tar.gz" -C "$RUNNER_TEMP" macdroid-results
+          fi
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macdroid-native-results
+          path: ${{ runner.temp }}/macdroid-results.tar.gz
+          if-no-files-found: warn
