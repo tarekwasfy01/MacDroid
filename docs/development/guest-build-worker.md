@@ -29,3 +29,14 @@ It reported `bootstrap_available=false`, as expected for that process.
 The process was stopped after the check. The staged executable is at
 `/private/var/tmp/macdroid/guest-worker/worker-staged`. It has not been
 started in the booted guest session. A real Xcode build remains unverified.
+
+## Booted guest test
+
+The user started the desktop launcher on the Poco. The worker reported
+`bootstrap_available=true`. Xcode 27.3 successfully listed the
+MacDroidSmoke scheme. Real iOS and macOS builds reached CompileMetalFile and
+failed with exit 65 because the matching Metal Toolchain was missing.
+
+A follow-up build of a temporary project copy without Metal was attempted.
+The first MCP request exceeded its timeout and the worker subsequently
+returned HTTP 409 while still busy. No successful build is claimed.
