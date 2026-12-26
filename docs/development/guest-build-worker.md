@@ -7,7 +7,7 @@ MacDroid's scratch terminal starts a separate kernel instance and cannot
 provide the same bootstrap context.
 
 The worker checks the system launchd domain before accepting jobs. It listens
-on loopback port 8767 and creates a private, random token file. MacDroid uses
+on an automatically assigned loopback port and creates private token and endpoint files. MacDroid uses
 that file to authenticate requests and streams output back to the build log.
 Stop the worker with Ctrl-C. If it terminates abruptly, check that no worker
 is running before removing its stale token file.

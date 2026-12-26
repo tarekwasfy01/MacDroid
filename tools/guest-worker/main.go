@@ -163,7 +163,7 @@ func (w *worker) serveHTTP(out http.ResponseWriter, r *http.Request) {
 
 func main() {
 	tokenPath := flag.String("token-file", "/Users/darwin/MacDroid/guest-worker/token", "private token file")
-	address := flag.String("listen", "127.0.0.1:8767", "loopback listener")
+	address := flag.String("listen", "127.0.0.1:0", "loopback listener")
 	directory := flag.String("workspace", "/Users/darwin/MacDroid", "existing guest workspace")
 	flag.Parse()
 	host, _, err := net.SplitHostPort(*address)
@@ -198,6 +198,13 @@ func main() {
 	if err = f.Close(); err != nil {
 		log.Fatal("cannot close token")
 	}
+	// Publish the dynamically assigned loopback port beside the private token.
+	endpoint := filepath.Join(filepath.Dir(*tokenPath), "endpoint")
+	port := listener.Addr().(*net.TCPAddr).Port
+	if err = os.WriteFile(endpoint, []byte(fmt.Sprint(port)), 0600); err != nil {
+		log.Fatal("cannot write worker endpoint")
+	}
+	defer os.Remove(endpoint)
 	probeCtx, probeCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	bootstrap := exec.CommandContext(probeCtx, "/bin/launchctl", "print", "system").Run() == nil
 	probeCancel()

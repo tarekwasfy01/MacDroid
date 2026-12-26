@@ -12,7 +12,6 @@ import java.util.regex.*;
 /** Optional Xcode worker explicitly started in the booted guest. */
 final class GuestBuildWorker {
     static final String DIRECTORY="/Users/darwin/MacDroid/guest-worker/";
-    private static final String ORIGIN="http://127.0.0.1:8767";
     private static final Pattern DATA=Pattern.compile("\"data\":\"([A-Za-z0-9+/=]+)\"");
     private static final Pattern EXIT=Pattern.compile("\"exit\":(-?[0-9]+)");
 
@@ -65,8 +64,8 @@ final class GuestBuildWorker {
         return "Worker staged. Open Start-MacDroid-Worker.command on the macOS desktop.\n";
     }
 
-    private static HttpURLConnection connect(String path,String token) throws IOException {
-        HttpURLConnection c=(HttpURLConnection)new URL(ORIGIN+path).openConnection(Proxy.NO_PROXY);
+    private static HttpURLConnection connect(String path,String token,int port) throws IOException {
+        HttpURLConnection c=(HttpURLConnection)new URL("http://127.0.0.1:"+port+path).openConnection(Proxy.NO_PROXY);
         c.setInstanceFollowRedirects(false);
         c.setConnectTimeout(5000);
         c.setReadTimeout(1800000);
@@ -92,7 +91,15 @@ final class GuestBuildWorker {
         if (tokenFile.length()>128) throw new IOException("Invalid guest worker token file");
         String token=new String(Files.readAllBytes(tokenFile.toPath()),StandardCharsets.US_ASCII).trim();
         if (!token.matches("[A-Za-z0-9_-]{43}")) throw new IOException("Invalid guest worker token file");
-        HttpURLConnection status=connect("/v1/status",token);
+        File endpoint=new File(tokenFile.getParentFile(),"endpoint");
+        int port=18767;
+        if (endpoint.isFile()) {
+            if (endpoint.length()>5) throw new IOException("Invalid guest worker endpoint");
+            try { port=Integer.parseInt(new String(Files.readAllBytes(endpoint.toPath()),StandardCharsets.US_ASCII).trim()); }
+            catch (NumberFormatException e) { throw new IOException("Invalid guest worker endpoint",e); }
+            if (port<1024 || port>65535) throw new IOException("Invalid guest worker port");
+        }
+        HttpURLConnection status=connect("/v1/status",token,port);
         try {
             status.setReadTimeout(5000);
             if (status.getResponseCode()!=200) throw new IOException("Guest worker authentication failed");
@@ -111,7 +118,7 @@ final class GuestBuildWorker {
             json.append(quote(args.get(i)));
         }
         json.append("]}");
-        HttpURLConnection c=connect("/v1/run",token);
+        HttpURLConnection c=connect("/v1/run",token,port);
         task.connection=c;
         try {
             if (task.cancelled) return 130;
