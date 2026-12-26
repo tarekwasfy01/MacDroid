@@ -32,6 +32,14 @@ public final class Driver {
                 if (!engine.cancel(id) || slow.get()!=130 || queued.get()!=0) throw new AssertionError("cancel or queue failed");
                 System.out.println("PASS: cancellation and queue progression");
             } finally { pool.shutdownNow(); }
+        } else if (action.equals("output-check")) {
+            BuildEngine.XcodeOutput output = new BuildEngine.XcodeOutput();
+            for (String part : new String[]{"ikernel: abort_with_", "payload\n", "** BUILD SUC", "CEEDED **\n"}) {
+                byte[] bytes = part.getBytes("UTF-8");
+                output.accept(bytes,bytes.length);
+            }
+            if (!output.aborted || !output.succeeded) throw new AssertionError("Split diagnostics missing");
+            System.out.println("PASS: split Xcode success and abort diagnostics");
         } else if (action.equals("gates")) {
             BuildEngine real = new BuildEngine(files,new File(files,"absent"),false);
             try {

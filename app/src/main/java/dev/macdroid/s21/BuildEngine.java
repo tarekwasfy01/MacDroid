@@ -167,12 +167,26 @@ final class BuildEngine {
 
     static final class Task {
         volatile boolean cancelled;
+        volatile boolean xcodeSuccess;
         volatile Process process;
         String state() { return cancelled ? "stopping" : process == null ? "queued" : "running"; }
         void cancel() {
             cancelled = true;
             Process p = process;
             if (p != null) p.destroyForcibly();
+        }
+    }
+
+    // Guest diagnostics can be split across process output reads.
+    static final class XcodeOutput {
+        private String overlap = "";
+        boolean aborted, succeeded;
+        void accept(byte[] bytes, int length) {
+            String chunk = overlap + new String(bytes, 0, length, StandardCharsets.ISO_8859_1);
+            aborted |= chunk.contains("ikernel: abort_with_payload") ||
+                    chunk.contains("assertion failure: \"error\" ->");
+            succeeded |= chunk.contains("** BUILD SUCCEEDED **") || chunk.contains("** ARCHIVE SUCCEEDED **");
+            overlap = chunk.substring(Math.max(0, chunk.length() - 80));
         }
     }
 
@@ -250,6 +264,7 @@ final class BuildEngine {
         if (task.cancelled) return 130;
         Process p = new ProcessBuilder(cmd).directory(root.getParentFile()).redirectErrorStream(true).start();
         task.process = p;
+        XcodeOutput diagnostics = new XcodeOutput();
         try {
             p.getOutputStream().close();
             if (task.cancelled) p.destroyForcibly();
@@ -257,13 +272,17 @@ final class BuildEngine {
                 byte[] buf = new byte[8192];
                 int n;
                 while ((n=input.read(buf)) != -1) {
+                    // The guest loader can return zero after an Xcode process
+                    // aborts. Inspect its diagnostic across read boundaries.
+                    diagnostics.accept(buf,n);
+                    if (diagnostics.succeeded) task.xcodeSuccess=true;
                     if (capture != null && capture.size() < 65536) capture.write(buf,0,n);
                     out.write(buf,0,n);
                     out.flush();
                 }
             }
             int result = p.waitFor();
-            return task.cancelled ? 130 : result;
+            return task.cancelled ? 130 : diagnostics.aborted && result==0 ? 134 : result;
         } finally {
             if (p.isAlive()) p.destroyForcibly();
             task.process = null;
@@ -811,7 +830,12 @@ final class BuildEngine {
                 Collections.addAll(args,"-resultBundlePath",output+"/Build.xcresult");
                 if (action.equals("archive")) Collections.addAll(args,"-archivePath",output+"/App.xcarchive","archive");
                 else Collections.addAll(args,"SYMROOT="+output+"/Products","CODE_SIGNING_ALLOWED=NO","build");
+                task.xcodeSuccess=false;
                 rc = invoke(task,scratch,args,stream,null);
+                if (!demo && rc == 0 && !task.xcodeSuccess) {
+                    stream.write("\nXcode exited without a build or archive success marker. No result was published.\n".getBytes(StandardCharsets.UTF_8));
+                    rc = 1;
+                }
                 if (rc == 0) Files.write(new File(dir,"latest").toPath(),result.getBytes(StandardCharsets.UTF_8));
                 return rc;
             }

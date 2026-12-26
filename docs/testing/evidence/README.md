@@ -15,3 +15,5 @@ The [Samsung progress-status fix test](s21-progress-fix-test.md) records the upd
 The [S21 guest boot confirmation](s21-guest-boot-confirmation.md) records the user's confirmation that macOS runs, alongside the last CLI status and the unavailable ADB check. The [1.0.0-alpha.1 candidate notes](../../releases/1.0.0-alpha.1.md) summarize the APK and remaining Xcode 27 limitations.
 
 When device tests are run, add a concise report containing date, app revision, S21 model/build, guest configuration, command, outcome, and artifact checksum. Remove personal identifiers, Wi-Fi addresses, pairing codes, project contents, and credentials before adding evidence. Separate simulated, host-only, device, and real Xcode results explicitly.
+
+The [Poco FSEvents diagnosis](poco-fsevents-diagnosis.md) records the current real-build blocker and follow-up checks.

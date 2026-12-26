@@ -21,6 +21,7 @@ cli="$PWD/tools/cli/macdroid"
 cd "$FIXTURE"
 demo() { "$cli" --demo "$@"; }
 driver() { java -cp classes dev.idroid.panel.Driver "$FIXTURE" "$@"; }
+driver output-check unused
 id=$(demo upload "source/Demo App.xcodeproj")
 second=$(demo upload source/Demo.xcworkspace)
 [[ ! -e simulation/inbox/$id/src/omit.p8 ]]
