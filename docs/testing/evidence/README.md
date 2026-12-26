@@ -10,6 +10,8 @@ The [Poco real-project Xcode run](poco-real-projects-2026-12-26.md) records succ
 
 The [version 1.0.1 live report](poco-real-projects-v17-2026-12-26.md) records those real builds again after installing version code 17, plus an authenticated root-MCP check and retrieval of both result archives.
 
+The [version 1.0.1 live smoke report](poco-live-smoke-v1.0.1-2026-12-26.md) records fresh iOS 27.3 and macOS 27.3 builds of the Swift/Objective-C/assets/Metal fixture and a generic unsigned iOS archive, alongside Apple's April 2027 SDK/deployment-target minimums.
+
 The [Android 1.0.1 package report](android-release-1.0.1.md) records the signed APK/AAB checks, bundle validation, device install, and SHA-256 digests.
 
 The [Galaxy S21 install storage observation](s21-install-storage-observation.md) records the incomplete firmware install attempt and the loss of wireless ADB before its final outcome could be confirmed.
