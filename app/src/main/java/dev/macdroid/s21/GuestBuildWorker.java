@@ -33,9 +33,16 @@ final class GuestBuildWorker {
         String script="#!/bin/sh\nworker="+DIRECTORY+"worker\n"+
                 "if [ ! -x \"$worker\" ]; then echo 'Worker missing'; exit 1; fi\n"+
                 "if ! /bin/launchctl print system >/dev/null 2>&1; then echo 'Bootstrap unavailable'; exit 1; fi\n"+
+                "if [ -f "+DIRECTORY+"token ]; then echo 'Worker token exists. Check the running worker before restarting.'; exit 1; fi\n"+
                 "if ! /usr/bin/xcrun -sdk macosx metal -v >/dev/null 2>&1; then\n"+
-                "  echo 'Installing the matching Metal Toolchain through Xcode.'\n"+
-                "  /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -downloadComponent metaltoolchain || echo 'Metal installation failed. Check Xcode output and free storage.'\n"+
+                "  xb=/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild\n"+
+                "  dmg="+DIRECTORY+"metalToolchain.dmg\n"+
+                "  if [ -f \"$dmg\" ]; then\n"+
+                "    \"$xb\" -importComponent metalToolchain -importPath \"$dmg\" || echo 'Metal import failed.'\n"+
+                "  else\n"+
+                "    \"$xb\" -downloadComponent metalToolchain || echo 'Metal download failed. A matching exported component can be placed at the guest-worker/metalToolchain.dmg path.'\n"+
+                "  fi\n"+
+                "  /usr/bin/xcrun -sdk macosx metal -v >/dev/null 2>&1 || echo 'Metal builds remain unavailable.'\n"+
                 "fi\n"+
                 "echo 'Starting MacDroid Xcode worker. Press Control-C to stop.'\n"+
                 "exec \"$worker\" -token-file "+DIRECTORY+"token\n";

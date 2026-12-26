@@ -58,3 +58,22 @@ the retry. The desktop launcher runs the component installer before starting
 the worker, so reopening it can attempt the download in the desktop session.
 The worker now bounds waits on inherited output pipes after xcodebuild exits.
 The updated worker needs a new application build and a fresh worker start.
+
+## Metal component recovery
+
+The desktop launcher first checks for a locally supplied matching
+`metalToolchain.dmg` in `/Users/darwin/MacDroid/guest-worker/`. It imports the
+component with Xcode's `-importComponent` command. Otherwise it attempts
+`-downloadComponent metalToolchain`. The worker still starts if either operation
+fails, allowing non-Metal builds. Metal builds require a successful compiler
+probe. The component must match the selected Xcode build.
+
+On a Mac with a working installation of the same Xcode, use Apple's documented
+`xcodebuild -downloadComponent metalToolchain -exportPath <directory>` and copy
+the exported component to the guest path above. Apple documents component
+export and import at
+https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components
+
+On the Poco, Xcode 27.3 (27C47) reported a catalog fetch failure. A matching
+component has not yet been imported or verified. The host's Xcode 26.5 export
+attempt failed while loading a required simulator plugin.
