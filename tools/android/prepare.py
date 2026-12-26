@@ -14,6 +14,7 @@ import hashlib
 assert hashlib.sha256(xz.read_bytes()).hexdigest() == '95c63c1a55b22dd6453890a419cc1a640f790bbf7d8ae82db1e30aefefb08888'
 shutil.copy(xz,runtime)
 shutil.copy(authored/'HomeActivity.java',src)
+shutil.copy(authored/'MacDroidPanelControl.java',src)
 license_asset = app/'assets/third_party_licenses/xcodes-MIT.txt'
 license_asset.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy(repo_root/'THIRD_PARTY_LICENSES/xcodes-MIT.txt',license_asset)
@@ -30,6 +31,10 @@ def change(path, old, new):
     data = path.read_text()
     assert old in data,old
     path.write_text(data.replace(old,new))
+change(src/'PanelLink.java','socket = s;\n                    output = out;',
+       'socket = s;\n                    MacDroidPanelControl.connected(this);\n                    output = out;')
+change(src/'PanelLink.java','socket = null;\n                    output = null;',
+       'MacDroidPanelControl.disconnected(this);\n                    socket = null;\n                    output = null;')
 change(src/'Device.java','d = PHONE;', 'd = MAC;')
 change(src/'Device.java','{PHONE, PAD, MAC, WATCH}', '{MAC}')
 manifest = app/'AndroidManifest.xml'

@@ -361,7 +361,10 @@ public class HomeActivity extends Activity {
                 .setNegativeButton("Cancel",null).setPositiveButton("Start",(d,w) -> {
                     if (Build.VERSION.SDK_INT>=36 && checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
                         requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"},REQUEST_SERVER_START);
-                    else runServerAction("server-start");
+                    else {
+                        startActivity(new Intent(this,MainActivity.class));
+                        runServerAction("server-start");
+                    }
                 }).show());
         button("Stop XcodeServer",false,v -> new android.app.AlertDialog.Builder(this)
                 .setTitle("Stop XcodeServer?")
@@ -484,6 +487,11 @@ public class HomeActivity extends Activity {
             runOnUiThread(() -> {
                 progress.dismiss();
                 if (isFinishing() || isDestroyed()) return;
+                java.util.regex.Matcher terminal=java.util.regex.Pattern.compile("terminalSession=([a-f0-9]{32})").matcher(message);
+                if (status==0 && terminal.find()) {
+                    startActivity(new Intent(this,GuestTerminalActivity.class).putExtra("terminalSession",terminal.group(1)));
+                    return;
+                }
                 new android.app.AlertDialog.Builder(this).setTitle("XcodeServer")
                         .setMessage("Exit: "+status+"\n\n"+message+"\nKeep pairing credentials private.")
                         .setPositiveButton("Close",null).show();

@@ -19,6 +19,7 @@ import time
 import uuid
 import zipfile
 import io
+import gzip
 import shutil
 import signal
 
@@ -109,6 +110,11 @@ if args.action=='screen':
 if args.action=='open':
     if args.server: parser.error('open is an ADB-only action')
     sys.exit(sp.call(adb+['shell','am','start','-n','dev.macdroid.s21/dev.idroid.panel.HomeActivity']))
+if args.action=='server-start' and not args.server:
+    # Android requires a foreground activity to display the guest desktop.
+    sp.run(adb+['shell','am','start','-n','dev.macdroid.s21/dev.idroid.panel.MainActivity',
+                '--activity-clear-top','--activity-single-top'],
+           check=True,stdout=sp.DEVNULL)
 if args.action in ('network-start','network-stop') and args.server:
     parser.error('network-start and network-stop require ADB; start the HTTPS service over USB or wireless ADB')
 if args.server and (not args.token or not args.pin):
@@ -313,7 +319,9 @@ def receive(output):
     if args.server:
         return network_receive(output)
     payload = base64.urlsafe_b64encode(json.dumps(request).encode()).decode().rstrip('=')
-    cmd = transport+['read','--uri',authority+'rpc/'+payload,'--user','0']
+    # Binary responses must bypass the Android shell protocol. The shell
+    # transport can truncate large content-provider streams on some devices.
+    cmd = adb+['exec-out','content','read','--uri',authority+'rpc/'+payload,'--user','0']
     tail = b''
     with sp.Popen(cmd,stdout=sp.PIPE) as proc:
         while True:
@@ -408,6 +416,12 @@ elif args.action=='download':
         except BaseException:
             dest.unlink()
             raise
+    try:
+        with gzip.open(dest,'rb') as archive:
+            for block in iter(lambda: archive.read(65536),b''): pass
+    except (OSError, EOFError) as error:
+        dest.unlink()
+        raise SystemExit('Downloaded archive is incomplete. Retry the download.') from error
     print(dest)
 else:
     result=receive(sys.stdout.buffer)

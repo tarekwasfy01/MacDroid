@@ -18,6 +18,16 @@ import java.nio.file.*;
 
 public final class BuildProvider extends ContentProvider {
     private static volatile BuildProvider active;
+    static void showGuestDesktop() throws IOException {
+        BuildProvider provider=active;
+        if (provider==null || provider.getContext()==null) throw new IOException("MacDroid is unavailable");
+        Context app=provider.getContext().getApplicationContext();
+        BackgroundService.start(app);
+        Kernel.boot(app);
+        Intent intent=new Intent(provider.getContext(),MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        provider.getContext().startActivity(intent);
+    }
     static long[] xipProgress() {
         BuildProvider provider=active;
         if (provider==null || provider.real==null) return new long[]{0,-1};
@@ -34,6 +44,30 @@ public final class BuildProvider extends ContentProvider {
     private boolean serverMode() {
         return "xcode_server".equals(getContext().getSharedPreferences("macdroid",Context.MODE_PRIVATE)
                 .getString("mode","mac_vm"));
+    }
+    private String stageWorker() throws Exception {
+        try (InputStream input=getContext().getAssets().open("guest-worker-darwin-arm64");
+             InputStream metal=getContext().getAssets().open("install-metal.py")) {
+            String result=GuestBuildWorker.prepare(real,input,metal);
+            GuestBuildWorker.ensureRunning(real);
+            return result;
+        }
+    }
+
+    private String finishSetupAfter(String session) {
+        Thread setup=new Thread(() -> {
+            try {
+                if (real.awaitTerminal(session)==0 && real.xcodebuildFile().isFile()) {
+                    stageWorker();
+                    android.util.Log.i("MacDroid","Xcode worker staged after setup");
+                }
+            } catch (Exception error) {
+                android.util.Log.w("MacDroid","Xcode worker setup could not finish: "+error.getClass().getSimpleName());
+            }
+        },"MacDroid Xcode setup");
+        setup.setDaemon(true);
+        setup.start();
+        return session;
     }
     private String startNetworkAndGetPairingInfo() throws Exception {
         if (!NetworkBuildService.isRunning(getContext())) NetworkBuildService.start(getContext());
@@ -249,23 +283,23 @@ public final class BuildProvider extends ContentProvider {
             case "mcp-log":
                 LocalMcpService.log(engine,out); return 0;
             case "xcode-complete-setup":
-                out.write(("terminalSession="+engine.completeXcodeSetup()+"\n").getBytes("UTF-8")); return 0;
+                out.write(("terminalSession="+finishSetupAfter(engine.completeXcodeSetup())+"\n").getBytes("UTF-8")); return 0;
             case "xcode-fetch": {
                 if (engine.demo) throw new IOException("XIP download is unavailable in simulation");
                 String hash=engine.fetchXip(id,req.optString("url",""));
-                String session=engine.installXip(id,hash);
+                String session=finishSetupAfter(engine.installXip(id,hash));
                 out.write(("terminalSession="+session+"\n").getBytes("UTF-8"));
                 return 0;
             }
             case "xcode-import": {
                 if (engine.demo) throw new IOException("XIP import is unavailable in simulation");
-                String session=engine.installXip(id,req.optString("sha256",""));
+                String session=finishSetupAfter(engine.installXip(id,req.optString("sha256","")));
                 out.write(("terminalSession="+session+"\n").getBytes("UTF-8"));
                 return 0;
             }
             case "xcode-expand-local": {
                 if (engine.demo) throw new IOException("XIP expansion is unavailable in simulation");
-                String session=XipExpander.expand(engine);
+                String session=finishSetupAfter(XipExpander.expand(engine));
                 out.write(("terminalSession="+session+"\n").getBytes("UTF-8"));
                 return 0;
             }
@@ -275,7 +309,7 @@ public final class BuildProvider extends ContentProvider {
                 return 0;
             case "xcode-finalize-local": {
                 if (engine.demo) throw new IOException("Xcode setup is unavailable in simulation");
-                String session=XipExpander.finalizeStage(engine,id);
+                String session=finishSetupAfter(XipExpander.finalizeStage(engine,id));
                 out.write(("terminalSession="+session+"\n").getBytes("UTF-8"));
                 return 0;
             }
@@ -285,7 +319,7 @@ public final class BuildProvider extends ContentProvider {
                 if (engine.demo) throw new IOException("Xcode installation is unavailable in simulation");
                 String idForDownload=java.util.UUID.randomUUID().toString().replace("-","");
                 String hash=engine.fetchXip(idForDownload,BuildEngine.XCODE_27_3_URL);
-                String terminal=engine.installXip(idForDownload,hash);
+                String terminal=finishSetupAfter(engine.installXip(idForDownload,hash));
                 out.write(("xcodeVersion=27.3\nterminalSession="+terminal+"\n"+
                         "Connect with `macdroid terminal --attach "+terminal+"` to watch progress or complete Apple sign-in.\n")
                         .getBytes("UTF-8"));
@@ -404,13 +438,17 @@ public final class BuildProvider extends ContentProvider {
                         .getBytes("UTF-8"));
                 File xcodeFile=real.xcodebuildFile();
                 if (!xcodeFile.isFile()) {
-                    setup.write(("xcodeSetup=import_required\n"+
-                            "next=Open MacDroid and choose Set up Xcode 27.3. You can also use macdroid xcode-import with an official XIP.\n")
+                    String version=latestVersion!=null && latestVersion.matches("27(?:[.][0-9]+){1,2}")
+                            ? latestVersion : "27.3";
+                    String session=finishSetupAfter(real.startXcodeInstall(version));
+                    setup.write(("xcodeSetup=install_started\nterminalSession="+session+"\n")
                             .getBytes("UTF-8"));
                 } else if (latestVersion==null) {
+                    setup.write(stageWorker().getBytes("UTF-8"));
                     setup.write(("xcodeSetup=version_check_unavailable\n"+
                             "reason="+latestError+"\n").getBytes("UTF-8"));
                 } else {
+                    setup.write(stageWorker().getBytes("UTF-8"));
                     ByteArrayOutputStream versionOutput=new ByteArrayOutputStream();
                     int probeCode=real.run("probe","","macosx","","Release","",versionOutput);
                     String installed=versionOutput.toString("UTF-8");
@@ -429,10 +467,6 @@ public final class BuildProvider extends ContentProvider {
                                 .getBytes("UTF-8"));
                         setup.write(trim.toByteArray());
                     }
-                }
-                try (InputStream input=getContext().getAssets().open("guest-worker-darwin-arm64");
-                     InputStream metal=getContext().getAssets().open("install-metal.py")) {
-                    setup.write(GuestBuildWorker.prepare(real,input,metal).getBytes("UTF-8"));
                 }
                 setup.write("buildVerification=not_run\n".getBytes("UTF-8"));
                 String pairing=startNetworkAndGetPairingInfo();
@@ -509,12 +543,18 @@ public final class BuildProvider extends ContentProvider {
                 File job = engine.job(id);
                 String latest = new String(Files.readAllBytes(new File(job,"latest").toPath()),"UTF-8");
                 File folder = BuildEngine.safe(new File(engine.root,BuildEngine.PROJECTS+id),latest);
-                Process tar = new ProcessBuilder("/system/bin/tar","-czf","-",".").directory(folder).start();
+                // Compress in Java. tar -z can fork gzip, and Android may close
+                // the process pipe when tar exits before gzip finishes writing.
+                Process tar = new ProcessBuilder("/system/bin/tar","-cf","-",".").directory(folder).start();
                 try (InputStream input = tar.getInputStream()) {
+                    java.util.zip.GZIPOutputStream gzip=new java.util.zip.GZIPOutputStream(out,65536);
                     byte[] buf = new byte[65536];
                     int n;
-                    while ((n=input.read(buf)) != -1) out.write(buf,0,n);
-                    return tar.waitFor();
+                    while ((n=input.read(buf)) != -1) gzip.write(buf,0,n);
+                    int result=tar.waitFor();
+                    if (result==0) gzip.finish();
+                    gzip.flush();
+                    return result;
                 } finally { if (tar.isAlive()) tar.destroyForcibly(); }
             default:
                 return engine.run(action,id,req.optString("sdk"),req.optString("scheme"),

@@ -538,6 +538,10 @@ final class BuildEngine {
         out.write(text.getBytes(StandardCharsets.UTF_8)); out.flush(); return 0;
     }
 
+    int awaitTerminal(String id) throws Exception {
+        return terminal(id).process.waitFor();
+    }
+
     int terminalStop(String id,OutputStream out) throws Exception {
         TerminalSession session=terminals.remove(id);
         if (session==null) throw new IOException("Unknown terminal session");

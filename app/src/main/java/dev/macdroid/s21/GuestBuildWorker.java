@@ -11,7 +11,7 @@ import java.util.regex.*;
 
 /** Xcode worker and matching Metal setup in the booted guest. */
 final class GuestBuildWorker {
-    static final String DIRECTORY="/Users/darwin/MacDroid/guest-worker/";
+    static final String DIRECTORY="/Users/darwin/MacDroid/guest-worker/desktop/";
     private static final String METAL_ID="com.apple.dt.toolchain.Metal.32023.925.10";
 
     // The extracted Metal component is selected only for its matching Xcode build.
@@ -45,7 +45,7 @@ final class GuestBuildWorker {
         String startup="#!/bin/sh\nset -eu\n"+
                 "d="+DIRECTORY+"\n"+
                 "if [ -f \"$d/token\" ] && [ -f \"$d/endpoint\" ]; then\n"+
-                "  if /usr/bin/python3 -c 'import pathlib,urllib.request; d=pathlib.Path(\"/Users/darwin/MacDroid/guest-worker\"); p=int((d/\"endpoint\").read_text()); t=(d/\"token\").read_text().strip(); r=urllib.request.Request(\"http://127.0.0.1:%d/v1/status\"%p,headers={\"Authorization\":\"Bearer \"+t}); urllib.request.urlopen(r,timeout=5).close()' >/dev/null 2>&1; then exit 0; fi\n"+
+                "  if /usr/bin/python3 -c 'import pathlib,urllib.request,json; d=pathlib.Path(\""+DIRECTORY+"\"); p=int((d/\"endpoint\").read_text()); t=(d/\"token\").read_text().strip(); r=urllib.request.Request(\"http://127.0.0.1:%d/v1/status\"%p,headers={\"Authorization\":\"Bearer \"+t}); assert json.load(urllib.request.urlopen(r,timeout=5))[\"bootstrap_available\"]' >/dev/null 2>&1; then exit 0; fi\n"+
                 "fi\n"+
                 "rm -f \"$d/token\" \"$d/endpoint\"\n"+
                 "if [ ! -f /Users/darwin/Library/Developer/Toolchains/Metal.xctoolchain/ToolchainInfo.plist ] && ! /usr/bin/xcrun -sdk macosx metal -v >/dev/null 2>&1; then\n"+
@@ -61,10 +61,10 @@ final class GuestBuildWorker {
         Files.write(start,startup.getBytes(StandardCharsets.UTF_8));
         File agents=BuildEngine.safe(root,"Users/darwin/Library/LaunchAgents");
         Files.createDirectories(agents.toPath());
-        Path agent=new File(agents,"dev.macdroid.xcode-worker.plist").toPath();
+        Path agent=new File(agents,"dev.macdroid.xcode-desktop-worker.plist").toPath();
         String plist="<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"+
                 "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"+
-                "<plist version=\"1.0\"><dict><key>Label</key><string>dev.macdroid.xcode-worker</string>"+
+                "<plist version=\"1.0\"><dict><key>Label</key><string>dev.macdroid.xcode-desktop-worker</string>"+
                 "<key>ProgramArguments</key><array><string>/bin/sh</string><string>"+DIRECTORY+"start-worker.sh</string></array>"+
                 "<key>RunAtLoad</key><true/><key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>"+
                 "<key>ThrottleInterval</key><integer>30</integer>"+
@@ -73,7 +73,7 @@ final class GuestBuildWorker {
         Files.write(agent,plist.getBytes(StandardCharsets.UTF_8));
         File desktop=BuildEngine.safe(root,"Users/darwin/Desktop");
         Files.createDirectories(desktop.toPath());
-        Path launcher=new File(desktop,"Start-MacDroid-Worker.command").toPath();
+        Path launcher=new File(desktop,"Start-MacDroid-Server.command").toPath();
         String script="#!/bin/sh\nexec /bin/sh "+DIRECTORY+"start-worker.sh\n";
         if (!Files.exists(launcher,LinkOption.NOFOLLOW_LINKS)) {
             Files.write(launcher,script.getBytes(StandardCharsets.UTF_8),StandardOpenOption.CREATE_NEW);
@@ -84,8 +84,8 @@ final class GuestBuildWorker {
             Process p=new ProcessBuilder(engine.loader.getAbsolutePath(),"--root",root.getAbsolutePath(),
                     "--scratch",scratch.getAbsolutePath(),"--panel-port","0","/usr/sbin/chown",
                     "501:20",DIRECTORY,DIRECTORY+"worker",DIRECTORY+"start-worker.sh",DIRECTORY+"install-metal.py",
-                    "/Users/darwin/Desktop/Start-MacDroid-Worker.command","/Users/darwin/Library/LaunchAgents",
-                    "/Users/darwin/Library/LaunchAgents/dev.macdroid.xcode-worker.plist")
+                    "/Users/darwin/Desktop/Start-MacDroid-Server.command","/Users/darwin/Library/LaunchAgents",
+                    "/Users/darwin/Library/LaunchAgents/dev.macdroid.xcode-desktop-worker.plist")
                     .redirectErrorStream(true).redirectOutput(new File(scratch,"chown.log")).start();
             if (!p.waitFor(30,java.util.concurrent.TimeUnit.SECONDS)) {
                 p.destroyForcibly();
@@ -93,7 +93,7 @@ final class GuestBuildWorker {
             }
             if (p.exitValue()!=0) throw new IOException("Guest worker ownership setup failed");
         } finally { BuildEngine.remove(scratch); }
-        return "Worker staged for the next macOS login. Open Start-MacDroid-Worker.command to start it now.\n";
+        return "Worker staged for automatic startup.\n";
     }
 
     private static HttpURLConnection connect(String path,String token,int port) throws IOException {
@@ -136,8 +136,54 @@ final class GuestBuildWorker {
         return new File(engine.root,DIRECTORY.substring(1)+"token").isFile();
     }
 
+    // The Android loader creates a separate Mach IPC arena. Launch through
+    // the running desktop so the worker inherits its launchd context.
+    static synchronized void ensureRunning(BuildEngine engine) throws Exception {
+        File directory=new File(engine.root,DIRECTORY.substring(1));
+        if (!new File(directory,"worker").isFile()) return;
+        if (workerReady(directory)) return;
+        if (!MacDroidPanelControl.available()) BuildProvider.showGuestDesktop();
+        long panelDeadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(120);
+        while (!MacDroidPanelControl.available() && System.nanoTime()<panelDeadline) Thread.sleep(500);
+        if (!MacDroidPanelControl.available())
+            throw new IOException("The macOS desktop is unavailable. Start the guest and unlock its desktop.");
+        MacDroidPanelControl.launchWorker(DIRECTORY+"start-worker.sh");
+        long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(90);
+        while (System.nanoTime()<deadline) {
+            if (workerReady(directory)) return;
+            Thread.sleep(500);
+        }
+        throw new IOException("The macOS desktop could not start the worker. Check Terminal in the guest.");
+    }
+
+    private static boolean workerReady(File directory) throws IOException {
+        File tokenFile=new File(directory,"token"), endpoint=new File(directory,"endpoint");
+        if (!tokenFile.isFile() || !endpoint.isFile() || tokenFile.length()>128 || endpoint.length()>5) return false;
+        String token=new String(Files.readAllBytes(tokenFile.toPath()),StandardCharsets.US_ASCII).trim();
+        if (!token.matches("[A-Za-z0-9_-]{43}")) return false;
+        int port;
+        try { port=Integer.parseInt(new String(Files.readAllBytes(endpoint.toPath()),StandardCharsets.US_ASCII).trim()); }
+        catch (NumberFormatException invalid) { return false; }
+        if (port<1024 || port>65535) return false;
+        HttpURLConnection status=connect("/v1/status",token,port);
+        try {
+            status.setConnectTimeout(1500); status.setReadTimeout(1500);
+            if (status.getResponseCode()!=200) return false;
+            ByteArrayOutputStream body=new ByteArrayOutputStream();
+            try (InputStream input=status.getInputStream()) {
+                byte[] buffer=new byte[512]; int count;
+                while (body.size()<4096 && (count=input.read(buffer))!=-1) body.write(buffer,0,count);
+            }
+            String value=body.toString("UTF-8");
+            if (!value.contains("\"protocol\":1")) return false;
+            return value.contains("\"bootstrap_available\":true");
+        } catch (IOException unavailable) { return false; }
+        finally { status.disconnect(); }
+    }
+
     static int invoke(BuildEngine engine,BuildEngine.Task task,List<String> args,
                       OutputStream out,ByteArrayOutputStream capture) throws Exception {
+        ensureRunning(engine);
         File tokenFile=new File(engine.root,DIRECTORY.substring(1)+"token");
         if (!tokenFile.isFile()) return -1;
         if (tokenFile.length()>128) throw new IOException("Invalid guest worker token file");
