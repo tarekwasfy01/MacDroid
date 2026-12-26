@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Tarek Wasfy
+"""Build on a native Mac over SSH, or on this Mac for a local verification."""
+import argparse
+import json
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+p = argparse.ArgumentParser(description=__doc__)
+transport = p.add_mutually_exclusive_group(required=True)
+transport.add_argument("--host", help="SSH host or configured SSH alias")
+transport.add_argument("--local", action="store_true")
+p.add_argument("--root", required=True, type=Path, help="Source directory")
+p.add_argument("--project", required=True, help="Project/workspace path relative to root")
+p.add_argument("--scheme", required=True)
+p.add_argument("--sdk", choices=("iphoneos", "macosx"), default="iphoneos")
+p.add_argument("--configuration", default="Release")
+p.add_argument("--action", choices=("build", "archive"), default="build")
+p.add_argument("--developer-dir", help="Developer directory on the build Mac")
+p.add_argument("--xcode-major", type=int, default=27)
+p.add_argument("--output", required=True, type=Path, help="New local output directory")
+a = p.parse_args()
+q = shlex.quote
+
+def fail(message):
+    raise SystemExit("macdroid-native-build: " + message)
+
+if a.host and (a.host.startswith("-") or not re.fullmatch(r"[A-Za-z0-9_.@:-]+", a.host)):
+    fail("invalid SSH host")
+if not a.scheme.strip() or a.scheme.startswith("-") or not a.configuration.strip() or a.configuration.startswith("-"):
+    fail("invalid scheme or configuration")
+if a.developer_dir and not a.developer_dir.startswith("/"):
+    fail("developer-dir must be absolute")
+root = a.root.resolve()
+project = (root / a.project).resolve()
+if not root.is_dir() or root not in project.parents or not project.is_dir() or project.suffix not in (".xcodeproj", ".xcworkspace"):
+    fail("project must be an existing Xcode project or workspace inside root")
+relative = project.relative_to(root).as_posix()
+if a.output.exists():
+    fail("output directory already exists")
+if root in a.output.resolve().parents:
+    fail("output must be outside the source root")
+env_prefix = "env " + q("DEVELOPER_DIR=" + a.developer_dir) + " " if a.developer_dir else ""
+
+def command(cmd):
+    return ["ssh", "-o", "BatchMode=yes", a.host, cmd] if a.host else ["/bin/sh", "-c", cmd]
+
+def capture(cmd):
+    return subprocess.check_output(command(cmd), text=True).strip()
+
+def transfer(cmd, **kwargs):
+    subprocess.run(command(cmd), check=True, **kwargs)
+
+try:
+    version = capture(env_prefix + "/usr/bin/xcodebuild -version")
+except subprocess.CalledProcessError:
+    fail("cannot reach the Mac or start xcodebuild")
+if not re.search(r"(?m)^Xcode " + str(a.xcode_major) + r"(?:\.|\s|$)", version):
+    fail("expected Xcode %s, got %s" % (a.xcode_major, version.splitlines()[0] if version else "no version"))
+
+workspace = capture('mktemp -d "${TMPDIR:-/tmp}/macdroid-native.XXXXXXXX"')
+if not re.fullmatch(r"/[A-Za-z0-9_./-]+/macdroid-native\.[A-Za-z0-9]+", workspace):
+    fail("unexpected temporary directory returned by build Mac")
+a.output.mkdir(parents=True)
+fetched = False
+try:
+    transfer("mkdir -p " + q(workspace + "/src") + " " + q(workspace + "/results"))
+    excluded = {".git", "DerivedData", "build", ".build", "node_modules", ".env"}
+    secret_suffixes = (".p8", ".p12", ".mobileprovision", ".key", ".pem", ".jks")
+    def filter_source(info):
+        parts = Path(info.name).parts
+        if any(part in excluded for part in parts) or info.name.lower().endswith(secret_suffixes):
+            return None
+        if info.issym() or info.islnk():
+            return None
+        return info
+    with tempfile.TemporaryFile() as archive:
+        with tarfile.open(fileobj=archive, mode="w:gz", dereference=False) as tar:
+            for child in root.iterdir():
+                tar.add(child, arcname=child.name, filter=filter_source)
+        archive.seek(0)
+        transfer("tar -xzf - -C " + q(workspace + "/src"), stdin=archive)
+    results = workspace + "/results"
+    args = ["/usr/bin/xcodebuild", "-workspace" if project.suffix == ".xcworkspace" else "-project",
+            workspace + "/src/" + relative, "-scheme", a.scheme, "-configuration", a.configuration,
+            "-sdk", a.sdk, "-destination", "generic/platform=" + ("iOS" if a.sdk == "iphoneos" else "macOS"),
+            "-derivedDataPath", workspace + "/DerivedData", "-resultBundlePath", results + "/Build.xcresult",
+            "-jobs", "2", "CODE_SIGNING_ALLOWED=NO", "SYMROOT=" + results + "/Products"]
+    if a.action == "archive":
+        args += ["-archivePath", results + "/App.xcarchive"]
+    args.append(a.action)
+    cmd = env_prefix + " ".join(q(arg) for arg in args)
+    marker = b"** ARCHIVE SUCCEEDED **" if a.action == "archive" else b"** BUILD SUCCEEDED **"
+    seen_marker = False
+    overlap = b""
+    with (a.output / "build.log").open("wb") as log:
+        proc = subprocess.Popen(command(cmd), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        for block in iter(lambda: proc.stdout.read(65536), b""):
+            seen_marker |= marker in overlap + block
+            overlap = (overlap + block)[-len(marker):]
+            log.write(block)
+            log.flush()
+            sys.stdout.buffer.write(block)
+            sys.stdout.buffer.flush()
+        rc = proc.wait()
+    with (a.output / "results.tar.gz").open("wb") as artifact:
+        transfer("tar -czf - -C " + q(workspace) + " results", stdout=artifact)
+    fetched = True
+    success = rc == 0 and seen_marker
+    (a.output / "manifest.json").write_text(json.dumps({"xcode": version, "exit": rc, "success": success,
+        "action": a.action, "signing": "disabled", "artifact": "results.tar.gz"}, indent=2) + "\n")
+    print("Build succeeded." if success else "Build failed; see build.log.", file=sys.stderr)
+    sys.exit(0 if success else 1)
+finally:
+    if fetched:
+        try:
+            transfer("rm -rf -- " + q(workspace))
+        except subprocess.CalledProcessError:
+            print("Could not remove temporary workspace: " + workspace, file=sys.stderr)
+    else:
+        print("Temporary workspace retained for recovery: " + workspace, file=sys.stderr)

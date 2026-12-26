@@ -1,0 +1,76 @@
+# Copyright (c) 2026 Tarek Wasfy
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Native Xcode 27 smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      download_metal:
+        description: Download the official Metal toolchain if missing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find Xcode 27
+        shell: bash
+        run: |
+          set -euo pipefail
+          found=""
+          for app in /Applications/Xcode*.app; do
+            developer="$app/Contents/Developer"
+            [ -x "$developer/usr/bin/xcodebuild" ] || continue
+            version=$(DEVELOPER_DIR="$developer" /usr/bin/xcodebuild -version | head -1 || true)
+            if [[ "$version" =~ ^Xcode\ 27([.]|$) ]]; then
+              found="$developer"
+              break
+            fi
+          done
+          if [ -z "$found" ]; then
+            echo "Xcode 27 is unavailable on this runner image."
+            ls -d /Applications/Xcode*.app || true
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$found" >> "$GITHUB_ENV"
+          echo "Selected $found"
+      - name: Check Metal toolchain
+        shell: bash
+        env:
+          DOWNLOAD_METAL: ${{ inputs.download_metal }}
+        run: |
+          set -euo pipefail
+          metal="$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin/metal"
+          if ! "$metal" -v >/dev/null 2>&1; then
+            if [ "$DOWNLOAD_METAL" = true ]; then
+              /usr/bin/xcodebuild -downloadComponent MetalToolchain
+            else
+              echo "Metal toolchain unavailable. Enable download_metal to install it."
+              exit 1
+            fi
+          fi
+      - name: Build iOS smoke project
+        run: |
+          tools/cli/macdroid-native-build --local --root fixtures/xcode \
+            --project SmokeApp.xcodeproj --scheme MacDroidSmoke --sdk iphoneos \
+            --developer-dir "$DEVELOPER_DIR" --output "$RUNNER_TEMP/macdroid-ios"
+      - name: Build macOS smoke project
+        run: |
+          tools/cli/macdroid-native-build --local --root fixtures/xcode \
+            --project SmokeApp.xcodeproj --scheme MacDroidSmoke --sdk macosx \
+            --developer-dir "$DEVELOPER_DIR" --output "$RUNNER_TEMP/macdroid-macos"
+      - name: Upload diagnostics and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-xcode-smoke
+          path: |
+            ${{ runner.temp }}/macdroid-ios
+            ${{ runner.temp }}/macdroid-macos
+          if-no-files-found: warn
