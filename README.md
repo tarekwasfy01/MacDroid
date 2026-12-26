@@ -2,7 +2,14 @@
 
 **An Android Mac VM with an optional remote Xcode build-server mode.** MacDroid lets you use the guest interactively on the phone as a Mac VM, or control build jobs from your Mac over USB/wireless ADB or authenticated HTTPS over LAN/private VPN.
 
-The repository includes the interactive guest launch flow, ADB-facing CLI, project transfer, build-job queue, log and artifact retrieval, Android service integration, and an isolated end-to-end simulation. Both use cases share the Android-hosted guest: open it on the phone for the regular Mac VM, or submit and manage build jobs from the Mac when you want the XcodeServer workflow. The Galaxy S21 has the downloaded firmware and installed guest files, and the user now confirms that macOS runs on the phone. Xcode 27 is not installed in the guest yet.
+The repository includes the interactive guest launch flow, ADB-facing CLI, project transfer, build-job queue, log and artifact retrieval, Android service integration, and an isolated end-to-end simulation. Both use cases share the Android-hosted guest. A local workspace MCP sidecar adds file and shell control over ADB without a tunnel. On the Poco, Xcode 27.3 reports its version, but resource repair and a real project build still require verification.
+
+## Local MCP
+
+Start **Local MCP server** in the app or run `tools/cli/macdroid -s DEVICE mcp-start`.
+Use `tools/cli/macdroid-mcp --serial DEVICE` as a local stdio MCP server.
+The authenticated loopback sidecar supports workspace operations and shell
+commands with the guest user's permissions. See [local MCP setup](docs/development/local-mcp.md).
 
 ## Choose how to use MacDroid
 

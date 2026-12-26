@@ -36,6 +36,8 @@ final class ControlModel: ObservableObject {
     @Published var terminalSessionID = ""
     @Published var terminalInput = ""
     @Published var terminalOffset = 0
+    @Published var screenOpen = false
+    private var screenProcess: Process?
 
     private let keychainService = "dev.macdroid.xcodeserver"
 
@@ -56,6 +58,49 @@ final class ControlModel: ObservableObject {
         UserDefaults.standard.set(serverURL, forKey: "serverURL")
         UserDefaults.standard.set(certificatePin, forKey: "certificatePin")
         UserDefaults.standard.set(serial, forKey: "adbSerial")
+    }
+
+    func toggleGuestScreen() {
+        if let process = screenProcess, process.isRunning {
+            process.terminate()
+            return
+        }
+        guard FileManager.default.isExecutableFile(atPath: cliPath) else {
+            output = "Select the MacDroid CLI executable first."
+            return
+        }
+        persistSettings()
+        let process = Process()
+        let log = Pipe()
+        var environment = ProcessInfo.processInfo.environment
+        if !adbPath.isEmpty { environment["ADB"] = adbPath }
+        process.executableURL = URL(fileURLWithPath: cliPath)
+        process.arguments = (serial.isEmpty ? [] : ["-s", serial]) + ["screen", "--open-app"]
+        process.environment = environment
+        process.standardOutput = log
+        process.standardError = log
+        log.fileHandleForReading.readabilityHandler = { handle in
+            let data = handle.availableData
+            if data.isEmpty { handle.readabilityHandler = nil }
+            else {
+                let message = String(decoding: data, as: UTF8.self)
+                DispatchQueue.main.async { [weak self] in self?.appendLive(message) }
+            }
+        }
+        process.terminationHandler = { [weak self] _ in
+            DispatchQueue.main.async {
+                self?.screenOpen = false
+                self?.screenProcess = nil
+            }
+        }
+        do {
+            try process.run()
+            screenProcess = process
+            screenOpen = true
+        } catch {
+            log.fileHandleForReading.readabilityHandler = nil
+            output = "Could not open the guest screen: \(error.localizedDescription)"
+        }
     }
 
     func run(_ action: String, arguments: [String] = [], network: Bool? = nil, input: String? = nil) {
@@ -337,6 +382,19 @@ struct ControlView: View {
                     }
                 }
 
+                Section("Guest screen and local MCP") {
+                    HStack {
+                        Button(model.screenOpen ? "Close guest window" : "Open guest window") {
+                            model.toggleGuestScreen()
+                        }
+                        Button("Start MCP") { model.run("mcp-start", network: false) }
+                        Button("MCP status") { model.run("mcp-status", network: false) }
+                        Button("Stop MCP") { model.run("mcp-stop", network: false) }
+                        Button("Test ARM64") { model.run("arm64-test", network: false) }
+                    }
+                    Text("The guest window mirrors the connected phone and accepts mouse and keyboard input over ADB.")
+                        .foregroundStyle(.secondary)
+                }
                 Section("Xcode setup and guest terminal") {
                     HStack {
                         Button("Install latest Xcode") { model.run("xcode-install") }

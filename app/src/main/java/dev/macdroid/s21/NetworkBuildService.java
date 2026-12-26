@@ -112,6 +112,9 @@ public final class NetworkBuildService extends Service {
             }
             if (!"POST".equals(parts[0])||!"/rpc".equals(parts[1])||length<1||length>65536) { response(out,404,"Not found"); return; }
             byte[] body=readExactly(in,(int)length); JSONObject req=new JSONObject(new String(body,StandardCharsets.UTF_8));
+            if (req.optString("action").startsWith("mcp-")) {
+                response(out,403,"Local MCP control requires the app or authorized ADB"); return;
+            }
             out.write("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
             ChunkOutput chunks=new ChunkOutput(out); int rc;
             try { rc=BuildProvider.executeNetwork(req,chunks); }

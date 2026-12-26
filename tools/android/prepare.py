@@ -7,11 +7,19 @@ repo_root = Path(sys.argv[1]).resolve()
 app = Path('app')
 src = app/'src/dev/idroid/panel'
 authored = repo_root/'app/src/main/java/dev/macdroid/s21'
+runtime = app/'libs/runtime'
+runtime.mkdir(parents=True,exist_ok=True)
+xz = repo_root/'upstream/xz-java/xz-1.10.jar'
+import hashlib
+assert hashlib.sha256(xz.read_bytes()).hexdigest() == '95c63c1a55b22dd6453890a419cc1a640f790bbf7d8ae82db1e30aefefb08888'
+shutil.copy(xz,runtime)
 shutil.copy(authored/'HomeActivity.java',src)
 license_asset = app/'assets/third_party_licenses/xcodes-MIT.txt'
 license_asset.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy(repo_root/'THIRD_PARTY_LICENSES/xcodes-MIT.txt',license_asset)
 shutil.copy(repo_root/'app/assets/xcodes-patched-arm64.zip',app/'assets/xcodes-patched-arm64.zip')
+shutil.copy(repo_root/'build/local-mcp/workspace-mcp-darwin-arm64',app/'assets/workspace-mcp-darwin-arm64')
+shutil.copy(repo_root/'upstream/local-workspace-mcp/LICENSE',app/'assets/third_party_licenses/local-workspace-mcp-MIT.txt')
 def change(path, old, new):
     data = path.read_text()
     assert old in data,old
@@ -43,7 +51,7 @@ adaptive.mkdir(exist_ok=True)
     <foreground android:drawable="@drawable/macdroid"/>
 </adaptive-icon>""")
 change(manifest,'@drawable/macdroid','@drawable/launcher_macdroid')
-for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java','GuestTerminalActivity.java']:
+for name in ['BuildProvider.java','BuildEngine.java','DemoTools.java','GuestTerminalActivity.java','XipExpander.java','CpioExtractor.java','LocalMcpService.java']:
     shutil.copy(authored/name,src)
 shutil.copy(authored/'NetworkBuildService.java',src)
 # Copyright (c) 2026 Tarek Wasfy

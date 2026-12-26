@@ -19,6 +19,140 @@ import java.io.File;
 import java.util.Locale;
 
 public class HomeActivity extends Activity {
+    private boolean awaitingAppleDownload;
+    @Override protected void onCreate(android.os.Bundle state) {
+        super.onCreate(state);
+        if (state!=null) awaitingAppleDownload=state.getBoolean("awaitingAppleDownload",false);
+    }
+
+    @Override protected void onSaveInstanceState(android.os.Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean("awaitingAppleDownload",awaitingAppleDownload);
+    }
+    private boolean setupDialogScheduled;
+    private void offerSetupAfterInstall() {
+        android.content.SharedPreferences prefs=getSharedPreferences("macdroid",MODE_PRIVATE);
+        if (setupDialogScheduled || !prefs.getBoolean("pending_xcode_setup",false)
+                || !Device.MAC.installed(this) || DownloadService.running() || DownloadService.installing()) return;
+        setupDialogScheduled=true;
+        prefs.edit().remove("pending_xcode_setup").apply();
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (!isFinishing() && !isDestroyed()) showXcodeSetup();
+        });
+    }
+    private void chooseXipOnDevice() {
+        Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        picker.setType("*/*");
+        try { startActivityForResult(picker,2710); }
+        catch (android.content.ActivityNotFoundException e) {
+            new android.app.AlertDialog.Builder(this).setMessage("No document picker is available.")
+                    .setPositiveButton("Close",null).show();
+        }
+    }
+
+    private void signInWithApple() {
+        awaitingAppleDownload=true;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(
+                    "https://developer.apple.com/download/all/?q=Xcode%2027.3")));
+        } catch (android.content.ActivityNotFoundException e) {
+            awaitingAppleDownload=false;
+            Toast.makeText(this,"No browser is available.",Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void retryDownloadedXip() {
+        android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+        progress.setIndeterminate(true);
+        progress.setCancelable(false);
+        progress.setMessage("Expanding the downloaded XIP on this device. Keep MacDroid open…");
+        progress.show();
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        new Thread(() -> {
+            java.io.ByteArrayOutputStream result=new java.io.ByteArrayOutputStream();
+            int code=1;
+            try { code=BuildProvider.executeNetwork(new org.json.JSONObject().put("action","xcode-expand-local"),result); }
+            catch (Exception error) { try { result.write(String.valueOf(error.getMessage()).getBytes("UTF-8")); } catch (Exception ignored) { } }
+            final int status=code;
+            final String message=result.toString();
+            runOnUiThread(() -> {
+                progress.dismiss();
+                getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                java.util.regex.Matcher match=java.util.regex.Pattern.compile("terminalSession=([a-f0-9]{32})").matcher(message);
+                if (status==0 && match.find()) startActivity(new Intent(this,GuestTerminalActivity.class)
+                        .putExtra("terminalSession",match.group(1)));
+                else new android.app.AlertDialog.Builder(this).setTitle("XIP expansion failed")
+                        .setMessage(message.isEmpty() ? "Could not expand the XIP." : message)
+                        .setPositiveButton("Close",null).show();
+            });
+        },"MacDroid local XIP expansion").start();
+    }
+
+    private void showXcodeSetup() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Choose how to install Xcode 27.3")
+                .setItems(new String[]{"Download from Apple", "Sign in with Apple and download", "Choose Xcode XIP on device", "Retry downloaded XIP on device"},
+                        (dialog,which) -> {
+                    if (which==0) openXcodeInstaller();
+                    else if (which==2) chooseXipOnDevice();
+                    else if (which==3) retryDownloadedXip();
+                    else signInWithApple();
+                }).setNegativeButton("Later",null).show();
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if (requestCode!=2710 || resultCode!=RESULT_OK || data==null || data.getData()==null) return;
+        android.net.Uri uri=data.getData();
+        android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+        progress.setTitle("Import Xcode");
+        progress.setMessage("Reading the selected XIP…");
+        progress.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
+        progress.setCancelable(false);
+        progress.show();
+        new Thread(() -> {
+            String session=null, error=null;
+            try (android.content.res.AssetFileDescriptor fd=getContentResolver().openAssetFileDescriptor(uri,"r")) {
+                if (fd==null || fd.getLength()<1) throw new java.io.IOException("The document provider did not supply a file size.");
+                long length=fd.getLength();
+                java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
+                try (java.io.InputStream input=new java.security.DigestInputStream(fd.createInputStream(),digest)) {
+                    java.io.InputStream counted=new java.io.FilterInputStream(input) {
+                        long count; int last=-1;
+                        @Override public int read(byte[] b,int off,int len) throws java.io.IOException {
+                            int n=super.read(b,off,len);
+                            if (n>0) {
+                                count+=n;
+                                int percent=(int)(100.0*count/length);
+                                if (percent!=last) { last=percent; runOnUiThread(() -> progress.setProgress(percent)); }
+                            }
+                            return n;
+                        }
+                    };
+                    String id=java.util.UUID.randomUUID().toString().replace("-","");
+                    BuildProvider.uploadXip(id,counted,length);
+                    StringBuilder hash=new StringBuilder();
+                    for (byte b:digest.digest()) hash.append(String.format(Locale.ROOT,"%02x",b & 255));
+                    org.json.JSONObject request=new org.json.JSONObject().put("action","xcode-import")
+                            .put("id",id).put("sha256",hash.toString());
+                    java.io.ByteArrayOutputStream result=new java.io.ByteArrayOutputStream();
+                    int code=BuildProvider.executeNetwork(request,result);
+                    java.util.regex.Matcher match=java.util.regex.Pattern.compile("terminalSession=([a-f0-9]{32})")
+                            .matcher(result.toString("UTF-8"));
+                    if (code!=0 || !match.find()) throw new java.io.IOException("Could not start XIP installation.");
+                    session=match.group(1);
+                }
+            } catch (Exception e) { error=e.getMessage(); }
+            final String resultSession=session, resultError=error;
+            runOnUiThread(() -> {
+                progress.dismiss();
+                if (resultSession!=null) startActivity(new Intent(this,GuestTerminalActivity.class)
+                        .putExtra("terminalSession",resultSession));
+                else new android.app.AlertDialog.Builder(this).setTitle("XIP import failed")
+                        .setMessage(resultError==null ? "Import failed." : resultError).setPositiveButton("Close",null).show();
+            });
+        },"MacDroid XIP import").start();
+    }
     private static final int REQUEST_NETWORK_ACCESS=7301;
     private LinearLayout column;
     private ProgressBar transferBar, transferSpinner;
@@ -62,10 +196,25 @@ public class HomeActivity extends Activity {
                 return;
             }
             android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
-            progress.setIndeterminate(true);
-            progress.setMessage("Preparing the checksum-verified Xcode installer…");
+        progress.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
+        progress.setIndeterminate(true);
+        progress.setMessage("Connecting to Apple for Xcode 27.3…");
             progress.setCancelable(false);
             progress.show();
+        Handler downloadHandler=new Handler(Looper.getMainLooper());
+        Runnable poll=new Runnable() {
+            @Override public void run() {
+                if (!progress.isShowing()) return;
+                long[] state=BuildProvider.xipProgress();
+                if (state[1]>0) {
+                    progress.setIndeterminate(false);
+                    progress.setProgress((int)Math.min(100,100.0*state[0]/state[1]));
+                }
+                if (state[0]>0) progress.setMessage("Downloading Xcode 27.3 · "+gb(state[0]));
+                downloadHandler.postDelayed(this,800);
+            }
+        };
+        downloadHandler.post(poll);
             new Thread(() -> {
                 java.io.ByteArrayOutputStream result=new java.io.ByteArrayOutputStream();
                 int code=1;
@@ -74,19 +223,34 @@ public class HomeActivity extends Activity {
                 final int status=code;
                 final String text=result.toString();
                 runOnUiThread(() -> {
+                    downloadHandler.removeCallbacks(poll);
                     progress.dismiss();
                     java.util.regex.Matcher match=java.util.regex.Pattern.compile("terminalSession=([a-f0-9]{32})").matcher(text);
                     if (status==0 && match.find()) startActivity(new Intent(this,GuestTerminalActivity.class)
                             .putExtra("terminalSession",match.group(1)));
                     else new android.app.AlertDialog.Builder(this).setTitle("Xcode installer")
                             .setMessage(text.isEmpty() ? "Could not start the Xcode installer." : text)
-                            .setPositiveButton("Close",null).show();
+                            .setPositiveButton("Apple sign in",(d,w) -> signInWithApple())
+                            .setNegativeButton("Choose XIP",(d,w) -> chooseXipOnDevice())
+                            .setNeutralButton("Close",null).show();
                 });
             },"MacDroid Xcode installer").start();
     }
     private String gb(long n) { return String.format(Locale.US,"%.1f GB",n/1e9); }
     @Override protected void onResume() {
         super.onResume();
+        offerSetupAfterInstall();
+        if (awaitingAppleDownload) {
+            awaitingAppleDownload=false;
+            new android.app.AlertDialog.Builder(this).setTitle("Import downloaded Xcode")
+                    .setMessage("After downloading the XIP from Apple, select it from your device.")
+                    .setPositiveButton("Choose XIP", (d,w) -> chooseXipOnDevice())
+                    .setNegativeButton("Later",null).show();
+        }
+        if (getIntent().getBooleanExtra("show_xcode_setup",false)) {
+            getIntent().removeExtra("show_xcode_setup");
+            new Handler(Looper.getMainLooper()).post(this::showXcodeSetup);
+        }
         if (getIntent().getBooleanExtra("open_xcode_installer",false)) {
             getIntent().removeExtra("open_xcode_installer");
             new Handler(Looper.getMainLooper()).post(this::openXcodeInstaller);
@@ -123,6 +287,7 @@ public class HomeActivity extends Activity {
         });
         button(mode.equals("xcode_server") ? "XcodeServer · Selected" : "Use XcodeServer",mode.equals("xcode_server"),v -> {
             prefs.edit().putString("mode","xcode_server").apply();
+            getIntent().putExtra("show_xcode_setup",true);
             recreate();
         });
         line("MAC GUEST",13,MINT,30).setLetterSpacing(.12f);
@@ -175,16 +340,55 @@ public class HomeActivity extends Activity {
                 ? (xcode ? "XcodeServer mode is selected. Start the server to verify Xcode and trim unused simulator data."
                          : "XcodeServer mode is selected. MacDroid can fetch the official XIP and guide Apple's sign-in in its guest terminal.")
                 : "Use server-start from your Mac to select XcodeServer and start headless remote builds, or choose it here.",15,GRAY,8);
-        button("Install latest Xcode",false,v -> openXcodeInstaller());
+        button("Set up Xcode 27.3",false,v -> showXcodeSetup());
+        button("Import an existing Xcode XIP",false,v -> {
+            chooseXipOnDevice();
+        });
+        button("Download Xcode from Apple link",false,v -> {
+            EditText link=new EditText(this);
+            link.setHint("Authorized Apple HTTPS XIP link");
+            link.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            new android.app.AlertDialog.Builder(this).setTitle("Apple XIP download").setView(link)
+                    .setMessage("Use an authorized Apple download URL. The Poco downloads it directly.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Download",(dialog,which) -> {
+                String url=link.getText().toString().trim(); link.setText("");
+                if (url.isEmpty()) return;
+                android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+                progress.setIndeterminate(true); progress.setMessage("Downloading Xcode on the Poco…");
+                progress.setCancelable(false); progress.show();
+                new Thread(() -> {
+                    java.io.ByteArrayOutputStream result=new java.io.ByteArrayOutputStream();
+                    int code=1;
+                    try {
+                        org.json.JSONObject request=new org.json.JSONObject();
+                        request.put("action","xcode-fetch");
+                        request.put("id",java.util.UUID.randomUUID().toString().replace("-",""));
+                        request.put("url",url);
+                        code=BuildProvider.executeNetwork(request,result);
+                    } catch (Exception ignored) { }
+                    final int status=code;
+                    runOnUiThread(() -> {
+                        progress.dismiss();
+                        String message=result.toString();
+                        java.util.regex.Matcher m=java.util.regex.Pattern.compile("terminalSession=([a-f0-9]{32})").matcher(message);
+                        if (status==0 && m.find()) startActivity(new Intent(this,GuestTerminalActivity.class)
+                                .putExtra("terminalSession",m.group(1)));
+                        else new android.app.AlertDialog.Builder(this).setTitle("Apple download")
+                                .setMessage(message.isEmpty() ? "Download failed." : message).setPositiveButton("Close",null).show();
+                    });
+                },"MacDroid Apple download").start();
+            }).show();
+        });
+
         button("Open guest terminal",false,v -> {
             if (!installed) { Toast.makeText(this,"Install and start the macOS guest first",Toast.LENGTH_LONG).show(); return; }
             startActivity(new Intent(this,GuestTerminalActivity.class));
         });
         button("Xcode setup steps",false,v -> new android.app.AlertDialog.Builder(this)
                 .setTitle("Set up the XcodeServer")
-                .setMessage("1. Choose Install latest Xcode. MacDroid stages the checksum-verified xcodes helper and starts Apple's official XIP install.\n\n"+
-                        "2. Enter Apple Account and two-factor responses in the guest terminal when requested. MacDroid does not save them.\n\n"+
-                        "3. Run server-start again after installation to verify Xcode and finish server setup.\n\n"+
+                .setMessage("1. Choose Set up Xcode 27.3. Download from Apple, sign in on Apple's website, or choose an XIP already on this device.\n\n"+
+                        "2. After Apple sign-in, download the XIP and select it in MacDroid. Apple handles your password and two-factor authentication in the browser.\n\n"+
+                        "3. Watch the installation in the guest terminal. Run server-start after installation to verify Xcode and finish server setup.\n\n"+
                         "Xcode 27 requires macOS Tahoe 26.6 or later and Apple silicon. The guest must pass Apple's compatibility checks; MacDroid does not spoof them.")
                 .setPositiveButton("Got it",null).show());
         File jobs = new File(getFilesDir(),"inbox");
@@ -200,6 +404,12 @@ public class HomeActivity extends Activity {
             catch (android.content.ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
         });
         button("Network access",false,v -> showNetworkAccess());
+        button("Local MCP server",false,v -> new android.app.AlertDialog.Builder(this)
+                .setTitle("Local MCP server")
+                .setMessage("Start the authenticated loopback MCP server in macOS. Full mode allows file changes and shell commands with the guest user's permissions. No tunnel is used.")
+                .setPositiveButton("Start full access",(d,w) -> localMcpAction("mcp-start"))
+                .setNegativeButton("Stop",(d,w) -> localMcpAction("mcp-stop"))
+                .setNeutralButton("Status",(d,w) -> localMcpAction("mcp-status")).show());
         button("Refresh status",false,v -> recreate());
         button("Check for updates",false,v -> {
             Toast.makeText(this,"Checking GitHub releases…",Toast.LENGTH_SHORT).show();
@@ -220,6 +430,22 @@ public class HomeActivity extends Activity {
         progressHandler.removeCallbacks(progressPoll);
         progressHandler.post(progressPoll);
         ReleaseChecker.check(this,false,this::showReleaseResult);
+    }
+
+    private void localMcpAction(String action) {
+        new Thread(() -> {
+            java.io.ByteArrayOutputStream result=new java.io.ByteArrayOutputStream();
+            try {
+                BuildProvider.executeNetwork(new org.json.JSONObject().put("action",action),result);
+            } catch (Exception e) {
+                result.reset();
+                try { result.write("Local MCP operation failed.".getBytes("UTF-8")); } catch (java.io.IOException ignored) { }
+            }
+            String message=result.toString();
+            runOnUiThread(() -> new android.app.AlertDialog.Builder(this).setTitle("Local MCP server")
+                    .setMessage(message+"\nUse the MacDroid CLI over ADB to connect locally.")
+                    .setPositiveButton("Close",null).show());
+        },"MacDroid local MCP control").start();
     }
 
     private void showReleaseResult(String version,String releaseUrl,String error) {
@@ -273,6 +499,9 @@ public class HomeActivity extends Activity {
             return;
         }
         try {
+            android.content.SharedPreferences prefs=getSharedPreferences("macdroid",MODE_PRIVATE);
+            if ("xcode_server".equals(prefs.getString("mode","mac_vm")))
+                prefs.edit().putBoolean("pending_xcode_setup",true).apply();
             DownloadService.start(this);
             if (installAction != null) installAction.setEnabled(false);
         } catch (RuntimeException error) {
@@ -334,6 +563,7 @@ public class HomeActivity extends Activity {
 
     private void refreshTransferProgress() {
         if (transferBar == null || transferText == null) return;
+        offerSetupAfterInstall();
         boolean installed = Device.MAC.installed(this);
         if (installed && installAction != null) installAction.setText("Start Mac");
         boolean downloading = DownloadService.running();

@@ -19,17 +19,18 @@ import time
 import uuid
 import zipfile
 import io
+import shutil
 
 parser = argparse.ArgumentParser()
 parser.add_argument('-s','--serial')
 parser.add_argument('--demo',action='store_true',help='Run an isolated simulation with test fixtures')
-parser.add_argument('action',choices=['devices','open','status','upload','probe','sdks','schemes',
+parser.add_argument('action',choices=['devices','open','screen','arm64-test','status','upload','probe','sdks','schemes',
                                       'resolve','build','archive','export','cancel','cancel-all','jobs','clean','clean-all','log','download','server-profile',
                                       'network-status','network-info','network-start','network-stop',
                                       'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','guest-start','guest-restart','guest-stop',
                                       'server-status','server-start','server-stop',
-                                      'xcode-tools','xcode-install','xcode-import','terminal','terminal-start','terminal-read','terminal-write','terminal-stop',
-                                      'trim-plan','trim-simulators'])
+                                      'xcode-tools','xcode-install','xcode-import','xcode-fetch','xcode-expand-local','xcode-repair-local','xcode-finalize-local','terminal','terminal-start','terminal-read','terminal-write','terminal-stop',
+                                      'mcp-start','mcp-stop','mcp-status','mcp-info','mcp-log','trim-plan','trim-simulators'])
 parser.add_argument('item',nargs='?')
 parser.add_argument('--scheme',default='')
 parser.add_argument('--sdk',choices=['iphoneos','macosx'],default='iphoneos')
@@ -42,14 +43,41 @@ parser.add_argument('--pin',default=os.environ.get('MACDROID_CERT_PIN'),help='SH
 parser.add_argument('--text',help='Terminal input for terminal-write; omit to read one line from stdin')
 parser.add_argument('--offset',type=int,default=0,help='Output offset for terminal-read')
 parser.add_argument('--attach',help='Attach to an existing terminal session')
+parser.add_argument('--viewer',help='Path to the scrcpy executable')
+parser.add_argument('--open-app',action='store_true',help='Bring MacDroid to the front when opening the screen')
 args = parser.parse_args()
 local_adb = Path(__file__).resolve().parents[2] / 'build/local-deps/platform-tools/platform-tools/adb'
-adb = [os.environ.get('ADB',str(local_adb) if local_adb.is_file() else 'adb')]
+bundled_adb = Path(__file__).resolve().parent/'scrcpy/adb'
+adb = [os.environ.get('ADB',str(local_adb) if local_adb.is_file() else
+                      str(bundled_adb) if bundled_adb.is_file() else 'adb')]
 if args.serial:
     adb.extend(['-s',args.serial])
 if args.action=='devices':
     if args.server: parser.error('devices is an ADB-only action')
     sys.exit(sp.call(adb+['devices','-l']))
+if args.action=='arm64-test':
+    if args.server or args.demo: parser.error('arm64-test requires local ADB and a real macOS guest')
+    bridge=Path(__file__).resolve().with_name('macdroid-mcp')
+    command=[sys.executable,str(bridge),'--adb',adb[0],'--arm64-test']
+    if args.serial: command+=['--serial',args.serial]
+    sys.exit(sp.call(command))
+if args.action=='screen':
+    if args.server: parser.error('screen requires an authorized local ADB connection')
+    local_viewer=Path(__file__).resolve().parents[2]/'build/local-deps/scrcpy/scrcpy'
+    bundled_viewer=Path(__file__).resolve().parent/'scrcpy/scrcpy'
+    viewer=args.viewer or os.environ.get('MACDROID_SCRCPY') or (
+        str(bundled_viewer) if bundled_viewer.is_file() else str(local_viewer) if local_viewer.is_file() else next(
+            (str(p) for p in (Path('/opt/homebrew/bin/scrcpy'),Path('/usr/local/bin/scrcpy'))
+             if os.access(p,os.X_OK)),None)) or shutil.which('scrcpy')
+    if not viewer: parser.error('Install scrcpy or pass --viewer with its executable path')
+    command=[viewer,'--window-title=MacDroid · Mac on Android','--max-size=1600','--max-fps=30','--no-audio',
+             '--no-clipboard-autosync','--mouse-bind=++++']
+    if args.serial: command+=['--serial',args.serial]
+    if args.open_app: command+=['--start-app=dev.macdroid.s21']
+    try:
+        os.execvpe(viewer,command,{**os.environ,'ADB':adb[0]})
+    except OSError as error:
+        parser.exit(1,f'Could not start scrcpy: {error}\n')
 if args.action=='open':
     if args.server: parser.error('open is an ADB-only action')
     sys.exit(sp.call(adb+['shell','am','start','-n','dev.macdroid.s21/dev.idroid.panel.HomeActivity']))
@@ -206,13 +234,20 @@ def receive(output):
         output.write(tail[:match.start()])
         return int(match.group(1))
 
-if args.action=='xcode-import':
+if args.action=='xcode-fetch':
+    if args.demo: parser.error('Xcode download is unavailable in simulation')
+    request.update(action='xcode-fetch',id=uuid.uuid4().hex,url=sys.stdin.readline().strip())
+    result=io.BytesIO()
+    code=receive(result)
+    sys.stdout.buffer.write(result.getvalue())
+    raise SystemExit(code)
+elif args.action=='xcode-import':
     import_xip()
 elif args.action=='upload':
     upload()
 elif args.action not in ('status','probe','sdks','server-profile','network-status','network-info','network-start','network-stop','jobs','cancel-all','clean-all',
                          'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','guest-start','guest-restart','guest-stop',
-                         'server-status','server-start','server-stop','xcode-tools','xcode-install','terminal','terminal-start','trim-plan','trim-simulators') and not re.fullmatch('[a-f0-9]{32}',request['id']):
+                         'server-status','server-start','server-stop','xcode-tools','xcode-install','xcode-expand-local','xcode-repair-local','terminal','terminal-start','mcp-start','mcp-stop','mcp-status','mcp-info','mcp-log','trim-plan','trim-simulators') and not re.fullmatch('[a-f0-9]{32}',request['id']):
     parser.error('Job ID required')
 if args.action in ('build','archive','resolve') and not args.scheme:
     parser.error('--scheme required')

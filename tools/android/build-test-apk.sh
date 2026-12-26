@@ -13,10 +13,11 @@ for path in "$sdk_work/android-16/aapt2" "$sdk_work/android-16/zipalign" \
 done
 echo '27369108944b10dbbcd2ed744eb497fe0f6a691b36a92b3a4f38b01d12616e7c  '"$sdk_work/base.apk" | shasum -a 256 -c -
 echo 'efccdc108e9b0dd061537efdb6c6c86f86162bc550cc5ec841c7cb7036a3197c  '"$upstream_archive" | shasum -a 256 -c -
+bash "$repo_root/tools/android/build-local-mcp.sh"
 export JAVA_HOME
 JAVA_HOME=$(echo "$sdk_work"/jdk-17*/Contents/Home)
 export PATH="$JAVA_HOME/bin:$PATH"
-build=$(mktemp -d "$sdk_work/build-test.XXXXXX")
+build=$(mktemp -d "${BUILD_TMP:-$sdk_work}/build-test.XXXXXX")
 trap 'rm -rf "$build"' EXIT
 cd "$build"
 tar xzf "$upstream_archive" --strip-components 1 --include '*/app/*'

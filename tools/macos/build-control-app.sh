@@ -10,6 +10,11 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/MacDroidControl"
 cp "$repo/tools/cli/macdroid" "$app/Contents/Resources/macdroid"
+cp "$repo/tools/cli/macdroid-mcp" "$app/Contents/Resources/macdroid-mcp"
+viewer_dir="${MACDROID_SCRCPY_DIR:-$repo/build/local-deps/scrcpy}"
+if [[ -x "$viewer_dir/scrcpy" && -f "$viewer_dir/scrcpy-server" ]]; then
+    ditto "$viewer_dir" "$app/Contents/Resources/scrcpy"
+fi
 chmod 755 "$app/Contents/MacOS/MacDroidControl" "$app/Contents/Resources/macdroid"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

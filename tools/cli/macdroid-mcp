@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Tarek Wasfy
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Local stdio MCP bridge to the phone's authenticated loopback sidecar."""
+import argparse
+import http.client
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--serial")
+parser.add_argument("--adb", default=os.environ.get("ADB"))
+parser.add_argument("--arm64-test", action="store_true", help="Compile and run a macOS arm64 C program in the guest")
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[2]
+bundled_adb = Path(__file__).resolve().parent / "scrcpy/adb"
+adb_path = root / "build/local-deps/platform-tools/platform-tools/adb"
+adb = [args.adb or (str(adb_path) if adb_path.is_file() else
+                   str(bundled_adb) if bundled_adb.is_file() else "adb")]
+if args.serial:
+    adb += ["-s", args.serial]
+cli = [sys.executable, str(Path(__file__).resolve().with_name("macdroid"))]
+if args.serial:
+    cli += ["-s", args.serial]
+if args.adb:
+    os.environ["ADB"] = args.adb
+
+port = None
+arm64_command = """set -eu
+test_dir=$(mktemp -d)
+trap 'rm -rf "$test_dir"' EXIT
+developer=/Applications/Xcode.app/Contents/Developer
+clang="$developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang"
+sdk="$developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+printf 'int main(void) { return 0; }\\n' > "$test_dir/main.c"
+"$clang" --version
+"$clang" -arch arm64 -isysroot "$sdk" "$test_dir/main.c" -o "$test_dir/test-arm64"
+/usr/bin/file "$test_dir/test-arm64"
+"$test_dir/test-arm64"
+echo ARM64_COMPILE_AND_RUN_OK
+"""
+arm64_request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+    "name": "run_command", "arguments": {
+        "root": "computer", "working_directory": ".", "command": arm64_command, "timeout_seconds": 60,
+    },
+}}
+try:
+    info = subprocess.run(cli + ["mcp-info"], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True)
+    fields = dict(line.split("=", 1) for line in info.stdout.splitlines() if "=" in line)
+    token = fields["token"]
+    port = subprocess.check_output(adb + ["forward", "tcp:0", "tcp:8766"], stdin=subprocess.DEVNULL, text=True).strip()
+    if not port.isdigit():
+        raise RuntimeError("ADB did not allocate a local port")
+    for line in ([json.dumps(arm64_request)] if args.arm64_test else sys.stdin):
+        request = None
+        try:
+            request = json.loads(line)
+            connection = http.client.HTTPConnection("127.0.0.1", int(port), timeout=1860)
+            try:
+                connection.request("POST", "/mcp", body=line.encode(), headers={
+                    "Authorization": "Bearer " + token,
+                    "Content-Type": "application/json",
+                    "Accept": "application/json, text/event-stream",
+                })
+                response = connection.getresponse()
+                body = response.read()
+                if response.status >= 400:
+                    raise RuntimeError("MCP HTTP " + str(response.status))
+                if "id" not in request or not body:
+                    continue
+                if "text/event-stream" in response.getheader("Content-Type", ""):
+                    messages = [x[5:].strip() for x in body.decode().splitlines() if x.startswith("data:")]
+                    body = messages[-1].encode() if messages else b""
+                result = json.loads(body)
+            finally:
+                connection.close()
+        except Exception as error:
+            if not isinstance(locals().get("request"), dict) or "id" not in request:
+                continue
+            result = {"jsonrpc": "2.0", "id": request["id"],
+                      "error": {"code": -32603, "message": str(error)}}
+        if args.arm64_test:
+            tool_result = result.get("result", {})
+            details = tool_result.get("structuredContent", {})
+            output = details.get("output")
+            if output:
+                print(output, end="")
+            else:
+                for item in tool_result.get("content", []):
+                    print(item.get("text", ""), file=sys.stderr)
+                if "error" in result:
+                    print(result["error"].get("message", "MCP request failed"), file=sys.stderr)
+            sys.exit(0 if details.get("exit_code") == 0 and not tool_result.get("isError") else 1)
+        print(json.dumps(result, separators=(",", ":")), flush=True)
+except Exception:
+    print("Local MCP unavailable. Start it in MacDroid or with macdroid mcp-start.", file=sys.stderr)
+    sys.exit(1)
+finally:
+    if port and port.isdigit():
+        subprocess.run(adb + ["forward", "--remove", "tcp:" + port],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

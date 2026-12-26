@@ -18,6 +18,11 @@ import java.nio.file.*;
 
 public final class BuildProvider extends ContentProvider {
     private static volatile BuildProvider active;
+    static long[] xipProgress() {
+        BuildProvider provider=active;
+        if (provider==null || provider.real==null) return new long[]{0,-1};
+        return new long[]{provider.real.xipDownloaded,provider.real.xipLength};
+    }
     private BuildEngine real, simulation;
     private final ExecutorService pool = new ThreadPoolExecutor(0,12,30,TimeUnit.SECONDS,
             new SynchronousQueue<>());
@@ -160,8 +165,8 @@ public final class BuildProvider extends ContentProvider {
         boolean modeIndependent=Arrays.asList("status","server-status","server-start","server-stop",
                 "network-status","network-stop","network-info","guest-status","guest-start",
                 "guest-restart","guest-stop","guest-diagnostics","guest-gpu-enable",
-                "guest-network-check","xcode-tools","xcode-install","xcode-import","terminal-start",
-                "terminal-read","terminal-write","terminal-stop").contains(action);
+                "guest-network-check","xcode-tools","xcode-install","xcode-import","xcode-fetch","xcode-expand-local","xcode-repair-local","xcode-finalize-local","terminal-start",
+                "terminal-read","terminal-write","terminal-stop","mcp-start","mcp-stop","mcp-status","mcp-info","mcp-log").contains(action);
         if (!engine.demo && !modeIndependent && !serverMode()) {
             out.write("Select XcodeServer mode in MacDroid before starting remote jobs.\n".getBytes("UTF-8"));
             return 77;
@@ -169,9 +174,45 @@ public final class BuildProvider extends ContentProvider {
         if (engine.demo && action.startsWith("guest-"))
             throw new IOException("Guest control is unavailable in simulation");
         switch (action) {
+            case "mcp-start":
+                if (engine.demo) throw new IOException("Local MCP is unavailable in simulation");
+                LocalMcpService.start(getContext(),engine);
+                out.write(("mcp="+LocalMcpService.status()+"\n").getBytes("UTF-8")); return 0;
+            case "mcp-stop":
+                LocalMcpService.stop();
+                out.write("mcp=stopped\n".getBytes("UTF-8")); return 0;
+            case "mcp-status":
+                out.write(("mcp="+LocalMcpService.status()+"\n").getBytes("UTF-8")); return 0;
+            case "mcp-info":
+                out.write(LocalMcpService.connection().getBytes("UTF-8")); return 0;
+            case "mcp-log":
+                LocalMcpService.log(engine,out); return 0;
+            case "xcode-fetch": {
+                if (engine.demo) throw new IOException("XIP download is unavailable in simulation");
+                String hash=engine.fetchXip(id,req.optString("url",""));
+                String session=engine.installXip(id,hash);
+                out.write(("terminalSession="+session+"\n").getBytes("UTF-8"));
+                return 0;
+            }
             case "xcode-import": {
                 if (engine.demo) throw new IOException("XIP import is unavailable in simulation");
                 String session=engine.installXip(id,req.optString("sha256",""));
+                out.write(("terminalSession="+session+"\n").getBytes("UTF-8"));
+                return 0;
+            }
+            case "xcode-expand-local": {
+                if (engine.demo) throw new IOException("XIP expansion is unavailable in simulation");
+                String session=XipExpander.expand(engine);
+                out.write(("terminalSession="+session+"\n").getBytes("UTF-8"));
+                return 0;
+            }
+            case "xcode-repair-local":
+                if (engine.demo) throw new IOException("Xcode repair is unavailable in simulation");
+                out.write((XipExpander.repairInstalled(engine)+"\n").getBytes("UTF-8"));
+                return 0;
+            case "xcode-finalize-local": {
+                if (engine.demo) throw new IOException("Xcode setup is unavailable in simulation");
+                String session=XipExpander.finalizeStage(engine,id);
                 out.write(("terminalSession="+session+"\n").getBytes("UTF-8"));
                 return 0;
             }
@@ -179,9 +220,10 @@ public final class BuildProvider extends ContentProvider {
                 return engine.xcodeTools(out);
             case "xcode-install": {
                 if (engine.demo) throw new IOException("Xcode installation is unavailable in simulation");
-                String latest=latestXcodeVersion();
-                String terminal=engine.startXcodeInstall(latest);
-                out.write(("xcodeVersion="+latest+"\nterminalSession="+terminal+"\n"+
+                String idForDownload=java.util.UUID.randomUUID().toString().replace("-","");
+                String hash=engine.fetchXip(idForDownload,BuildEngine.XCODE_27_3_URL);
+                String terminal=engine.installXip(idForDownload,hash);
+                out.write(("xcodeVersion=27.3\nterminalSession="+terminal+"\n"+
                         "Connect with `macdroid terminal --attach "+terminal+"` to watch progress or complete Apple sign-in.\n")
                         .getBytes("UTF-8"));
                 return 0;
@@ -214,6 +256,20 @@ public final class BuildProvider extends ContentProvider {
                 writeGuestLogTail(out,new File(macHome,"gpu-probe.log"),32768);
                 writeGuestLogTail(out,new File(macHome,"gpu-host.log"),65536);
                 writeGuestLogTail(out,new File(macHome,"ikernel.log"),65536);
+                for (String resource : new String[] {
+                        "Contents/SharedFrameworks/DVTFoundation.framework/Resources/Built-in Syntax Types.xcsynspec",
+                        "Contents/SharedFrameworks/XCBuild.framework/Versions/A/PlugIns/XCBBuildService.bundle/Contents/PlugIns/XCBSpecifications.ideplugin/Contents/Resources/AppIntentsMetadata.xcspec" }) {
+                    File file=new File(real.root,"Applications/Xcode.app/"+resource);
+                    if (file.isFile()) {
+                        byte[] prefix=new byte[16];
+                        try (InputStream input=new FileInputStream(file)) {
+                            int count=input.read(prefix);
+                            StringBuilder hex=new StringBuilder();
+                            for (int i=0;i<count;i++) hex.append(String.format(java.util.Locale.ROOT,"%02x",prefix[i]&255));
+                            out.write(("resource="+resource+" size="+file.length()+" prefix="+hex+"\n").getBytes("UTF-8"));
+                        }
+                    }
+                }
                 return 0;
             case "guest-gpu-enable":
                 if (engine.demo) throw new IOException("Guest GPU control is unavailable in simulation");
@@ -226,6 +282,7 @@ public final class BuildProvider extends ContentProvider {
             case "guest-start":
                 if (engine.demo) throw new IOException("Guest control is unavailable in simulation");
                 if (!Kernel.hasFirmware(getContext())) throw new IOException("macOS firmware is not installed");
+                BackgroundService.start(getContext().getApplicationContext());
                 guestControl.execute(() -> {
                     Kernel.State state=Kernel.boot(getContext().getApplicationContext());
                     android.util.Log.i("MacDroid","remote guest start completed: "+state);
@@ -238,6 +295,7 @@ public final class BuildProvider extends ContentProvider {
                 guestControl.execute(() -> {
                     Context app=getContext().getApplicationContext();
                     Kernel.restart(app);
+                    BackgroundService.start(app);
                     Kernel.boot(app);
                 });
                 out.write("macOS guest restart requested\n".getBytes("UTF-8"));
@@ -273,7 +331,7 @@ public final class BuildProvider extends ContentProvider {
                 File xcodeFile=real.xcodebuildFile();
                 if (!xcodeFile.isFile()) {
                     setup.write(("xcodeSetup=import_required\n"+
-                            "next=Use macdroid xcode-import /path/to/official-Xcode.xip to install without guest sign-in.\n")
+                            "next=Open MacDroid and choose Set up Xcode 27.3. You can also use macdroid xcode-import with an official XIP.\n")
                             .getBytes("UTF-8"));
                 } else if (latestVersion==null) {
                     setup.write(("xcodeSetup=version_check_unavailable\n"+
@@ -287,9 +345,8 @@ public final class BuildProvider extends ContentProvider {
                     String installedVersion=versionMatch.find() ? versionMatch.group(1) : "unknown";
                     setup.write(("installedXcode="+installedVersion+"\n").getBytes("UTF-8"));
                     if (probeCode!=0 || !latestVersion.equals(installedVersion)) {
-                        String terminal=real.startXcodeInstall(latestVersion);
-                        setup.write(("xcodeSetup=update_started\nterminalSession="+terminal+"\n"+
-                                "next=Connect with `macdroid terminal --attach "+terminal+"` to watch installation and finish Apple sign-in if requested.\n")
+                        setup.write(("xcodeSetup=update_required\n"+
+                                "next=Open MacDroid and choose Set up Xcode 27.3 to select an Apple download or a local XIP.\n")
                                 .getBytes("UTF-8"));
                     } else {
                         ByteArrayOutputStream trim=new ByteArrayOutputStream();

@@ -26,6 +26,10 @@ final class BuildEngine {
     private final Map<String,TerminalSession> terminals = new ConcurrentHashMap<>();
     private final Semaphore slot = new Semaphore(1, true);
     private volatile String installTerminalId="";
+    static final String XCODE_27_3_URL =
+            "https://download.developer.apple.com/Developer_Tools/Xcode_27.3/Xcode_27.3.xip";
+    volatile long xipDownloaded, xipLength;
+    private final Semaphore xipDownloadSlot = new Semaphore(1);
     private static final String XCODE_HELPER_URL = "https://github.com/XcodesOrg/xcodes/releases/download/2.2.1/xcodes.zip";
     private static final String XCODE_HELPER_ARCHIVE_SHA256 = "b7e60a095dcba4235a4634e6c996dbb7bbb65e3b580c79c3ed7eb5cf02e57ce3";
     private static final String XCODE_HELPER_BINARY_SHA256 = "a102fd8aa54dae6d92715f1c23746e11c95734aa15ce5a962181961bdfc76737";
@@ -387,11 +391,14 @@ final class BuildEngine {
                 "gsa.apple.com","www.apple.com","itunesconnect.apple.com",
                 "download.developer.apple.com","developer.apple.com")) {
             LinkedHashSet<String> addresses=new LinkedHashSet<>();
-            for (InetAddress address:InetAddress.getAllByName(name))
-                if (address instanceof Inet4Address && !address.isLoopbackAddress() && !address.isAnyLocalAddress())
-                    addresses.add(address.getHostAddress());
-            if (addresses.isEmpty()) throw new IOException("Android could not resolve Apple host: "+name);
-            entries.put(name,addresses);
+            try {
+                for (InetAddress address:InetAddress.getAllByName(name))
+                    if (address instanceof Inet4Address && !address.isLoopbackAddress() && !address.isAnyLocalAddress())
+                        addresses.add(address.getHostAddress());
+            } catch (java.net.UnknownHostException unavailable) {
+                // Other Apple endpoints may still work. Leave this name to the guest resolver.
+            }
+            if (!addresses.isEmpty()) entries.put(name,addresses);
         }
         List<String> lines=new ArrayList<>();
         for (String line:Files.readAllLines(hosts.toPath(),StandardCharsets.UTF_8))
@@ -420,6 +427,13 @@ final class BuildEngine {
         File scratch=Files.createTempDirectory(files.toPath(),"terminal-").toFile();
         List<String> cmd=new ArrayList<>(Arrays.asList(loader.getAbsolutePath(),"--root",root.getAbsolutePath(),
                 "--scratch",scratch.getAbsolutePath(),"--panel-port","0","/usr/bin/script","-q","/dev/null","/bin/sh","-i"));
+        // Pass generated commands as arguments. Sending a long command through
+        // the PTY can hit its canonical input limit and leave the shell waiting.
+        if (command!=null && !command.isEmpty()) {
+            cmd.remove(cmd.size()-1);
+            cmd.add("-c");
+            cmd.add(command);
+        }
         Process process=new ProcessBuilder(cmd).directory(root.getParentFile()).redirectErrorStream(true).start();
         String id=UUID.randomUUID().toString().replace("-","");
         TerminalSession session=new TerminalSession(id,process);
@@ -432,9 +446,6 @@ final class BuildEngine {
             finally { try { remove(scratch); } catch (IOException ignored) { } }
         },"MacDroid guest terminal "+id.substring(0,8));
         reader.setDaemon(true); reader.start();
-        if (command!=null && !command.isEmpty()) {
-            session.input.write((command+"\n").getBytes(StandardCharsets.UTF_8)); session.input.flush();
-        }
         return id;
     }
 
@@ -473,6 +484,75 @@ final class BuildEngine {
     File xipFile(String id) throws IOException {
         if (demo || id==null || !id.matches("[a-f0-9]{32}")) throw new IOException("Invalid XIP import ID");
         return safe(root,"private/var/tmp/macdroid/imports/"+id+".xip");
+    }
+
+    String fetchXip(String id,String source) throws Exception {
+        if (!xipDownloadSlot.tryAcquire()) throw new IOException("An Xcode download is already running");
+        try {
+            xipDownloaded=0;
+            xipLength=-1;
+            return fetchXipExclusive(id,source);
+        } finally { xipDownloadSlot.release(); }
+    }
+
+    private String fetchXipExclusive(String id,String source) throws Exception {
+        File destination=xipFile(id);
+        java.net.URL url=new java.net.URL(source);
+        Files.createDirectories(destination.getParentFile().toPath());
+        if (!destination.createNewFile()) throw new IOException("XIP import already exists");
+        boolean complete=false;
+        try {
+            for (int redirects=0; redirects<8; redirects++) {
+                String host=url.getHost().toLowerCase(Locale.ROOT);
+                if (!url.getProtocol().equals("https") || url.getUserInfo()!=null ||
+                    (url.getPort()!=-1 && url.getPort()!=443) ||
+                    !(host.endsWith(".apple.com") || host.endsWith(".cdn-apple.com")))
+                    throw new IOException("Only Apple HTTPS download links are supported");
+                HttpURLConnection connection=(HttpURLConnection)url.openConnection();
+                connection.setInstanceFollowRedirects(false);
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(120000);
+                try {
+                    int status=connection.getResponseCode();
+                    if (status>=300 && status<400) {
+                        String location=connection.getHeaderField("Location");
+                        if (location==null) throw new IOException("Apple redirect missing location");
+                        url=new java.net.URL(url,location);
+                        continue;
+                    }
+                    if (status!=200) throw new IOException("Apple download returned HTTP "+status);
+                    xipLength=connection.getContentLengthLong();
+                    long total=0;
+                    try (PushbackInputStream input=new PushbackInputStream(connection.getInputStream(),4);
+                         OutputStream output=new FileOutputStream(destination)) {
+                        byte[] magic=new byte[4];
+                        int header=0;
+                        while (header<4) {
+                            int n=input.read(magic,header,4-header);
+                            if (n<0) throw new IOException("Apple returned an incomplete download.");
+                            header+=n;
+                        }
+                        if (magic[0]!='x' || magic[1]!='a' || magic[2]!='r' || magic[3]!='!')
+                            throw new IOException("Apple requires sign-in for this download. Import an official XIP instead.");
+                        input.unread(magic);
+                        byte[] buffer=new byte[65536]; int n;
+                        while ((n=input.read(buffer))!=-1) {
+                            total+=n;
+                            if (total>64L*1024*1024*1024) throw new IOException("XIP exceeds size limit");
+                            output.write(buffer,0,n);
+                            xipDownloaded=total;
+                        }
+                    }
+                    try (InputStream check=new FileInputStream(destination)) {
+                        if (check.read()!='x' || check.read()!='a' || check.read()!='r' || check.read()!='!')
+                            throw new IOException("Apple returned a sign-in page instead of an XIP");
+                    }
+                    complete=true;
+                    return digest(destination);
+                } finally { connection.disconnect(); }
+            }
+            throw new IOException("Too many Apple download redirects");
+        } finally { if (!complete) destination.delete(); }
     }
 
     synchronized String installXip(String id,String expected) throws Exception {
@@ -527,8 +607,14 @@ final class BuildEngine {
                 "cache_dir=\"${HOME:-/var/root}/Library/Caches/org.xcodes.XcodesLoginKit\"; "+
                 "/bin/mkdir -p \"$cache_dir\" && /usr/bin/printf '%s' \"$key\" > \"$cache_dir/apple-service-key.txt\" || exit 1; "+
                 "/bin/chmod 600 \"$cache_dir/apple-service-key.txt\"; "+
-                "export MACDROID_HTTPS_PROXY=http://127.0.0.1:18766; export MACDROID_WIDGET_KEY=\"$key\"; "+
-                "'"+XCODE_HELPER_GUEST_PATH+"' install '"+version+"' --directory /Applications --no-superuser && /usr/bin/xcodebuild -runFirstLaunch";
+                "export MACDROID_WIDGET_KEY=\"$key\"; "+
+                "if '"+XCODE_HELPER_GUEST_PATH+"' install '"+version+"' --directory /Applications --no-superuser --no-aria2; then "+
+                "/usr/bin/xcodebuild -runFirstLaunch; exit $?; fi; "+
+                "if [ -n \"$FASTLANE_SESSION\" ]; then "+
+                "echo 'Trying configured Fastlane Apple session'; "+
+                "if '"+XCODE_HELPER_GUEST_PATH+"' install '"+version+"' --directory /Applications --no-superuser --no-aria2 --use-fastlane-auth; then "+
+                "/usr/bin/xcodebuild -runFirstLaunch; exit $?; fi; fi; "+
+                "echo 'Apple authentication failed. Use macdroid xcode-import with an official local XIP to install without guest sign-in.'; exit 1";
 
         installTerminalId=terminalStart(command);
         return installTerminalId;
