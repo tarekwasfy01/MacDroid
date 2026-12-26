@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>dev.macdroid.mcp</string>
+<key>ProgramArguments</key><array>
+<string>/Library/PrivilegedHelperTools/dev.macdroid.mcp/workspace-mcp</string>
+<string>-listen</string><string>127.0.0.1:8767</string>
+<string>-profile</string><string>full</string>
+<string>-root</string><string>computer=/</string>
+<string>-token-file</string><string>/Library/PrivilegedHelperTools/dev.macdroid.mcp/token</string>
+<string>-consume-token=false</string>
+</array>
+<key>RunAtLoad</key><true/>
+<key>KeepAlive</key><true/>
+<key>ThrottleInterval</key><integer>30</integer>
+<key>ProcessType</key><string>Background</string>
+</dict></plist>

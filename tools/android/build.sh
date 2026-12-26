@@ -40,7 +40,7 @@ tar xzf "$upstream_archive" --strip-components 1 --include '*/app/*'
 python3 "$src/prepare.py" "$repo_root"
 mkdir classes hidden dex gen
 "$bt/aapt2" compile --dir app/res -o res.zip
-"$bt/aapt2" link --rename-manifest-package dev.macdroid.s21 -o app.apk -I "$jar" --manifest app/AndroidManifest.xml --java gen --version-code 14 --version-name 1.0.0 res.zip
+"$bt/aapt2" link --rename-manifest-package dev.macdroid.s21 -o app.apk -I "$jar" --manifest app/AndroidManifest.xml --java gen --version-code 15 --version-name 1.0.0 res.zip
 javac --release 8 -cp "$jar" -d hidden $(find app/hidden-api -name '*.java')
 javac --release 8 -cp "$jar:hidden:app/libs/runtime/*" -d classes $(find app/src gen -name '*.java')
 find classes -name '*.class' > dex.txt
@@ -60,7 +60,7 @@ fi
 java -jar "$bt/lib/apksigner.jar" sign --ks "$KEY_DIR/macdroid.jks" --ks-pass "file:$KEY_DIR/pass" --out MacDroid.apk aligned.apk
 java -jar "$bt/lib/apksigner.jar" verify MacDroid.apk
 mkdir -p module/manifest module/dex
-"$bt/aapt2" link --proto-format --rename-manifest-package dev.macdroid.s21 -o proto.zip -I "$jar" --manifest app/AndroidManifest.xml --version-code 14 --version-name 1.0.0 res.zip
+"$bt/aapt2" link --proto-format --rename-manifest-package dev.macdroid.s21 -o proto.zip -I "$jar" --manifest app/AndroidManifest.xml --version-code 15 --version-name 1.0.0 res.zip
 unzip -qo proto.zip -d module
 mv module/AndroidManifest.xml module/manifest/
 cp dex/*.dex module/dex/

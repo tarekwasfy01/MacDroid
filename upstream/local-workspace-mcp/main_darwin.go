@@ -31,11 +31,14 @@ func (r *rootFlag) Set(value string) error {
 
 func main() {
 	var roots rootFlag
-	var listen, mcpPath, profile string
+	var listen, mcpPath, profile, tokenFile string
+	var consumeToken bool
 	flag.Var(&roots, "root", "explicitly share one folder as name=/absolute/path; repeat to add roots")
 	flag.StringVar(&listen, "listen", "127.0.0.1:8765", "loopback MCP listener address")
 	flag.StringVar(&mcpPath, "mcp-path", "/mcp", "MCP endpoint path")
 	flag.StringVar(&profile, "profile", "readonly", "access profile: full, readonly, or off (control-only)")
+	flag.StringVar(&tokenFile, "token-file", "/private/var/tmp/macdroid/mcp/token", "local credential file")
+	flag.BoolVar(&consumeToken, "consume-token", true, "remove the credential after reading")
 	flag.Parse()
 	if flag.NArg() != 0 {
 		log.Fatal("unexpected positional arguments")
@@ -43,11 +46,13 @@ func main() {
 	if !isLoopbackAddress(listen) {
 		log.Fatal("refusing a non-loopback listener; this macOS port is local-only")
 	}
-	secret, err := os.ReadFile("/private/var/tmp/macdroid/mcp/token")
+	secret, err := os.ReadFile(tokenFile)
 	if err != nil {
 		log.Fatal("Cannot read local MCP credential")
 	}
-	_ = os.Remove("/private/var/tmp/macdroid/mcp/token")
+	if consumeToken {
+		_ = os.Remove(tokenFile)
+	}
 	token := strings.TrimSpace(string(secret))
 	if len(token) < 32 {
 		log.Fatal("Invalid local MCP credential")

@@ -61,6 +61,7 @@ public final class BuildProvider extends ContentProvider {
             try {
                 if (real.awaitTerminal(session)==0 && real.xcodebuildFile().isFile()) {
                     stageWorker();
+                    LocalMcpService.start(getContext(),real);
                     android.util.Log.i("MacDroid","Xcode worker staged after setup");
                 }
             } catch (Exception error) {
@@ -146,6 +147,7 @@ public final class BuildProvider extends ContentProvider {
     @Override public boolean onCreate() {
         active = this;
         Context c = getContext();
+        LocalMcpService.restore(c);
         File loader = new File(c.getApplicationInfo().nativeLibraryDir,"libikernel.so");
         real = new BuildEngine(c.getFilesDir(),loader,false,copyBundledXcodesArchive(c));
         simulation = new BuildEngine(c.getFilesDir(),loader,true);
@@ -276,8 +278,8 @@ public final class BuildProvider extends ContentProvider {
                 LocalMcpService.start(getContext(),engine);
                 out.write(("mcp="+LocalMcpService.status()+"\n").getBytes("UTF-8")); return 0;
             case "mcp-stop":
-                LocalMcpService.stop();
-                out.write("mcp=stopped\n".getBytes("UTF-8")); return 0;
+                LocalMcpService.uninstall(engine);
+                out.write("mcp=removal_approval_requested\n".getBytes("UTF-8")); return 0;
             case "mcp-status":
                 out.write(("mcp="+LocalMcpService.status()+"\n").getBytes("UTF-8")); return 0;
             case "mcp-info":
@@ -469,6 +471,16 @@ public final class BuildProvider extends ContentProvider {
                         setup.write(("xcodeSetup="+(trimCode==0 ? "version_verified" : "version_check_failed")+"\n")
                                 .getBytes("UTF-8"));
                         setup.write(trim.toByteArray());
+                    }
+                }
+                if (xcodeFile.isFile()) {
+                    try {
+                        LocalMcpService.start(getContext(),real);
+                        setup.write(("privilegedMcp="+LocalMcpService.status()+"\n").getBytes("UTF-8"));
+                        if (!LocalMcpService.isRunning())
+                            setup.write("Approve the macOS administrator prompt in the guest Terminal.\n".getBytes("UTF-8"));
+                    } catch (Exception error) {
+                        setup.write(("privilegedMcp=unavailable\nreason="+error.getMessage()+"\n").getBytes("UTF-8"));
                     }
                 }
                 setup.write("buildVerification=not_run\n".getBytes("UTF-8"));

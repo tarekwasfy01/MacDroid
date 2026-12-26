@@ -78,15 +78,6 @@ public class HomeActivity extends Activity {
             int code=1;
             try {
                 code=BuildProvider.executeNetwork(new org.json.JSONObject().put("action",action),result);
-                if (code==0 && action.equals("server-start")) {
-                    try {
-                        result.write("\n".getBytes("UTF-8"));
-                        int mcp=BuildProvider.executeNetwork(new org.json.JSONObject().put("action","mcp-start"),result);
-                        if (mcp!=0) result.write("\nLocal MCP did not start.\n".getBytes("UTF-8"));
-                    } catch (Exception error) {
-                        result.write(("\nLocal MCP unavailable: "+error.getMessage()+"\n").getBytes("UTF-8"));
-                    }
-                }
             }
             catch (Exception error) { try { result.write(String.valueOf(error.getMessage()).getBytes("UTF-8")); } catch (Exception ignored) { } }
             final int status=code;

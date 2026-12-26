@@ -106,7 +106,7 @@ public final class NetworkBuildService extends Service {
             if ("POST".equals(parts[0]) && "/mcp".equals(parts[1])) {
                 if (headers.containsKey("origin")) { response(out,403,"Browser origins are disabled"); return; }
                 if (length<1 || length>8*1024*1024) { response(out,400,"Invalid MCP request size"); return; }
-                if (!LocalMcpService.isRunning()) { response(out,503,"Start Local MCP in MacDroid"); return; }
+                if (!LocalMcpService.isRunning()) { response(out,503,"Approve privileged MCP setup in the macOS guest"); return; }
                 LocalMcpService.relay(readExactly(in,(int)length),out);
                 return;
             }
