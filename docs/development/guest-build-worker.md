@@ -20,3 +20,12 @@ can execute code from the submitted project. Use trusted projects.
 Android compilation and repository simulation tests passed. The worker has
 not been started in the booted Poco guest and no real Xcode build has passed
 through it. The Android changes have not been packaged or installed.
+
+## Poco staging check
+
+The ARM64 worker was transferred to the Poco and its SHA-256 verified.
+An authenticated status request succeeded in a temporary scratch process.
+It reported `bootstrap_available=false`, as expected for that process.
+The process was stopped after the check. The staged executable is at
+`/private/var/tmp/macdroid/guest-worker/worker-staged`. It has not been
+started in the booted guest session. A real Xcode build remains unverified.
