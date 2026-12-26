@@ -20,6 +20,7 @@ import uuid
 import zipfile
 import io
 import shutil
+import signal
 
 parser = argparse.ArgumentParser()
 parser.add_argument('-s','--serial')
@@ -70,14 +71,30 @@ if args.action=='screen':
             (str(p) for p in (Path('/opt/homebrew/bin/scrcpy'),Path('/usr/local/bin/scrcpy'))
              if os.access(p,os.X_OK)),None)) or shutil.which('scrcpy')
     if not viewer: parser.error('Install scrcpy or pass --viewer with its executable path')
-    command=[viewer,'--window-title=MacDroid · Mac on Android','--max-size=1600','--max-fps=30','--no-audio',
+    command=[viewer,'--window-title=MacDroid · Mac on Android','--max-size=1600','--max-fps=30','--no-audio','--keyboard=uhid',
              '--no-clipboard-autosync','--mouse-bind=++++']
     if args.serial: command+=['--serial',args.serial]
     if args.open_app: command+=['--start-app=dev.macdroid.s21']
+    setting=adb+['shell','settings','--user','current']
+    key='show_ime_with_hard_keyboard'
+    previous=sp.check_output(setting+['get','secure',key],text=True).strip()
+    if previous not in ('0','1','null'):
+        parser.exit(1,'Could not read the Android keyboard setting.\n')
+    sp.run(setting+['put','secure',key,'0'],check=True)
+    process=None
+    def stop_viewer(signum, frame):
+        if process is not None and process.poll() is None:
+            process.terminate()
+    signal.signal(signal.SIGTERM,stop_viewer)
+    signal.signal(signal.SIGINT,stop_viewer)
     try:
-        os.execvpe(viewer,command,{**os.environ,'ADB':adb[0]})
+        process=sp.Popen(command,env={**os.environ,'ADB':adb[0]})
+        sys.exit(process.wait())
     except OSError as error:
         parser.exit(1,f'Could not start scrcpy: {error}\n')
+    finally:
+        restore=['delete','secure',key] if previous=='null' else ['put','secure',key,previous]
+        sp.run(setting+restore,check=False)
 if args.action=='open':
     if args.server: parser.error('open is an ADB-only action')
     sys.exit(sp.call(adb+['shell','am','start','-n','dev.macdroid.s21/dev.idroid.panel.HomeActivity']))

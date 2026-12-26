@@ -54,7 +54,7 @@ MacDroid brings together a regular interactive Mac VM and an optional remote Xco
 
 ## Quick start
 
-Connect the Android device with USB debugging or paired wireless debugging. Install Android Platform Tools and put `adb` on your Mac's `PATH`, or select the `adb` executable in MacDroid Control's connection settings. The repository CLI also discovers the verified local copy under `build/local-deps/` when present.
+Connect the Android device with USB debugging or paired wireless debugging. Install Android Platform Tools and put `adb` on your computer's `PATH`, or set `ADB` to its executable path. The CLI also discovers the local copy under `build/local-deps/` when present.
 Select **XcodeServer** in MacDroid before real server commands.
 
 ```sh
@@ -115,9 +115,9 @@ MACDROID_TOKEN="<pairing-token>" MACDROID_CERT_PIN="<sha256-pin>" \
 
 The same options work for `upload`, `schemes`, `resolve`, `build`, `archive`, `export`, `jobs`, `cancel`, `cancel-all`, `clean`, `log`, and `download`. Add `--demo` to an action to exercise it against fixture data; demo output is explicitly marked as simulation. Network access is intended for a private LAN or VPN, not a public port-forward.
 
-### Native macOS control app
+### Guest screen over ADB
 
-Build the SwiftUI companion app from this repository with `tools/macos/build-control-app.sh`, then open `outputs/MacDroid Control.app`. It bundles the CLI and provides controls for ADB/HTTPS pairing, guest and server lifecycle, project upload, build/archive/export, job logs and cancellation, downloads, cleanup, and the simulator trim plan. The app is currently an unsigned development build; it requires macOS 13 or later and Android Platform Tools for ADB. It has a picker for the ADB executable when the tool is not on `PATH`. See [macOS control app details](macos/README.md).
+Run `./tools/cli/macdroid -s DEVICE screen --open-app` with scrcpy installed, then select **Start Mac** in the mirrored Android app. The computer keyboard is sent as a physical keyboard. The Android on-screen keyboard stays hidden during the session, and the CLI restores the previous Android setting when the viewer closes.
 
 ## Development and verification
 
@@ -150,7 +150,6 @@ licenses/                            MacDroid and upstream license texts
 tests/                               Workflow fixtures and tests
 tools/android/                       Android preparation and packaging scripts
 tools/cli/                           Mac-side ADB client
-macos/MacDroidControl/               Native macOS XcodeServer control app
 tools/macos/                         macOS app build script
 upstream/iDroid/                     Upstream references, retrieval, and notices
 ```
