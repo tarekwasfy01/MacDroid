@@ -77,3 +77,39 @@ https://developer.apple.com/documentation/xcode/downloading-and-installing-addit
 On the Poco, Xcode 27.3 (27C47) reported a catalog fetch failure. A matching
 component has not yet been imported or verified. The host's Xcode 26.5 export
 attempt failed while loading a required simulator plugin.
+
+
+## Dynamic port and booted-session checks
+
+On the Poco, fixed ports 8767 and 18767 remained unavailable after the
+worker exited. The worker now asks the OS for a free loopback port and writes
+it to a private endpoint file. The Android client reads this file before
+authenticating. The live worker returned protocol 1 and
+`bootstrap_available=true`; Xcode 27.3 version, scheme discovery and build
+settings queries succeeded.
+
+The booted-session diagnostic found fseventsd running and the system
+launchd domain available. Earlier build requests timed out without output.
+A direct Terminal build then reached ** BUILD SUCCEEDED ** for the macOS
+smoke project with Metal excluded. The updated session-isolated worker
+also returned exit 0 and ** BUILD SUCCEEDED ** for the arm64 macOS build.
+The unsigned app was retrieved and its ZIP integrity verified.
+
+The iOS build has not yet been verified. A cold attempt timed out, and a
+subsequent request found the worker busy. An unsigned iOS app executable
+and Assets.car appeared in the derived directory, but no success marker
+was received. The worker now isolates each
+build in its own session, terminates its process group on cancellation,
+and sends heartbeat messages while Xcode is quiet. These latest changes
+passed local tests and compilation. They still need a clean live iOS test.
+
+Metal installation continues to fail while fetching the Apple catalog.
+The successful macOS test excluded Metal and disabled code signing.
+No full Metal build, archive, or IPA has been verified. No APK or AAB was
+packaged.
+
+
+The Android source also assigns guest workspace ownership before invoking the
+worker and assigns each new result directory to the guest user. This change
+has been compiled, and its behavior in the packaged Android app still needs
+a device test.

@@ -33,9 +33,10 @@ type worker struct {
 }
 
 type event struct {
-	Data  string `json:"data,omitempty"`
-	Exit  *int   `json:"exit,omitempty"`
-	Error string `json:"error,omitempty"`
+	Data      string `json:"data,omitempty"`
+	Exit      *int   `json:"exit,omitempty"`
+	Error     string `json:"error,omitempty"`
+	Heartbeat bool   `json:"heartbeat,omitempty"`
 }
 
 // Bound output delivery to the request lifetime, including inherited pipes
@@ -113,8 +114,17 @@ func (w *worker) serveHTTP(out http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, w.executable, req.Args...)
 	cmd.Dir = w.directory
-	// Preserve the actual guest user's environment and bootstrap context.
-	cmd.Env = os.Environ()
+	// Give each build its own session and terminate its process group on
+	// cancellation. Xcode can spawn helpers that inherit output descriptors.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	cmd.Cancel = func() error {
+		if cmd.Process == nil {
+			return os.ErrProcessDone
+		}
+		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+	// Preserve the guest environment and stream Xcode output promptly.
+	cmd.Env = append(os.Environ(), "NSUnbufferedIO=YES")
 	chunks := make(chan []byte, 16)
 	writer := outputWriter{ctx: ctx, ch: chunks}
 	cmd.Stdout = writer
@@ -133,14 +143,30 @@ func (w *worker) serveHTTP(out http.ResponseWriter, r *http.Request) {
 	out.Header().Set("Content-Type", "application/x-ndjson")
 	out.Header().Set("Cache-Control", "no-store")
 	enc := json.NewEncoder(out)
-	flush, _ := out.(http.Flusher)
-	for buf := range chunks {
-		if err := enc.Encode(event{Data: base64.StdEncoding.EncodeToString(buf)}); err != nil {
+	controller := http.NewResponseController(out)
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+stream:
+	for {
+		var e event
+		select {
+		case buf, ok := <-chunks:
+			if !ok {
+				break stream
+			}
+			e.Data = base64.StdEncoding.EncodeToString(buf)
+		case <-ticker.C:
+			e.Heartbeat = true
+		case <-ctx.Done():
+			break stream
+		}
+		if err := enc.Encode(e); err != nil {
 			cancel()
 			break
 		}
-		if flush != nil {
-			flush.Flush()
+		if err := controller.Flush(); err != nil && err != http.ErrNotSupported {
+			cancel()
+			break
 		}
 	}
 	err := <-done
@@ -156,9 +182,7 @@ func (w *worker) serveHTTP(out http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_ = enc.Encode(event{Exit: &code})
-	if flush != nil {
-		flush.Flush()
-	}
+	_ = controller.Flush()
 }
 
 func main() {

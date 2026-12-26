@@ -84,6 +84,26 @@ final class GuestBuildWorker {
         return b.append('"').toString();
     }
 
+    static void ownWorkspace(BuildEngine engine,File scratch,String guestPath,boolean recursive) throws Exception {
+        List<String> command=new ArrayList<>(Arrays.asList(engine.loader.getAbsolutePath(),
+                "--root",engine.root.getAbsolutePath(),"--scratch",scratch.getAbsolutePath(),
+                "--panel-port","0","/usr/sbin/chown"));
+        if (recursive) command.add("-R");
+        command.add("501:20");
+        command.add(guestPath);
+        Process p=new ProcessBuilder(command).redirectErrorStream(true)
+                .redirectOutput(new File(scratch,"workspace-owner.log")).start();
+        if (!p.waitFor(120,java.util.concurrent.TimeUnit.SECONDS)) {
+            p.destroyForcibly();
+            throw new IOException("Guest workspace ownership setup timed out");
+        }
+        if (p.exitValue()!=0) throw new IOException("Guest workspace ownership setup failed");
+    }
+
+    static boolean active(BuildEngine engine) {
+        return new File(engine.root,DIRECTORY.substring(1)+"token").isFile();
+    }
+
     static int invoke(BuildEngine engine,BuildEngine.Task task,List<String> args,
                       OutputStream out,ByteArrayOutputStream capture) throws Exception {
         File tokenFile=new File(engine.root,DIRECTORY.substring(1)+"token");
@@ -142,6 +162,7 @@ final class GuestBuildWorker {
                         if (capture!=null && capture.size()<65536) capture.write(bytes,0,bytes.length);
                         out.write(bytes); out.flush();
                     } else if (end.find()) exit=Integer.valueOf(end.group(1));
+                    else if (line.equals("{\"heartbeat\":true}")) continue;
                     else throw new IOException("Invalid guest worker response");
                 }
             }

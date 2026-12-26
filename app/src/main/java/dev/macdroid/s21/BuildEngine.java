@@ -837,6 +837,13 @@ final class BuildEngine {
                 Files.createDirectories(workspace.toPath());
                 File source = new File(workspace,"src");
                 if (!source.exists()) Files.move(new File(dir,"src").toPath(),source.toPath(),StandardCopyOption.ATOMIC_MOVE);
+                if (!demo && GuestBuildWorker.active(this)) {
+                    File owned=new File(dir,"guest-owned");
+                    if (!owned.exists()) {
+                        GuestBuildWorker.ownWorkspace(this,scratch,base,true);
+                        Files.createFile(owned.toPath());
+                    }
+                }
                 if (!safe(source,project).isDirectory()) throw new IOException("Missing project");
                 String kind = project.endsWith(".xcworkspace") ? "-workspace" : "-project";
                 List<String> args = new ArrayList<>(Arrays.asList(toolPath(),kind,base+"/src/"+project));
@@ -880,6 +887,8 @@ final class BuildEngine {
                 }
                 String result = "results/"+UUID.randomUUID();
                 Files.createDirectories(new File(workspace,result).toPath());
+                if (!demo && GuestBuildWorker.active(this))
+                    GuestBuildWorker.ownWorkspace(this,scratch,base+"/"+result,false);
                 String output = base+"/"+result;
                 Collections.addAll(args,"-resultBundlePath",output+"/Build.xcresult");
                 if (action.equals("archive")) Collections.addAll(args,"-archivePath",output+"/App.xcarchive","archive");
