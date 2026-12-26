@@ -53,9 +53,12 @@ jobs:
         run: |
           set -euo pipefail
           metal="$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin/metal"
-          if ! "$metal" -v >/dev/null 2>&1; then
+          printf 'kernel void probe(device uint *v [[buffer(0)]], uint i [[thread_position_in_grid]]) { v[i] = i; }\n' > "$RUNNER_TEMP/probe.metal"
+          sdk="$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk"
+          if ! "$metal" -target air64-apple-ios17.0 -isysroot "$sdk" -c "$RUNNER_TEMP/probe.metal" -o "$RUNNER_TEMP/probe.air"; then
             if [ "$DOWNLOAD_METAL" = true ]; then
               /usr/bin/xcodebuild -downloadComponent MetalToolchain
+              "$metal" -target air64-apple-ios17.0 -isysroot "$sdk" -c "$RUNNER_TEMP/probe.metal" -o "$RUNNER_TEMP/probe.air"
             else
               echo "Metal toolchain unavailable. Enable download_metal to install it."
               exit 1

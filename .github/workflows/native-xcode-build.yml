@@ -70,6 +70,17 @@ jobs:
           done
           echo "Requested Xcode $REQUIRED_XCODE is not installed."
           exit 1
+      - name: Verify Metal compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          metal="$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin/metal"
+          sdk="$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk"
+          printf 'kernel void probe(device uint *v [[buffer(0)]], uint i [[thread_position_in_grid]]) { v[i] = i; }\n' > "$RUNNER_TEMP/probe.metal"
+          if ! "$metal" -target air64-apple-ios17.0 -isysroot "$sdk" -c "$RUNNER_TEMP/probe.metal" -o "$RUNNER_TEMP/probe.air"; then
+            /usr/bin/xcodebuild -downloadComponent MetalToolchain
+            "$metal" -target air64-apple-ios17.0 -isysroot "$sdk" -c "$RUNNER_TEMP/probe.metal" -o "$RUNNER_TEMP/probe.air"
+          fi
       - name: Build unsigned project
         shell: bash
         env:
