@@ -108,6 +108,8 @@ public final class BuildProvider extends ContentProvider {
         try {
             if (mode.equals("w") || mode.equals("wt")) {
                 if (uri.getPathSegments().size()!=2) throw new IOException("Missing upload path");
+                if ("terminal-input".equals(uri.getPathSegments().get(0)))
+                    return terminalInputPipe(uri.getLastPathSegment());
                 if ("xcode-xip".equals(uri.getPathSegments().get(0))) {
                     File file=real.xipFile(uri.getLastPathSegment());
                     Files.createDirectories(file.getParentFile().toPath());
@@ -139,6 +141,32 @@ public final class BuildProvider extends ContentProvider {
             }
             return pipe[0];
         } catch (Exception e) { throw new FileNotFoundException(e.toString()); }
+    }
+
+    private ParcelFileDescriptor terminalInputPipe(String id) throws IOException {
+        if (!id.matches("[a-f0-9]{32}")) throw new IOException("Invalid terminal session ID");
+        ParcelFileDescriptor[] pipe=ParcelFileDescriptor.createReliablePipe();
+        try {
+            pool.execute(() -> {
+                try (InputStream input=new ParcelFileDescriptor.AutoCloseInputStream(pipe[0])) {
+                    ByteArrayOutputStream data=new ByteArrayOutputStream();
+                    byte[] buffer=new byte[4096];
+                    int count;
+                    while ((count=input.read(buffer))!=-1) {
+                        if (data.size()+count>8192) throw new IOException("Terminal input is too long");
+                        data.write(buffer,0,count);
+                    }
+                    real.terminalWrite(id,data.toString("UTF-8"),new ByteArrayOutputStream());
+                } catch (Exception ignored) {
+                    // Terminal input can contain passwords. Keep it out of Android logs.
+                }
+            });
+        } catch (RejectedExecutionException full) {
+            pipe[0].close();
+            pipe[1].close();
+            throw new IOException("Server busy");
+        }
+        return pipe[1];
     }
 
     private void respond(JSONObject req,ParcelFileDescriptor write) {

@@ -71,6 +71,34 @@ final class LocalMcpService {
         if (!"ready".equals(status())) throw new IOException("Local MCP is not ready");
         return "endpoint=http://127.0.0.1:"+PORT+"/mcp\ntoken="+token+"\n";
     }
+    static synchronized boolean isRunning() {
+        return process!=null && process.isAlive() && token!=null;
+    }
+
+    static void relay(byte[] request,OutputStream client) throws IOException {
+        String credential;
+        synchronized (LocalMcpService.class) {
+            if (!isRunning()) throw new IOException("Start Local MCP in MacDroid.");
+            credential=token;
+        }
+        try (Socket socket=new Socket()) {
+            socket.connect(new InetSocketAddress("127.0.0.1",PORT),2000);
+            socket.setSoTimeout(310000);
+            OutputStream upstream=socket.getOutputStream();
+            upstream.write(("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\n"+
+                    "Authorization: Bearer "+credential+"\r\nContent-Type: application/json\r\n"+
+                    "Accept: application/json, text/event-stream\r\nContent-Length: "+request.length+
+                    "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            upstream.write(request);
+            upstream.flush();
+            InputStream response=socket.getInputStream();
+            byte[] buffer=new byte[8192];
+            int count;
+            while ((count=response.read(buffer))!=-1) client.write(buffer,0,count);
+            client.flush();
+        }
+    }
+
     static void log(BuildEngine engine,OutputStream out) throws IOException {
         File log=new File(engine.files,"local-mcp.log");
         if (!log.isFile()) return;

@@ -519,7 +519,7 @@ public class HomeActivity extends Activity {
     private void showNetworkAccess() {
         if (!NetworkBuildService.isRunning(this)) {
             new android.app.AlertDialog.Builder(this).setTitle("Start MacDroid network server?")
-                    .setMessage("Starts an authenticated HTTPS job endpoint on this phone. Connect from the same LAN or an owner-managed VPN. Do not expose the port directly to the public internet.")
+                    .setMessage("Starts authenticated HTTPS access on this phone. Paired clients can use the guest terminal and, while Local MCP is running, its full file and command access. Use a private LAN or VPN.")
                     .setNegativeButton("Cancel",null)
                     .setPositiveButton("Start server",(dialog,which) -> {
                         if (Build.VERSION.SDK_INT>=36 && checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -558,7 +558,7 @@ public class HomeActivity extends Activity {
                 "./tools/cli/macdroid --server https://<phone-ip>:8765 server-start\n\n"+
                 "Use server-start/status/stop for the headless XcodeServer lifecycle; server-start selects XcodeServer automatically. Build workers start on demand; use guest-start only when you want the interactive Mac VM. Guest controls are guest-status, guest-start, guest-restart, and guest-stop. Use the same options for upload, schemes, resolve, build, archive, export, cancel, cancel-all, jobs, clean, log, and download. Keep the token private. Remote access from another network requires the phone and Mac to share a private VPN such as WireGuard or Tailscale.";
         new android.app.AlertDialog.Builder(this).setTitle(justStarted?"Network server is ready":"Network access")
-                .setMessage(info+"\n\nUse a listed address on the same LAN or VPN. `server-start` selects XcodeServer mode. The bearer token grants build access; share it only with a trusted Mac/Codex session.")
+                .setMessage(info+"\n\nUse a listed address on the same LAN or VPN. The bearer token authorizes builds, terminal access and any active MCP tools. Keep it private.")
                 .setNeutralButton("Share Codex guide",(dialog,which) -> {
                     Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,guide);
                     startActivity(Intent.createChooser(share,"Share MacDroid connection guide"));

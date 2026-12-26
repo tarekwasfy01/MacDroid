@@ -10,6 +10,9 @@ Start **Local MCP server** in the app or run `tools/cli/macdroid -s DEVICE mcp-s
 Use `tools/cli/macdroid-mcp --serial DEVICE` as a local stdio MCP server.
 The authenticated loopback sidecar supports workspace operations and shell
 commands with the guest user's permissions. See [local MCP setup](docs/development/local-mcp.md).
+With both Android servers active, a paired HTTPS client can also use MCP
+without ADB. Run `macdroid exec 'id'` through either transport to check the
+guest command account.
 
 ## Choose how to use MacDroid
 

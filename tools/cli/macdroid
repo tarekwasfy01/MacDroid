@@ -25,7 +25,7 @@ import signal
 parser = argparse.ArgumentParser()
 parser.add_argument('-s','--serial')
 parser.add_argument('--demo',action='store_true',help='Run an isolated simulation with test fixtures')
-parser.add_argument('action',choices=['devices','open','screen','arm64-test','status','upload','probe','sdks','schemes',
+parser.add_argument('action',choices=['devices','open','screen','arm64-test','exec','mcp-rpc','status','upload','probe','sdks','schemes',
                                       'resolve','build','archive','export','cancel','cancel-all','jobs','clean','clean-all','log','download','server-profile',
                                       'network-status','network-info','network-start','network-stop',
                                       'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','guest-start','guest-restart','guest-stop',
@@ -56,12 +56,19 @@ if args.serial:
 if args.action=='devices':
     if args.server: parser.error('devices is an ADB-only action')
     sys.exit(sp.call(adb+['devices','-l']))
-if args.action=='arm64-test':
-    if args.server or args.demo: parser.error('arm64-test requires local ADB and a real macOS guest')
+if args.action in ('arm64-test','exec'):
+    if args.demo: parser.error('A real macOS guest is required')
     bridge=Path(__file__).resolve().with_name('macdroid-mcp')
-    command=[sys.executable,str(bridge),'--adb',adb[0],'--arm64-test']
+    if args.action=='exec' and not args.item: parser.error('Pass a guest shell command to exec')
+    command=[sys.executable,str(bridge),'--adb',adb[0]]
+    command+=['--arm64-test'] if args.action=='arm64-test' else ['--command',args.item]
     if args.serial: command+=['--serial',args.serial]
-    sys.exit(sp.call(command))
+    environment=os.environ.copy()
+    if args.server:
+        if not args.token or not args.pin: parser.error('--server requires a pairing token and certificate pin')
+        command+=['--server',args.server]
+        environment.update(MACDROID_TOKEN=args.token,MACDROID_CERT_PIN=args.pin)
+    sys.exit(sp.call(command,env=environment))
 if args.action=='screen':
     if args.server: parser.error('screen requires an authorized local ADB connection')
     local_viewer=Path(__file__).resolve().parents[2]/'build/local-deps/scrcpy/scrcpy'
@@ -126,6 +133,22 @@ def network_connection():
         conn.close()
         raise SystemExit('TLS certificate pin mismatch; check the phone pairing screen.')
     return conn,target
+
+if args.action=='mcp-rpc':
+    if not args.server: parser.error('mcp-rpc requires a paired HTTPS server')
+    body=sys.stdin.buffer.read(8*1024*1024+1)
+    if not body or len(body)>8*1024*1024: parser.error('Invalid MCP request size')
+    conn,_=network_connection()
+    try:
+        conn.request('POST','/mcp',body=body,headers={'Authorization':'Bearer '+args.token,
+                     'Content-Type':'application/json','Accept':'application/json'})
+        response=conn.getresponse()
+        if response.status>=400:
+            parser.exit(1,'MCP request failed (HTTP %d).\n'%response.status)
+        shutil.copyfileobj(response,sys.stdout.buffer,65536)
+    finally:
+        conn.close()
+    sys.exit(0)
 
 def network_upload(job,temp,route=None):
     conn,target=network_connection()
@@ -286,10 +309,15 @@ def terminal_session(session):
                 secret_prompt=bool(re.search(rb'(?:password|verification code|security code)\s*:\s*$',payload[-256:],re.IGNORECASE))
             if match.group(2)==b'false': return code
         if secret_prompt:
-            try: line=getpass.getpass('Apple Account password (hidden): ')
+            try: line=getpass.getpass('Guest credential (hidden): ')
             except (EOFError,KeyboardInterrupt): return 130
-            request.update(action='terminal-write',id=session,input=line+'\n')
-            receive(io.BytesIO())
+            if args.server:
+                request.update(action='terminal-write',id=session,input=line+'\n')
+                try: receive(io.BytesIO())
+                finally: request.pop('input',None)
+            else:
+                sp.run(transport+['write','--uri',authority+'terminal-input/'+session,'--user','0'],
+                       input=(line+'\n').encode(),check=True)
             secret_prompt=False
             continue
         ready,_,_=select.select([sys.stdin],[],[],0.2)

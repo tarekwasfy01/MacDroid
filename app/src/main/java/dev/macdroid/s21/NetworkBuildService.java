@@ -103,6 +103,13 @@ public final class NetworkBuildService extends Service {
                 int colon=line.indexOf(':'); if (colon>0) headers.put(line.substring(0,colon).trim().toLowerCase(Locale.ROOT),line.substring(colon+1).trim()); }
             if (!MessageDigest.isEqual(String.valueOf(headers.get("authorization")).getBytes(StandardCharsets.UTF_8),("Bearer "+token).getBytes(StandardCharsets.UTF_8))) { response(out,401,"Unauthorized"); return; }
             long length=Long.parseLong(headers.getOrDefault("content-length","0"));
+            if ("POST".equals(parts[0]) && "/mcp".equals(parts[1])) {
+                if (headers.containsKey("origin")) { response(out,403,"Browser origins are disabled"); return; }
+                if (length<1 || length>8*1024*1024) { response(out,400,"Invalid MCP request size"); return; }
+                if (!LocalMcpService.isRunning()) { response(out,503,"Start Local MCP in MacDroid"); return; }
+                LocalMcpService.relay(readExactly(in,(int)length),out);
+                return;
+            }
             if ("PUT".equals(parts[0]) && parts[1].startsWith("/xcode-xip/")) {
                 BuildProvider.uploadXip(parts[1].substring(11),in,length); response(out,201,"Uploaded"); return;
             }

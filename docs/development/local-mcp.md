@@ -38,6 +38,34 @@ and ran a macOS shell command. The `macdroid -s DEVICE arm64-test` command
 compiled and executed a macOS arm64 Mach-O using the guest's Apple Clang.
 An Xcode project build requires a separate end-to-end test.
 
+## Guest administration over ADB and HTTPS
+
+The Poco's MCP worker runs as guest UID 0. Both `id` and `sudo -n id` returned
+UID 0 in a device test. Other installations follow their guest's account and
+sudo configuration. There is no shared sudo password in the clients.
+
+```sh
+tools/cli/macdroid -s DEVICE exec 'id'
+tools/cli/macdroid -s DEVICE exec 'sudo -n /usr/bin/id'
+tools/cli/macdroid -s DEVICE terminal
+```
+
+For private network access, start **Network access** and **Local MCP server**
+in the Android app. Set `MACDROID_TOKEN` and `MACDROID_CERT_PIN` using the
+pairing details from the Android app. The same credentials authorize the build
+API, terminal, and enabled MCP tools.
+
+```sh
+tools/cli/macdroid --server https://PHONE:8765 exec 'id'
+tools/cli/macdroid --server https://PHONE:8765 terminal
+tools/cli/macdroid-mcp --server https://PHONE:8765
+```
+
+The HTTPS server provides `POST /mcp` to authenticated clients while Local MCP
+is running. The CLI and stdio client pin the device certificate before sending
+the bearer token. A direct HTTPS MCP client must also verify the paired device
+identity. Stop Local MCP on the phone to close the MCP route.
+
 ## Building
 
 Install Go 1.23 or later and run `tools/android/build-local-mcp.sh`. The
