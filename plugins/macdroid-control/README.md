@@ -24,3 +24,7 @@ private LAN address alone is not reachable from cloud ChatGPT.
 
 The source is also available in the repository at
 [`plugins/macdroid-control`](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/tree/main/plugins/macdroid-control).
+
+## Download
+
+Download [MacDroid Control 1.0.0](macdroid-control-1.0.0.zip) from this folder. The ZIP contains the plugin manifest, Skill, and license. Use it with a plugin installation or import workflow that accepts Agent Plugins packages. The ZIP does not configure device connectivity.

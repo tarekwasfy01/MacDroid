@@ -2,7 +2,7 @@
 
 MacDroid includes a private ChatGPT plugin with the `macdroid-control` Skill.
 It guides ChatGPT through the existing CLI and MCP workflows over ADB and the
-paired HTTPS service. The source package is in
+paired HTTPS service. Download the [MacDroid Control 1.0.0 ZIP](../../plugins/macdroid-control/macdroid-control-1.0.0.zip). The source package is in
 [`plugins/macdroid-control`](../../plugins/macdroid-control/).
 
 The Skill does not host a server or create device access. To run commands,
