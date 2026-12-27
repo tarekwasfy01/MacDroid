@@ -1,0 +1,34 @@
+# Copyright (c) 2026 Tarek Wasfy
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Poco Xcode runner smoke
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, macOS, ARM64, poco-xcode27]
+    timeout-minutes: 10
+    steps:
+      - name: Compile a minimal iOS arm64 object with Xcode 27
+        shell: bash
+        run: |
+          set -euo pipefail
+          sw_vers -productVersion
+          test "$(uname -m)" = arm64
+          export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+          "$DEVELOPER_DIR/usr/bin/xcodebuild" -version
+          sdk=$(/usr/bin/xcrun --sdk iphoneos --show-sdk-version)
+          [[ "$sdk" == 27.* ]]
+          printf 'int macdroid_smoke(void) { return 27; }\n' > "$RUNNER_TEMP/poco-smoke.c"
+          /usr/bin/xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0             -c "$RUNNER_TEMP/poco-smoke.c" -o "$RUNNER_TEMP/poco-smoke.o"
+          /usr/bin/file "$RUNNER_TEMP/poco-smoke.o"
+      - name: Upload compiled object
+        uses: actions/upload-artifact@v4
+        with:
+          name: poco-ios-arm64-smoke
+          path: ${{ runner.temp }}/poco-smoke.o
+          if-no-files-found: error
