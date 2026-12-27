@@ -196,3 +196,7 @@ upstream/iDroid/                     Upstream references, retrieval, and notices
 ```
 
 MacDroid-authored source files include a `Copyright (c) 2026 Tarek Wasfy` notice. Upstream files retain their original attribution and license notices.
+
+## Privacy
+
+[Privacy Policy](https://tarekwasfy01.github.io/MacDroid---Xcode-27-Runner-on-Android/privacy-policy.html) · [Policy source](PRIVACY_POLICY.md)
