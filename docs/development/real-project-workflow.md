@@ -86,10 +86,12 @@ gzip-checked. The full report is in
 [Poco real-project evidence](../testing/evidence/poco-real-projects-2026-12-26.md).
 
 This verifies the actual Xcode 27.3 project-build path and supports using the
-iOS 27.3 SDK for projects targeting the April 2027 SDK floor. The run did not
-sign the iOS app, create a distribution archive, export an IPA, upload to App
-Store Connect, or verify App Review acceptance. Project deployment target and
-Apple signing setup remain project-specific.
+iOS 27.3 SDK for projects targeting the April 2027 SDK floor. A separate
+[macOS Store test](../testing/evidence/poco-macos-store-upload-2026-12-27.md)
+built STL File Extension on the Poco, signed and packaged it on the Mac,
+uploaded it to Apple and confirmed VALID. iOS distribution archives, IPA
+export and App Review acceptance remain unverified. Project deployment targets
+and Apple signing setup remain project-specific.
 
 ## Transport choice
 

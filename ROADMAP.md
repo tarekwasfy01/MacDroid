@@ -28,11 +28,12 @@ The detailed device evidence is [here](docs/testing/evidence/poco-real-projects-
 - [ ] Observe root MCP uptime across idle periods and guest restart. The authenticated service starts on demand; one later status check found it stopped, then a new start succeeded.
 - [ ] Test repeat runs, job cancellation, cleanup, and artifact download with representative real iOS and macOS projects.
 - [ ] Verify signed `.xcarchive` creation and IPA export with an authorized Apple signing team and provisioning profiles.
-- [ ] Verify App Store Connect upload and project deployment targets. SDK 27 build success alone does not establish signing, upload or App Review acceptance.
+- [x] Verify a macOS App Store Connect upload for a Poco-built app, signed on the Mac. Build 9 reached VALID.
+- [ ] Verify iOS distribution upload, project deployment targets and App Review acceptance.
 - [ ] Verify direct SMB-mounted project builds and persistent GitHub workflow dispatch on the Poco.
 - [ ] Measure Xcode and guest storage before considering additional macOS stripping. Preserve frameworks, services and files required by Xcode.
 - [ ] Verify app update installation preserves the guest and build data.
 
 ## Support boundary
 
-The Poco result demonstrates that this specific Android-hosted guest ran Xcode 27.3 and built the tested real projects. It is not an Apple-supported hardware configuration, and it does not establish compatibility for every project or SDK feature. The real iOS and macOS builds were unsigned. Apple signing and distribution remain separate project-specific steps.
+The Poco result demonstrates that this specific Android-hosted guest ran Xcode 27.3 and built the tested real projects. It is not an Apple-supported hardware configuration, and it does not establish compatibility for every project or SDK feature. The initial iOS and macOS builds were unsigned. A later macOS Store package was signed on the Mac and uploaded successfully. Guest-side distribution signing and iOS distribution remain separate checks.

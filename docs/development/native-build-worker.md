@@ -80,4 +80,4 @@ instead. Signing and IPA export are not configured.
 
 The [verified native smoke run](../testing/evidence/github-xcode-27-3.md)
 passed on Xcode 27.3 for both platforms. Real Poco project builds also passed;
-signed distribution exports and App Store upload remain unverified.
+the native workflow does not configure signing or upload. A separate [Poco macOS build](../testing/evidence/poco-macos-store-upload-2026-12-27.md) was signed on the Mac and uploaded successfully.

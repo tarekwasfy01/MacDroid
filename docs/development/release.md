@@ -31,10 +31,14 @@ target to iOS 15 or later to meet the stated target floor.
 
 ## Distribution checks still needed
 
-A separate [Poco ad hoc signing test](../testing/evidence/poco-adhoc-signing-2026-12-27.md) passed for a minimal ARM64 macOS app. The Poco project builds were unsigned. Apple signing certificates, provisioning
-profiles, signed `.xcarchive` creation, IPA export, App Store Connect upload,
-and App Review acceptance have not been verified. Those steps need an
-authorized Apple team and a project configured for distribution. MacDroid's
+The [macOS Store upload test](../testing/evidence/poco-macos-store-upload-2026-12-27.md)
+passed for STL File Extension 1.0 (build 9). The Poco built the app; the Mac
+signed it using the matching profiles and Store identities, packaged it and
+uploaded it. Apple validation and upload succeeded, and the API reported
+VALID. A separate [Poco ad hoc signing test](../testing/evidence/poco-adhoc-signing-2026-12-27.md)
+also passed inside the guest. iOS signed archive creation, IPA export,
+distribution signing inside the guest and App Review acceptance remain
+unverified. MacDroid's
 APK/AAB are Android application packages; they are not iOS distribution
 artifacts.
 

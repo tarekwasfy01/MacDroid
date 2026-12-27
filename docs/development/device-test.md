@@ -35,7 +35,7 @@ To test remote networking, choose **XcodeServer**, tap **Network access → Star
 
 Release 1.0.1 uses Android version code 17 and produces both a signed APK and AAB. The Poco was updated through the Android Package Installer after its direct USB `adb install` path returned `INSTALL_FAILED_USER_RESTRICTED`. The update preserved the existing guest; the app detected `xcodebuild` afterward.
 
-The final APK signature, AAB signature and bundle format were validated. The Xcode 27.3 iOS and macOS project builds were repeated through version 17 on the Poco, and both result archives were retrieved. Root MCP startup and uid-0 CLI access were verified. Apple distribution signing, IPA export and App Store upload remain separate, unverified steps; see [release readiness](release.md).
+The final APK signature, AAB signature and bundle format were validated. The Xcode 27.3 iOS and macOS project builds were repeated through version 17 on the Poco, and both result archives were retrieved. Root MCP startup and uid-0 CLI access were verified. A later [macOS Store upload](../testing/evidence/poco-macos-store-upload-2026-12-27.md) validated and reached VALID after Mac-side signing of a Poco build. iOS IPA export and guest-side distribution signing remain unverified; see [release readiness](release.md).
 
 The short UI pass is:
 

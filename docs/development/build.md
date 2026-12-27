@@ -34,6 +34,6 @@ The target device is the Galaxy S21. Start with the read-only [device test check
 
 ## Xcode guest checks
 
-Real Xcode 27.3 project builds are recorded in [Poco real-project evidence](../testing/evidence/poco-real-projects-2026-12-26.md). The iOS run compiled Swift and assets for a generic iOS destination; the macOS run built arm64 and x86_64 products with Quick Look extensions. Both were unsigned. Archive signing, IPA export, App Store upload and acceptance are separate checks and have not been verified.
+Real Xcode 27.3 project builds are recorded in [Poco real-project evidence](../testing/evidence/poco-real-projects-2026-12-26.md). The iOS run compiled Swift and assets for a generic iOS destination; the macOS run built arm64 and x86_64 products with Quick Look extensions. Both were unsigned. A later [macOS Store upload](../testing/evidence/poco-macos-store-upload-2026-12-27.md) used a Poco-built app signed on the Mac and reached VALID at Apple. iOS distribution export and App Review remain unverified.
 
 See [host and toolchain constraints](host-constraints.md) before choosing where to run this check. Xcode 27 is Apple-silicon-only, so the current Intel Mac cannot serve as the real Xcode 27 build host.
