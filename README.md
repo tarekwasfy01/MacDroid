@@ -65,6 +65,7 @@ The home screen shows live firmware download/install progress and offers a confi
 | Android target | Galaxy S21 firmware and guest files installed; user confirms the Mac guest now runs on-device |
 | Real Xcode 27 execution | Xcode 27.3 (27C47) on the Poco built a user-owned generic iOS Release project (Swift and asset catalog) and a macOS Release project for arm64 and x86_64, including Quick Look extensions. Both were unsigned and returned with result bundles. |
 | iOS 27 SDK build path | The real iOS project build used the iOS 27.3 SDK and succeeded without simulator destinations. This validates the build-side path for projects targeting the upcoming SDK requirement. |
+| macOS ad hoc signing | Confirmed on the Poco: an ARM64 test app was compiled, signed with `codesign --sign -`, verified with `codesign --verify --strict`, and executed. See [signing evidence](docs/testing/evidence/poco-adhoc-signing-2026-12-27.md). |
 | App Store distribution | Build compatibility is demonstrated; Apple signing, provisioning, signed archive export, IPA upload, and App Review acceptance have not been verified. See [release readiness](docs/development/release.md). |
 
 MacDroid brings together a regular interactive Mac VM and an optional remote XcodeServer path. Later work can refine guest startup, unattended operation, resource use, signing, exports, and artifact delivery.

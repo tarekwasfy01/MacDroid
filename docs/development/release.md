@@ -31,7 +31,7 @@ target to iOS 15 or later to meet the stated target floor.
 
 ## Distribution checks still needed
 
-The Poco builds were unsigned. Apple signing certificates, provisioning
+A separate [Poco ad hoc signing test](../testing/evidence/poco-adhoc-signing-2026-12-27.md) passed for a minimal ARM64 macOS app. The Poco project builds were unsigned. Apple signing certificates, provisioning
 profiles, signed `.xcarchive` creation, IPA export, App Store Connect upload,
 and App Review acceptance have not been verified. Those steps need an
 authorized Apple team and a project configured for distribution. MacDroid's
