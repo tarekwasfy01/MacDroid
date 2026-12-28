@@ -79,6 +79,6 @@ elif action=='download':
     def test_schema_and_manifest(self):
         for p in (ROOT/"knowledge/schemas").glob("*.json"):
             self.assertEqual(json.loads(p.read_text())["properties"]["version"]["const"],1)
-        self.assertEqual(json.loads((ROOT/"plugin.json").read_text())["version"],"1.2.1")
+        self.assertEqual(json.loads((ROOT/"plugin.json").read_text())["version"],"1.3.0")
 
 if __name__ == "__main__": unittest.main()

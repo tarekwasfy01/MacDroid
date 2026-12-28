@@ -21,7 +21,7 @@ for field in ("logo","composerIcon"):
     assert (root / ui[field]).is_file()
 args.output.parent.mkdir(parents=True, exist_ok=True)
 with zipfile.ZipFile(args.output, "w", zipfile.ZIP_DEFLATED) as z:
-    for name in ("plugin.json","LICENSE","assets","skills"):
+    for name in ("plugin.json","LICENSE","assets","skills","knowledge"):
         p = root / name
         for f in ([p] if p.is_file() else sorted(p.rglob("*"))):
             if f.is_file() and not f.is_symlink() and f.name != ".DS_Store":

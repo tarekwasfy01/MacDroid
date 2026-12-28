@@ -1,5 +1,5 @@
 {
-  "plugin": "1.2.1",
+  "plugin": "1.3.0",
   "cli": "Repository source at package build time; inspect the matching Git commit",
   "android": [
     {

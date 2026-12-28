@@ -72,10 +72,11 @@ def main():
         return
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp)/"macdroid-control"; stage.mkdir()
-        for name in ("plugin.json",".codex-plugin","mcp.json","README.md","LICENSE","skills","runtime","knowledge","tests","tooling"):
+        for name in ("plugin.json","README.md","LICENSE","assets","skills","runtime","knowledge","tests","tooling"):
             src = PLUGIN/name
             if src.is_dir(): shutil.copytree(src,stage/name,ignore=shutil.ignore_patterns("__pycache__",".DS_Store","*.pyc"))
             elif src.exists(): shutil.copy2(src,stage/name)
+        shutil.copy2(PLUGIN/"tooling/local-mcp.example.json",stage/"mcp.json")
         (stage/"knowledge/index.json").write_text(json.dumps(entries,ensure_ascii=False,indent=2)+"\n")
         for group in ("tools/cli","tools/remote-desktop","tools/guest-probes","upstream/mirrorcord","docs/development",
                       "docs/architecture","examples/workflows","fixtures/xcode","THIRD_PARTY_LICENSES"):

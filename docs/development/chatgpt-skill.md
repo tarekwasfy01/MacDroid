@@ -1,54 +1,43 @@
-# MacDroid Control plugin
+# MacDroid Control
 
-Copyright (c) 2026 Tarek Wasfy. GPL-3.0-or-later.
+The repository has one [MacDroid Control source](../../plugins/macdroid-control/)
+and one [public plugin ZIP](../../plugins/macdroid-control/macdroid-control-1.3.0.zip).
+The ZIP contains skills, references, icon and OpenAI submission metadata.
+The same source tree contains the optional local CLI and stdio MCP toolkit.
 
-The [MacDroid Control 1.2.1 source](../../plugins/macdroid-control/) includes
-five skills, a local stdio MCP server, a portable launcher, workflow schemas,
-a searchable index and troubleshooting recipes. See the
-[plugin README](../../plugins/macdroid-control/README.md) for installation,
-connection configuration, packaging and platform limitations.
+## Install and connect
 
-## Run locally
+Read the [Android installation guide](https://tarekwasfy01.github.io/MacDroid---Xcode-27-Runner-on-Android/macdroid-control/install.html).
+For a local execution host, clone the repository, install Python 3.10+ and
+Android Platform Tools, then run
 
 ```sh
 python3 plugins/macdroid-control/runtime/launch.py cli devices
+python3 plugins/macdroid-control/runtime/launch.py cli -s DEVICE status
 python3 plugins/macdroid-control/runtime/launch.py mcp
-python3 plugins/macdroid-control/runtime/launch.py guest-mcp --mcp-target macos
-python3 -m unittest discover -s plugins/macdroid-control/tests -v
 ```
 
-The structured MCP tools cover connection checks, build submission, status,
-artifact downloads, guest screenshots, diagnostics and documentation search.
-The lower-level guest MCP offers additional live tools. A host needs local
-stdio support and authorized device access. A plugin installation alone
-cannot connect a cloud session to a private LAN.
+The last command serves stdio JSON-RPC. Use the local MCP example in
+`plugins/macdroid-control/tooling/local-mcp.example.json` with paths adjusted
+for your checkout. The public skill does not establish a connection in
+ChatGPT web. A remote MCP deployment requires its own HTTPS endpoint and
+authentication. Never expose ADB or an unprotected build server publicly.
 
-## Package
+## Build and troubleshoot
 
-Download the [1.2.1 source ZIP](../../plugins/macdroid-control/macdroid-control-1.2.1-source.zip).
-The repository also contains source. The preparation script creates a standalone
-ZIP with the Mac-side CLI and helper source, Mirrorcord source, fixtures,
-documentation and licenses. Optional official scrcpy archives are verified
-against pinned hashes and unpacked into a per-user cache at launch. Review
-upstream Android SDK terms before redistributing bundled ADB.
+Read the [workflow guide](workflows.md), [command reference](command-reference.md),
+[worker handoff](guest-build-worker.md), [network access](../architecture/network-access.md)
+and [guest toolchains and cleanup](guest-toolchains-and-cleanup.md).
+Verify build results and retain release artifacts before cleaning temporary
+jobs and caches. Signing and App Store acceptance require separate checks.
 
-``sh
-sh plugins/macdroid-control/tooling/fetch-tools.sh /tmp/macdroid-scrcpy
-python3 plugins/macdroid-control/tooling/prepare.py --tools /tmp/macdroid-scrcpy --output /tmp/macdroid-control-1.2.1.zip
-```
+## Public submission
 
-The checked-in 1.1.0 ZIP is a legacy skills-only package. The 1.2.1 source
-is authoritative for the new tools. Do not treat the old ZIP as the new
-package. The Android app, VM images, Xcode and signing credentials are
-installed separately.
+[Website](https://tarekwasfy01.github.io/MacDroid---Xcode-27-Runner-on-Android/macdroid-control/)
+· [Privacy](https://tarekwasfy01.github.io/MacDroid---Xcode-27-Runner-on-Android/macdroid-control/privacy.html)
+· [Terms](https://tarekwasfy01.github.io/MacDroid---Xcode-27-Runner-on-Android/macdroid-control/terms.html)
+· [Support](https://tarekwasfy01.github.io/MacDroid---Xcode-27-Runner-on-Android/macdroid-control/support.html)
 
-## Verification
-
-The local tests exercise MCP discovery, search, archive path validation and
-a simulated build/download chain. Real device connectivity, Xcode builds,
-signing and guest screen permissions require separate live verification.
-See [build workflows](workflows.md), [local MCP](local-mcp.md),
-[network access](../architecture/network-access.md) and
-[remote display](../architecture/arm64-remote-display.md).
-
-See [guest toolchains and release cleanup](guest-toolchains-and-cleanup.md) for Go, worker handoff and cache retention.
+Rebuild the public ZIP with `python3 plugins/macdroid-control/package-public.py
+--output plugins/macdroid-control/macdroid-control-1.3.0.zip` from the repository
+root. See [submission checklist](../../plugins/macdroid-control/SUBMISSION.md).

@@ -87,7 +87,10 @@ On the 1.0.28 Poco test it ran as the guest user (UID 501). The build
 worker uses a separate service. See [guest MCP access](docs/development/privileged-mcp.md)
 for control and runtime requirements.
 
-The repository includes a private [MacDroid Control ChatGPT Skill plugin](plugins/macdroid-control/) with focused skills for ADB, MCP, CLI, paired HTTPS, build handoffs, ARM64 targets, and the guest worker. The Skill provides instructions; ChatGPT still needs an available local CLI/MCP connection or a securely paired, reachable network server. Download the [MacDroid Control plugin ZIP 1.1.0](plugins/macdroid-control/macdroid-control-1.1.0.zip). See the [Skill setup and limits](docs/development/chatgpt-skill.md).
+Download the single [MacDroid Control 1.3.0 plugin ZIP](plugins/macdroid-control/macdroid-control-1.3.0.zip).
+The [plugin source](plugins/macdroid-control/) includes public skills and
+optional local CLI/MCP tools. See the [setup guide](docs/development/chatgpt-skill.md)
+for connection limits and installation.
 
 ## iOS guest remote control
 

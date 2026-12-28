@@ -130,7 +130,7 @@ Use the command catalog to disambiguate all flags and endpoints.
 
 ## Local toolkit and searchable knowledge
 
-When this plugin's local MCP connection is available, prefer its structured
+When the separately configured local MCP connection is available, prefer its structured
 tools for connection checks, builds, status, downloads, screenshots,
 diagnostics and documentation search. Read the
 [tool guide](references/tools.md) for precise ordering and failure handling.

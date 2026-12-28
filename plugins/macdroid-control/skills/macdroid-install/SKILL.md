@@ -39,9 +39,8 @@ and firmware you are authorized to obtain.
 
 ## Local toolkit
 
-The [local plugin and CLI](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/tree/main/plugins/macdroid-control)
-and its [source ZIP](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/plugins/macdroid-control/macdroid-control-1.2.1-source.zip)
-are separate from this public skill. A host with local shell access can run
-the toolkit after extraction. ChatGPT web cannot directly access a USB device
+The [repository](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android)
+contains the optional local CLI and MCP runtime. A host with local shell
+access can run the toolkit from a repository checkout. ChatGPT web cannot directly access a USB device
 from these instructions alone. Ask for the actual host and device state before
 running commands. Never request pairing secrets in chat.
