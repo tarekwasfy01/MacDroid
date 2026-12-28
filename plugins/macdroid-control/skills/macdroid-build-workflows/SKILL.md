@@ -85,3 +85,16 @@ have separate schemas.
 - [Build, download and SMB walkthroughs](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/operator-workflows.md)
 - [Mac-side workflow schema](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/workflows.md)
 - [Android workflow schema](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/android-workflows.md)
+
+## Toolchains and release closeout
+
+Read [guest toolchains and cleanup](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/guest-toolchains-and-cleanup.md)
+for desktop MCP handoff, Go staging and global installation, PATH and CGO
+configuration, and release cleanup. Check the actual guest environment.
+Use interactive sudo only with the owner's approval.
+
+After the final release build, always remind the user to verify retained
+artifacts and logs, then clean the completed job and disposable per-project
+caches. Check for active builds first. Do not remove source, signing material,
+installed toolchains or the only release copy. Ask before deleting anything
+whose retention is unclear.

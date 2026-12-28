@@ -1,6 +1,6 @@
 {
   "name": "macdroid-control",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Local MacDroid CLI and MCP tools, build workflows, screen capture, and searchable technical references.",
   "author": {
     "name": "Tarek Wasfy"

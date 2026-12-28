@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 Tarek Wasfy. GPL-3.0-or-later.
 
-MacDroid Control 1.2.0 is a local plugin source package for operating an
+MacDroid Control 1.2.1 is a local plugin source package for operating an
 already installed MacDroid. It provides skills, a portable stdio MCP facade,
 CLI access, workflow schemas, recipes, and a searchable technical index.
 The source directory works inside this repository. A standalone package is
@@ -78,7 +78,7 @@ bundle with the pinned official scrcpy 5.2 archives, use:
 
 ```sh
 sh plugins/macdroid-control/tooling/fetch-tools.sh /tmp/macdroid-scrcpy
-python3 plugins/macdroid-control/tooling/prepare.py --tools /tmp/macdroid-scrcpy --output /tmp/macdroid-control-1.2.0.zip
+python3 plugins/macdroid-control/tooling/prepare.py --tools /tmp/macdroid-scrcpy --output /tmp/macdroid-control-1.2.1.zip
 ```
 
 Without `--tools`, the ZIP contains source and uses installed ADB/scrcpy.
@@ -107,3 +107,10 @@ point to main and may move as the repository changes.
 Run `python3 -m unittest discover -s plugins/macdroid-control/tests -v`.
 These tests verify local protocol and simulated CLI behavior. A real device
 and a real Xcode build are required for end-to-end verification.
+
+## Guest toolchains and final release cleanup
+
+See [guest toolchains and cleanup](../../docs/development/guest-toolchains-and-cleanup.md)
+for MCP worker handoff, global Go installation, PATH/CGO checks and a
+post-release cleanup checklist. Successful Release job responses include a
+cleanup reminder. Cleanup is never automatic.

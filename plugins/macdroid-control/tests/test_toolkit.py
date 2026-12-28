@@ -64,6 +64,7 @@ elif action=='download':
                 if "finished" in status: break
                 time.sleep(.05)
             self.assertEqual(status["exit_code"],0)
+            self.assertIn("cleanup_reminder",status)
             artifact=call("download_build",{"job":job,"directory":str(d/"out")})
             self.assertEqual(artifact["members"],["App"])
             self.assertTrue(Path(artifact["path"]).is_file())
@@ -78,6 +79,6 @@ elif action=='download':
     def test_schema_and_manifest(self):
         for p in (ROOT/"knowledge/schemas").glob("*.json"):
             self.assertEqual(json.loads(p.read_text())["properties"]["version"]["const"],1)
-        self.assertEqual(json.loads((ROOT/"plugin.json").read_text())["version"],"1.2.0")
+        self.assertEqual(json.loads((ROOT/"plugin.json").read_text())["version"],"1.2.1")
 
 if __name__ == "__main__": unittest.main()

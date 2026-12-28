@@ -78,3 +78,16 @@ the actual build and returned result.
 - [Worker diagnosis walkthrough](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/operator-workflows.md#5-inspect-a-stalled-build-in-the-goulash-observatory)
 - [Desktop MCP lifecycle](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/privileged-mcp.md)
 - [Command and error reference](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/command-reference.md)
+
+## Toolchains and release closeout
+
+Read [guest toolchains and cleanup](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/guest-toolchains-and-cleanup.md)
+for desktop MCP handoff, Go staging and global installation, PATH and CGO
+configuration, and release cleanup. Check the actual guest environment.
+Use interactive sudo only with the owner's approval.
+
+After the final release build, always remind the user to verify retained
+artifacts and logs, then clean the completed job and disposable per-project
+caches. Check for active builds first. Do not remove source, signing material,
+installed toolchains or the only release copy. Ask before deleting anything
+whose retention is unclear.

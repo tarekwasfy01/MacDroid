@@ -112,7 +112,7 @@ def call(name, a):
         action = a.get("action","build")
         args = [remote,"--scheme",a["scheme"],"--sdk",a.get("sdk","iphoneos"),
                 "--configuration",a.get("configuration","Release")]
-        jobfile(job).write_text(json.dumps({"remote_id":remote,"action":action,"created":time.time()}))
+        jobfile(job).write_text(json.dumps({"remote_id":remote,"action":action,"configuration":a.get("configuration","Release"),"created":time.time()}))
         with log.open("ab") as f:
             p = subprocess.Popen([sys.executable,str(Path(__file__).resolve()),"--build-child",job,action,*args],
                                  stdout=f,stderr=subprocess.STDOUT,start_new_session=True)
@@ -123,6 +123,8 @@ def call(name, a):
         result = {**m,"state":("succeeded" if m.get("exit_code")==0 else "failed")
                   if "finished" in m else "running",
                   "log_tail":log.read_text(errors="replace")[-12000:] if log.exists() else ""}
+        if result["state"] == "succeeded" and m.get("configuration","Release") == "Release":
+            result["cleanup_reminder"] = "After the final release, verify retained artifacts and logs, then clean only the completed job and disposable per-project caches."
         try:
             result["remote_status"] = json.loads(run("status",m["remote_id"],timeout=20))
         except Exception as e:
@@ -140,7 +142,8 @@ def call(name, a):
         with tarfile.open(archive,"r:gz") as t:
             members = t.getnames()
         return {"path":str(archive),"members":members[:1000],"member_count":len(members),
-                "sha256":file_hash(archive)}
+                "sha256":file_hash(archive),
+                "cleanup_reminder":"After the final release, verify this archive and retained evidence before cleaning the completed remote job and disposable caches."}
     if name == "capture_guest_screen":
         target = a["target"]
         if target == "macos":
@@ -182,7 +185,7 @@ def respond(req):
     if method == "initialize":
         version = req.get("params",{}).get("protocolVersion","2024-11-05")
         result = {"protocolVersion":version if version in ("2024-11-05","2025-03-26","2025-06-18") else "2024-11-05",
-                  "capabilities":{"tools":{}},"serverInfo":{"name":"macdroid-control","version":"1.2.0"}}
+                  "capabilities":{"tools":{}},"serverInfo":{"name":"macdroid-control","version":"1.2.1"}}
     elif method == "ping": result = {}
     elif method == "tools/list":
         result = {"tools":[{"name":n,"description":d,"inputSchema":s} for n,(d,s) in TOOLS.items()]}

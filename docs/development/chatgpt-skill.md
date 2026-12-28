@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 Tarek Wasfy. GPL-3.0-or-later.
 
-The [MacDroid Control 1.2.0 source](../../plugins/macdroid-control/) includes
+The [MacDroid Control 1.2.1 source](../../plugins/macdroid-control/) includes
 five skills, a local stdio MCP server, a portable launcher, workflow schemas,
 a searchable index and troubleshooting recipes. See the
 [plugin README](../../plugins/macdroid-control/README.md) for installation,
@@ -33,10 +33,10 @@ upstream Android SDK terms before redistributing bundled ADB.
 
 ``sh
 sh plugins/macdroid-control/tooling/fetch-tools.sh /tmp/macdroid-scrcpy
-python3 plugins/macdroid-control/tooling/prepare.py --tools /tmp/macdroid-scrcpy --output /tmp/macdroid-control-1.2.0.zip
+python3 plugins/macdroid-control/tooling/prepare.py --tools /tmp/macdroid-scrcpy --output /tmp/macdroid-control-1.2.1.zip
 ```
 
-The checked-in 1.1.0 ZIP is a legacy skills-only package. The 1.2.0 source
+The checked-in 1.1.0 ZIP is a legacy skills-only package. The 1.2.1 source
 is authoritative for the new tools. Do not treat the old ZIP as the new
 package. The Android app, VM images, Xcode and signing credentials are
 installed separately.
@@ -49,3 +49,5 @@ signing and guest screen permissions require separate live verification.
 See [build workflows](workflows.md), [local MCP](local-mcp.md),
 [network access](../architecture/network-access.md) and
 [remote display](../architecture/arm64-remote-display.md).
+
+See [guest toolchains and release cleanup](guest-toolchains-and-cleanup.md) for Go, worker handoff and cache retention.
