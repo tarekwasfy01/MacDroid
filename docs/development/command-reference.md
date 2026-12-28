@@ -35,28 +35,37 @@ with `--server "$MACDROID_SERVER"` for paired HTTPS operations. For HTTPS,
 `MACDROID_TOKEN` and `MACDROID_CERT_PIN` must also be set. Arguments shown in
 the table after `ACTION` are required unless marked optional.
 
-`devices`, `open`, `screen`, `network-start`, `network-stop`, and the `mcp-*`
-service lifecycle/info commands use ADB. `mcp-rpc` uses paired HTTPS and
-requires Local MCP to have already been started in the app. Other guest/job
-actions use the selected transport where supported by the server API.
+Use ADB for Android host controls, screen mirroring, opening the iOS panel,
+and network and MCP service lifecycle operations. Use paired HTTPS for job
+and workflow operations and supported guest controls. `mcp-rpc` is the
+paired HTTPS JSON-RPC client. Use [the transport reference](transport-api.md)
+for endpoint routing and [the walkthroughs](operator-workflows.md) for
+complete sessions.
 
 | Action | Arguments | Purpose |
 | --- | --- | --- |
 | `devices` | none | List ADB devices; ADB only |
 | `open` | none | Open MacDroid on Android; ADB only |
 | `screen` | `[--open-app] [--viewer PATH] [--screen-profile app\|fast\|sharp\|hevc] [--max-size N] [--max-fps N] [--video-bit-rate RATE] [--video-codec h264\|h265]` | Open a low-buffer scrcpy guest-control window; ADB only |
+| `screen-profile` | `[fast\|sharp\|hevc]` | Read or save the display profile and report the selected guest. |
 | `status` | none | App mode, macOS/Xcode availability, storage and job state |
 | `server-status` | none | XcodeServer mode, listener, guest and active build state |
 | `server-profile` | none | Guest resources and XcodeServer profile |
-| `server-start` / `server-stop` | none | Prepare/start or stop the server and guest |
+| `server-start` | none | Select XcodeServer, prepare Xcode and its worker, and start network access. Output may contain pairing secrets. |
+| `server-stop` | none | Request cancellation of builds, stop desktop MCP and shut down macOS. The independent iOS guest and paired listener can stay running. |
 | `network-status` | none | Report listener state |
 | `network-info` | none | Print current URL, bearer token and TLS pin; treat output as secret |
-| `network-start` / `network-stop` | none | Start or stop the listener; requires ADB |
+| `network-start` | none | Start pairing over ADB and print pairing information. Grant Android Local network access if requested. |
+| `network-stop` | none | Shut down paired HTTPS access over ADB. |
 | `guest-status` | none | Check interactive guest state |
 | `guest-diagnostics` | none | Read bounded guest boot/GPU/network diagnostics |
 | `guest-network-check` | none | Check guest HTTPS/DNS access without credentials |
-| `guest-start` / `guest-restart` / `guest-stop` | none | Control the interactive macOS guest |
+| `guest-start` | none | Request macOS boot. Poll `guest-status` for the runtime and check the desktop separately. |
+| `guest-restart` | none | Request a macOS guest reboot. Save guest work first. |
+| `guest-stop` | none | Request shutdown of the macOS guest. |
 | `guest-gpu-enable` | none | Enable the supported guest GPU path |
+| `guest-worker-prepare` | none | Stage the desktop worker, Metal installer and launch files. Confirm readiness separately. |
+| `fsevents-check` | none | Run the bundled guest FSEvents diagnostic against the Xcode environment. |
 | `probe` | none | Check Xcode command-line tools |
 | `sdks` | none | List installed SDKs |
 | `upload` | `[PROJECT] [--root SOURCE_ROOT]` | Upload a project; without `PROJECT`, opens a Finder folder picker on macOS |
@@ -78,10 +87,12 @@ actions use the selected transport where supported by the server API.
 | `terminal-read` | `SESSION [--offset N]` | Read PTY output from an offset |
 | `terminal-write` | `SESSION [--text TEXT]` | Send PTY input; stdin is used when `--text` is omitted |
 | `terminal-stop` | `SESSION` | Stop a PTY session |
-| `mcp-start` / `mcp-stop` / `mcp-status` | `[macos]` | Control Local MCP through ADB. Use `macos` to address the desktop MCP explicitly. |
-| `mcp-info` | none | Print the local MCP endpoint and bearer token; keep private |
+| `mcp-start` | `[macos]` | Start desktop MCP in the guest GUI session. Pass `macos` explicitly when iOS is selected. |
+| `mcp-stop` | `[macos]` | Stop the desktop MCP service. When iOS is selected and the argument is omitted, the command reports the built-in iOS adapter. |
+| `mcp-status` | `[macos]` | Query desktop MCP readiness or report the selected iOS control adapter. |
+| `mcp-info` | `[macos]` | Print endpoint details. Desktop MCP output includes a bearer token. |
 | `mcp-log` | none | Read the Local MCP sidecar log tail |
-| `mcp-rpc` | JSON-RPC request on stdin | Send one MCP request over paired HTTPS |
+| `mcp-rpc` | JSON-RPC request on stdin, `[--mcp-target macos\|ios]` | Send one MCP request over paired HTTPS. The default follows the selected panel. |
 | `runner-targets` | none | List Android, macOS, and iOS runner boundaries |
 | `runner-exec` | `--target android\|macos\|ios COMMAND [--as-root]` | Execute a command on the selected ARM64 target |
 | `android-status` | none | Read Android host model, ABI, kernel, ADB identity, and free space |
@@ -92,10 +103,18 @@ actions use the selected transport where supported by the server API.
 | `android-uninstall` | `PACKAGE` | Remove an Android package and its data through ADB |
 | `android-run` | `ELF_PATH [--arg VALUE ...]` | Push and run a local ARM64 Android/Linux ELF, then remove the temporary copy |
 | `android-screenshot` | none | Write the current Android screen as PNG bytes to stdout |
+| `ios-open` | none | Request the iOS panel on Android over ADB. Verify `panelConnected` afterward. |
+| `ios-start` | none | Request boot of the installed iOS guest. |
+| `ios-restart` | none | Request an iOS guest reboot. |
+| `ios-stop` | none | Request shutdown of the iOS guest. |
 | `ios-status` | none | Read selected iOS guest and panel status |
 | `ios-install` | `PATH_TO_IPA` | Transfer a local IPA (maximum 2 GiB) to the bundled iDroid installer; reports handoff only |
-| `ios-exec` | `SHELL_COMMAND` | Run a one-shot command as root in the selected iOS guest |
+| `ios-exec` | `SHELL_COMMAND` | Attempt a one-shot root command using the iOS guest loader and `/bin/sh`. Firmware without that shell returns a load error. |
 | `ios-screenshot` | none | Write one iOS guest panel frame as JPEG bytes to stdout |
+| `ios-store-screenshot` | none | Capture a JPEG and use the local Mac helper to save a store-size image on the Desktop. Review the saved file before submission. |
+| `ios-render-status` | none | Read bounded GPU probe, renderer and boot logs where present. Check log dates and guest context before inferring the active renderer. |
+| `ios-stream` | none | Stream multipart JPEG frames to stdout while the iOS panel is connected. Redirect or pipe the bytes to a compatible viewer. |
+| `mirrorcord-host` | `status\|install\|open` | Request the named action from the paired Mac Mirrorcord bridge. Start the bridge on that Mac first. |
 | `ios-tap` | `--x 0..1 --y 0..1` | Send a panel touch to normalized guest coordinates |
 | `ios-key` | `--page 7\|12 --usage CODE [--shift] [--control] [--alt] [--command]` | Send one keyboard or consumer HID press to the guest panel |
 | `xcode-tools` | none | Check/stage the Xcodes helper |
@@ -103,7 +122,8 @@ actions use the selected transport where supported by the server API.
 | `xcode-import` | `PATH_TO_XIP` | Transfer an official local XIP to the guest and install it |
 | `xcode-fetch` | URL on stdin | Fetch an XIP URL through the guest installer flow |
 | `xcode-expand-local` | none | Expand a staged XIP locally in the guest |
-| `xcode-repair-local` | none | Continue local XIP repair |
+| `xcode-repair-local` | none | Repair the installed Xcode layout for this guest. Use when installation diagnostics call for it. |
+| `xcode-finalize-local` | `STAGE_ID` | Finalize a staged XIP expansion and report a setup session. The CLI requires a 32-character lowercase hexadecimal ID. |
 | `xcode-finalize-local` | none | Finalize the local installation |
 | `xcode-complete-setup` | none | Continue Xcode first-run setup |
 | `trim-plan` | none | Preview simulator-data cleanup |
@@ -117,78 +137,53 @@ used by the build queue. `--configuration` defaults to `Release`.
 
 ## Workflow runner
 
-Android saved workflows support `workflow-save FILE`, `workflow-list`,
-`workflow-status`, `workflow-run ID`, `workflow-log ID`,
-`workflow-history ID`, `workflow-cancel ID` and `workflow-delete ID`.
-The MCP bridge adds `macdroid_workflow_*` tools for these actions.
-See the [Android workflow guide](android-workflows.md) for the schema and UI.
+| Action | Arguments | Purpose |
+| --- | --- | --- |
+| `workflow-save` | `FILE` | Read an Android workflow JSON file locally and save its definition to the phone. |
+| `workflow-list` | none | List saved Android workflow definitions. |
+| `workflow-status` | none | Inspect the phone's workflow scheduler and current state. |
+| `workflow-run` | `ID` | Dispatch one saved workflow using its configured source and action. |
+| `workflow-log` | `ID` | Read the workflow's recent log. |
+| `workflow-history` | `ID` | Inspect recorded runs for this workflow. |
+| `workflow-cancel` | `ID` | Request cancellation of the active run. |
+| `workflow-delete` | `ID` | Remove the saved workflow. Export anything needed first. |
+
+Use the [Android workflow guide](android-workflows.md) for this schema and UI.
 
 `tools/cli/macdroid-workflow validate FILE.json` checks a workflow locally.
 `tools/cli/macdroid-workflow [-s SERIAL | --server URL] run FILE.json`
 dispatches it. See [workflow schemas and SMB setup](workflows.md). The runner
 supports direct mounted-SMB builds/archives and upload-queue workflows.
 
-## MCP access
+## Options and companion tools
 
-Start the app's Local MCP service with `macdroid mcp-start`. The local bridge
-is a stdio MCP server and forwards through authorized ADB:
+| Option | Applies to | Meaning |
+| --- | --- | --- |
+| `-h`, `--help` | CLI | Show the parser's options and command names. |
+| `-s`, `--serial` | ADB | Select a USB serial or paired wireless ADB endpoint. |
+| `--server`, `--token`, `--pin` | HTTPS | Set the paired origin, bearer and certificate fingerprint. Prefer environment variables for pairing values. |
+| `--root` | `upload` | Directory to stage. The project or workspace must be inside it. |
+| `--scheme`, `--sdk`, `--configuration`, `--deployment` | Xcode jobs | Choose a shared scheme, platform, configuration and optional deployment override. |
+| `--offset`, `--text`, `--attach` | Terminal | Read cursor (default 0), explicit terminal input, or existing session. |
+| `--timeout` | Execution and applicable Android commands | Defaults to 300 seconds in the CLI. Guest execution accepts 1–1800 seconds. A timeout does not certify that persistent guest changes were reverted. |
+| `--as-root` | Android shell, Android binary and Android runner | Request an existing Android `su` implementation. |
+| `--all`, `--arg` | Android apps/binary | Include system apps or pass repeated arguments to an ELF program. |
+| `--target`, `--mcp-target` | Runner, MCP RPC | Select an execution environment or the explicit HTTPS MCP endpoint. |
+| `--x`, `--y` | `ios-tap` | Normalized coordinates measured from the top left. |
+| `--page`, `--usage`, `--shift`, `--control`, `--alt`, `--command` | `ios-key` | HID page (default 7), usage number and optional modifiers. |
+| `--open-app`, `--viewer`, `--screen-profile` | `screen` | Bring MacDroid forward, use a selected scrcpy executable, or override the app profile. |
+| `--max-size`, `--max-fps`, `--video-bit-rate`, `--video-codec` | `screen` | Override the resolution cap (240–7680), frame rate (1–240), bitrate such as `6M`, or codec. |
 
-```sh
-tools/cli/macdroid-mcp --serial DEVICE_SERIAL
-```
+ADB is resolved from the `ADB` environment variable, the local tooling
+directory, the bundled client when present, or `PATH`. `MACDROID_SCRCPY`
+overrides scrcpy discovery. The built-in screen profiles are `fast`
+(1024 at 30 fps, 4M H.264), `sharp` (1920 at 30 fps, 12M H.264), and
+`hevc` (1600 at 60 fps, 6M H.265). `app` reads the saved profile and falls
+back to `sharp` when the query fails.
 
-For direct requests, `macdroid mcp-info` returns the loopback endpoint and a
-rotating bearer token. If Local MCP is active, the paired HTTPS server exposes
-the same MCP protocol at `/mcp`; `macdroid-mcp --server "$MACDROID_SERVER"`
-can serve as a stdio client when paired token and certificate-pin environment
-variables are set.
-
-Use standard MCP JSON-RPC methods `initialize`, `notifications/initialized`,
-`tools/list`, and `tools/call`. The device sidecar includes these tools:
-
-```text
-list_allowed_roots stat_path list_directory search_files read_file read_files
-write_file write_files replace_text replace_many create_directory copy_path
-move_path delete_path find_symbol read_symbol find_references smart_search
-project_search_and_read get_context project_snapshot workspace_index
-workspace_session_open workspace_changes_since build_project run_tests
-git_status_diff run_command shell_session_start shell_session_exec
-shell_session_stop batch_tools parallel_checks apply_patch_set
-apply_and_validate affected_tests build_fix_context candidate_parallel_validate
-agent_bus_bootstrap agent_job_create agent_job_results agent_job_status
-agent_task_submit agent_task_claim agent_task_heartbeat agent_worker_start
-agent_workers_status agent_workers_launch agent_workers_collect
-api_agents_run_job api_agents_parallel coding_job_create coding_parallel_start
-```
-
-The MacDroid stdio bridge also advertises `runner_targets`, `runner_execute`,
-`android_status`, `android_list_apps`, `android_launch_app`,
-`android_install_apk`, `android_uninstall_package`, `android_run_binary`, and
-`android_screenshot`.
-Android host tools use the selected ADB serial, including a wireless ADB
-endpoint. `runner_execute` dispatches to Android shell, the macOS guest shell,
-or the iOS guest root shell. Its Android `as_root` option only works when the
-device already provides `su`; ordinary ADB shell runs as Android's `shell`
-user. A separate Linux guest is not provisioned.
-
-The upstream tool schemas are authoritative for each argument and permission
-mode; request `tools/list` from the running device rather than copying an old
-schema. Full MCP grants broad guest filesystem and command access with the
-guest user's permissions. Stop MCP when it is not needed.
-
-## ADB and HTTP request mapping
-
-The CLI uses the app's protected Android content provider for ADB. Project
-archive bytes are written to `content://dev.macdroid.s21.build/upload/JOB`,
-then an encoded JSON request is sent through
-`content://dev.macdroid.s21.build/rpc/REQUEST`. The provider authorizes the
-ADB shell caller and requires XcodeServer mode for real build jobs.
-
-The paired HTTPS service maps project uploads to `PUT /upload/JOB`, XIP import
-to `PUT /xcode-xip/JOB`, job/control requests to `POST /rpc`, and MCP to
-`POST /mcp`. Every endpoint requires the bearer token. The CLI pins the TLS
-certificate before sending it. The network service listens on port 8765 and
-is intended for a private LAN or owner-managed VPN only.
+See the [companion tool reference](companion-tools.md) for the other
+executables and the [MCP tool catalog](mcp-tool-catalog.md) for tool-by-tool
+behavior.
 
 ## Share security and build limits
 

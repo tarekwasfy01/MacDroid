@@ -71,3 +71,17 @@ examples.
 Build scripts execute project-controlled code in the guest. Build only trusted
 source. Preserve source folders and active guest jobs. Before large XIP,
 archive, or dependency work, inspect free space and avoid deleting user data.
+
+## Detailed operation references
+
+For a queued **Dumpling Dispatch** build, keep the same returned job ID
+from upload through scheme enumeration, build, log and download. Choose
+`iphoneos` for a generic iOS build or `macosx` for macOS. Save the archive in
+a fresh local directory and inspect the app and result bundle before
+reporting success. For **Pretzel Pier** SMB use guest mount paths and keep
+DerivedData local. Android saved workflows and Mac-side workflow JSON
+have separate schemas.
+
+- [Build, download and SMB walkthroughs](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/operator-workflows.md)
+- [Mac-side workflow schema](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/workflows.md)
+- [Android workflow schema](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/android-workflows.md)

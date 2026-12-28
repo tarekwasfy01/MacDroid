@@ -70,3 +70,15 @@ serials. For CLI syntax, follow the [command reference](https://github.com/tarek
 Keep the exact command and sanitized error needed for debugging; redact
 secrets. Report which transport was actually used and whether it reached the
 Android host, macOS guest, or iOS guest.
+
+## Detailed operation references
+
+Keep `mcp-start macos` and `--mcp-target macos` explicit when the iOS
+panel might be selected. The paired listener cannot bootstrap its own
+connection or run ADB-only Android host commands. A remote bridge may
+advertise Android tools that still need an authorized ADB device. Check
+`isError` on MCP results and the MacDroid exit trailer on raw job responses.
+
+- [ADB and HTTPS request mapping](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/transport-api.md)
+- [MCP tool catalog and arguments](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/mcp-tool-catalog.md)
+- [Full command syntax](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/command-reference.md)

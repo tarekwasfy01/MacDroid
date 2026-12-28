@@ -45,3 +45,15 @@ different.
 Check live target status, binary format/architecture, tool availability, and
 exit code. Report exactly where execution occurred. See [remote display architecture](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/architecture/arm64-remote-display.md)
 for the rendering route and its limits.
+
+## Detailed operation references
+
+For an app-specific launch, use the guest or local bundle launcher.
+Check window discovery with `macdroid-remote windows`, then confirm actual
+frame delivery independently. Use the iOS panel, Mirrorcord or scrcpy for
+the corresponding display workflow. The tested guest returned a Screen
+Recording approval requirement when capturing a macOS window.
+
+- [Launcher and capture commands](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/companion-tools.md)
+- [iOS control reference](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/ios-remote-control.md)
+- [Runner options](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/command-reference.md)

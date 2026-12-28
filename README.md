@@ -27,16 +27,22 @@ only listens on Mac loopback and uses an authenticated ADB reverse connection.
 It must be running on the Mac. Developer Mode for a physical iPhone requires
 confirmation and a restart on the phone.
 
-The published [version 1.0.1](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/releases/tag/v1.0.1)
-includes signed APK and AAB downloads. The current source also supports
-building 1.0.28 (Android version code 47). That release was built locally
-and installed on the Poco for testing.
+[MacDroid 1.0.28](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/releases/tag/v1.0.28)
+provides the signed APK and AAB (Android version code 47).
 MacDroid's Xcode 27.3 build path has completed real iOS and macOS project
 builds on the Poco; the evidence and exact limits are documented below.
 
 **An Android Mac VM with an optional remote Xcode build-server mode.** MacDroid lets you use the guest interactively on the phone as a Mac VM, or control build jobs from your Mac over USB/wireless ADB or authenticated HTTPS over LAN/private VPN.
 
 The repository includes the interactive guest launch flow, ADB-facing CLI, project transfer, build-job queue, log and artifact retrieval, Android service integration, and an isolated end-to-end simulation. Both use cases share the Android-hosted guest. A local workspace MCP sidecar provides file and shell control over ADB without a tunnel. On the Poco, Xcode 27.3 built a real user-owned iOS project and a real macOS project, and the returned products and result bundles were checked. See the [real-project run](docs/development/real-project-workflow.md).
+
+## Operations manuals
+
+- [Every MacDroid CLI action and option](docs/development/command-reference.md)
+- [ADB, paired HTTPS and the request formats](docs/development/transport-api.md)
+- [MCP configuration, tool schemas and catalog](docs/development/mcp-tool-catalog.md)
+- [Companion commands for workflows, Finder launchers, windows and Mirrorcord](docs/development/companion-tools.md)
+- [Walkthroughs for build, retrieval, SMB, worker recovery and guest testing](docs/development/operator-workflows.md)
 
 ## Local MCP
 
@@ -76,7 +82,10 @@ window streaming remains unverified. See [display architecture](docs/architectur
 
 Automatic XcodeServer setup also installs the matching Metal compiler when needed. See [automatic Metal setup](docs/development/automatic-metal-setup.md) for supported builds, storage requirements and recovery.
 
-The full-access guest MCP starts as uid 0 through the MacDroid loader. On the Poco, version 1.0.1 reported `mcp=ready` and its authenticated `id` command returned uid 0. Start it with `mcp-start` when needed; long-running persistence still needs more observation. See [guest MCP access](docs/development/privileged-mcp.md) for control and runtime limits.
+The current desktop MCP starts in the logged-in macOS guest session.
+On the 1.0.28 Poco test it ran as the guest user (UID 501). The build
+worker uses a separate service. See [guest MCP access](docs/development/privileged-mcp.md)
+for control and runtime requirements.
 
 The repository includes a private [MacDroid Control ChatGPT Skill plugin](plugins/macdroid-control/) with focused skills for ADB, MCP, CLI, paired HTTPS, build handoffs, ARM64 targets, and the guest worker. The Skill provides instructions; ChatGPT still needs an available local CLI/MCP connection or a securely paired, reachable network server. Download the [MacDroid Control plugin ZIP 1.1.0](plugins/macdroid-control/macdroid-control-1.1.0.zip). See the [Skill setup and limits](docs/development/chatgpt-skill.md).
 
@@ -191,7 +200,12 @@ tools/cli/macdroid -s DEVICE_SERIAL terminal --attach SESSION_ID
 
 The same `xcode-import` command works with the paired HTTPS `--server` connection. Keep its token and certificate pin private. The installer refuses to overwrite an existing `/Applications/Xcode.app`. After installation, run `server-start` to verify the selected Xcode. Apple signing and provisioning may still require an account. Imported archives remain in the guest import directory for recovery and can be removed after successful verification.
 
-Use `-s SERIAL` to choose a device when more than one ADB target is connected. With ADB attached, `server-start` selects XcodeServer mode, checks Apple's current App Store Xcode version, starts the network endpoint, and returns pairing credentials—no mode-selection tap is needed. If Xcode is missing or out of date, the response says so; after the account holder installs the latest Xcode in the guest, running `server-start` again verifies the version and automatically removes unused simulator runtime data. Apple Account sign-in remains a one-time App Store step. Xcode build workers start headlessly on demand; `guest-start` launches the interactive Mac VM separately. `server-stop` cancels active builds, shuts down any guest session, then stops the endpoint. Save the token and certificate pin locally and keep them private:
+Use `-s SERIAL` to select the phone. Over ADB, `server-start` selects
+XcodeServer mode, checks Xcode availability, prepares the worker and starts
+the paired HTTPS listener. The worker needs access to the guest desktop
+bootstrap domain. `server-stop` requests job cancellation and macOS shutdown.
+Use `network-stop` separately to end paired HTTPS access. Keep the token and
+certificate pin private.
 
 ```sh
 MACDROID_TOKEN="<pairing-token>" MACDROID_CERT_PIN="<sha256-pin>" \

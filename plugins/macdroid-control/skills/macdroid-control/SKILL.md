@@ -116,3 +116,14 @@ Apple passwords, two-factor codes, private signing keys, MacDroid bearer
 tokens, TLS pins, or wireless ADB pairing codes. Do not put credentials in
 workflow JSON or Git. Use a private LAN or owner-managed VPN; do not expose
 MacDroid HTTPS or wireless ADB ports to the public internet.
+
+## Detailed operation references
+
+Choose the exact device and guest with read-only status calls. A running
+guest can still be booting its desktop. For build work record the job ID and
+report Xcode version, exit status, success marker and downloaded artifacts.
+Use the command catalog to disambiguate all flags and endpoints.
+
+- [Complete CLI reference](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/command-reference.md)
+- [End-to-end operator workflows](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/operator-workflows.md)
+- [Companion commands](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/companion-tools.md)

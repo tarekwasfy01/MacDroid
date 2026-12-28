@@ -55,3 +55,9 @@ The source folder is [`plugins/macdroid-control`](https://github.com/tarekwasfy0
 The versioned ZIP in this folder is the import bundle for workflows that accept
 Agent Plugins packages. The plugin remains private; publishing its source in
 GitHub does not make the private plugin installable by other ChatGPT accounts.
+
+## Skill source updates
+
+The repository Skill sources include the expanded command, MCP and workflow
+references. The existing downloadable ZIP contains the previous packaged
+version. Use the [current source skills](skills/) to review the updates.

@@ -65,3 +65,16 @@ Always disclose the evidence boundary: source changes, worker binary staging,
 running worker, successful scheme query, successful real build, Metal build,
 archive, signing, and IPA export are separate milestones. Check the live
 device and current docs instead of repeating historical status claims.
+
+## Detailed operation references
+
+Distinguish the desktop MCP from the worker serving the Xcode queue. A
+reachable `run_command` tool can coexist with an unavailable build worker.
+Inspect job state before retrying. The Poco's final build recovered after
+restarting the existing Xcode worker LaunchAgent from an active desktop
+session. Check that the worker is idle before restarting it, then confirm
+the actual build and returned result.
+
+- [Worker diagnosis walkthrough](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/operator-workflows.md#5-inspect-a-stalled-build-in-the-goulash-observatory)
+- [Desktop MCP lifecycle](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/privileged-mcp.md)
+- [Command and error reference](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/command-reference.md)
