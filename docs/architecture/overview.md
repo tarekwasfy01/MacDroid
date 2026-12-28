@@ -2,7 +2,11 @@
 
 MacDroid - XcodeServer is organized as a client, a controlled transport, an Android app/service, and a dedicated macOS guest. The aim is to make the Android device a remote build host that can be driven naturally from a Mac workstation.
 
-The Android home screen offers two selectable modes. **Mac VM** is the default for interactive guest use. **XcodeServer** enables remote jobs from an authorized ADB shell. Both modes use the same guest; selecting XcodeServer gates real provider requests while status checks and demo jobs remain available.
+The Android home screen lets the user choose the visible guest. **Mac VM** is the default interactive mode; **XcodeServer** enables remote jobs from an authorized ADB shell. The macOS and iOS guests are assigned separate Android service processes and per-guest worker cleanup, so changing the visible panel does not intentionally stop the other runtime. Xcode build, archive, signing and terminal actions stay pinned to the macOS root even while the iOS guest is selected. Concurrent runtime source wiring is in progress and still needs live Poco validation with iOS firmware installed.
+
+See [ARM64 guest and remote display](arm64-remote-display.md) for the execution boundary, the current ADB/scrcpy display path, and the requirements for a separate guest-only stream.
+
+See [ARM64 runner targets](../development/arm64-runners.md) for CLI/MCP dispatch across Android ADB, the macOS guest, and the iOS guest.
 
 ```mermaid
 flowchart LR

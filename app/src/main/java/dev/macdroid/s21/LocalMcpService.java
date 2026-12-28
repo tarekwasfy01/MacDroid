@@ -12,77 +12,89 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.SecureRandom;
 
-/** Authenticated full-access MCP launched as root inside the macOS guest. */
+/** Authenticated MCP launched in the macOS desktop session. */
 final class LocalMcpService {
-    static final int PORT=8767;
-    private static Process process;
+    static final int PORT=18768;
     private static String token;
-    private static final String DIRECTORY="/private/var/tmp/macdroid/mcp/";
-    private static final String BIN=DIRECTORY+"workspace-mcp";
-    private static final String LOG="local-mcp-root.log";
+    private static final String AGENTS="Users/darwin/Library/LaunchAgents";
+    private static final String AGENT="dev.macdroid.desktop-mcp.plist";
+    private static final String DIRECTORY="/Users/darwin/MacDroid/guest-worker/desktop-mcp/";
 
     private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences("macdroid_privileged_mcp",Context.MODE_PRIVATE);
     }
     static synchronized void start(Context context,BuildEngine engine) throws Exception {
         restore(context);
-        if ("ready".equals(status())) return;
+        boolean alreadyReady="ready".equals(status(context));
         if (engine.demo || !new File(engine.root,"sbin/launchd").isFile())
             throw new IOException("macOS guest is unavailable");
         File directory=BuildEngine.safe(engine.root,DIRECTORY.substring(1));
         Files.createDirectories(directory.toPath());
-        copy(context,"workspace-mcp-darwin-arm64",new File(directory,"workspace-mcp"));
-        File credential=new File(directory,"token");
+        Os.chmod(directory.getAbsolutePath(),0700);
+        install(context,"workspace-mcp-darwin-arm64",directory,"workspace-mcp",0700);
+        install(context,"start-desktop-mcp.sh",directory,"start-mcp.sh",0700);
+        install(context,"remote-desktop/guest.sh",directory,"guest.sh",0700);
+        install(context,"remote-desktop/input.swift",directory,"input.swift",0600);
         if (token==null) {
-            byte[] secret=new byte[32]; new SecureRandom().nextBytes(secret);
+            byte[] secret=new byte[32];
+            new SecureRandom().nextBytes(secret);
             token=Base64.encodeToString(secret,Base64.URL_SAFE|Base64.NO_WRAP|Base64.NO_PADDING);
-            if (!prefs(context).edit().putString("token",token).commit())
+            if (!prefs(context).edit().putString("token",token).commit()) {
+                token=null;
                 throw new IOException("Cannot save MCP credential");
-        }
-        Files.write(credential.toPath(),token.getBytes(StandardCharsets.US_ASCII));
-        Os.chmod(credential.getAbsolutePath(),0600);
-        File scratch=Files.createTempDirectory(engine.files.toPath(),"root-mcp-").toFile();
-        File log=new File(engine.files,LOG);
-        ProcessBuilder builder=new ProcessBuilder(engine.loader.getAbsolutePath(),"--root",
-                engine.root.getAbsolutePath(),"--scratch",scratch.getAbsolutePath(),"--panel-port","0",
-                BIN,"-listen","127.0.0.1:"+PORT,"-profile","full","-root","computer=/",
-                "-token-file",DIRECTORY+"token");
-        builder.redirectErrorStream(true).redirectOutput(log);
-        process=builder.start();
-        long deadline=android.os.SystemClock.elapsedRealtime()+20000;
-        while (android.os.SystemClock.elapsedRealtime()<deadline) {
-            if ("ready".equals(status())) {
-                Process launched=process;
-                Thread cleanup=new Thread(() -> {
-                    try { launched.waitFor(); } catch (InterruptedException ignored) {
-                        Thread.currentThread().interrupt();
-                    } finally { try { engine.remove(scratch); } catch (IOException ignored) { } }
-                },"MacDroid root MCP lifecycle");
-                cleanup.setDaemon(true); cleanup.start();
-                return;
             }
-            if (!process.isAlive()) break;
-            Thread.sleep(250);
         }
-        String detail="";
-        if (log.isFile()) try (RandomAccessFile f=new RandomAccessFile(log,"r")) {
-            long start=Math.max(0,f.length()-4096); f.seek(start);
-            byte[] data=new byte[(int)(f.length()-start)]; f.readFully(data);
-            detail=new String(data,StandardCharsets.UTF_8);
+        Path credential=Files.createTempFile(directory.toPath(),".token-",".tmp");
+        try {
+            Os.chmod(credential.toString(),0600);
+            Files.write(credential,token.getBytes(StandardCharsets.US_ASCII));
+            Files.move(credential,new File(directory,"token").toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        } finally { Files.deleteIfExists(credential); }
+
+        File agents=BuildEngine.safe(engine.root,AGENTS);
+        Files.createDirectories(agents.toPath());
+        install(context,AGENT,agents,AGENT,0644);
+
+        File scratch=Files.createTempDirectory(engine.files.toPath(),"desktop-mcp-setup-").toFile();
+        try {
+            for (String name : new String[]{"workspace-mcp","start-mcp.sh","guest.sh","input.swift","token"})
+                GuestBuildWorker.ownWorkspace(engine,scratch,DIRECTORY+name,false);
+            GuestBuildWorker.ownWorkspace(engine,scratch,DIRECTORY,false);
+            GuestBuildWorker.ownWorkspace(engine,scratch,"/"+AGENTS+"/"+AGENT,false);
+        } finally { BuildEngine.remove(scratch); }
+
+        if (alreadyReady) {
+            // Refresh the capture helper even when the MCP service is already running.
+            MacDroidPanelControl.awaitDesktop();
+            MacDroidPanelControl.launchWorker(DIRECTORY+"start-mcp.sh --register");
+            return;
         }
-        process.destroy(); process=null;
-        engine.remove(scratch);
-        throw new IOException("Root MCP failed to start"+(detail.isEmpty()?"":"\n"+detail));
+        MacDroidPanelControl.awaitDesktop();
+        MacDroidPanelControl.launchWorker(DIRECTORY+"start-mcp.sh --register");
+        long deadline=android.os.SystemClock.elapsedRealtime()+30000;
+        while (android.os.SystemClock.elapsedRealtime()<deadline) {
+            if ("ready".equals(status(context))) return;
+            Thread.sleep(500);
+        }
+        throw new IOException("Desktop MCP did not start. Check the unlocked guest desktop and mcp-log.");
     }
-    private static void copy(Context c,String asset,File dest) throws IOException {
-        try (InputStream input=c.getAssets().open(asset)) {
-            Files.copy(input,dest.toPath(),StandardCopyOption.REPLACE_EXISTING);
-        }
+
+    private static void install(Context context,String asset,File directory,String name,int mode) throws Exception {
+        Path staged=Files.createTempFile(directory.toPath(),".mcp-",".tmp");
+        try (InputStream input=context.getAssets().open(asset)) {
+            Files.copy(input,staged,StandardCopyOption.REPLACE_EXISTING);
+            Os.chmod(staged.toString(),mode);
+            Files.move(staged,new File(directory,name).toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        } finally { Files.deleteIfExists(staged); }
     }
+
     static synchronized void restore(Context c) {
         if (token==null) token=prefs(c).getString("token",null);
     }
-    static synchronized String status() {
+    static synchronized String status(Context context) {
+        restore(context);
         if (token==null) return "stopped";
         try (Socket socket=new Socket()) {
             socket.connect(new InetSocketAddress("127.0.0.1",PORT),1000);
@@ -96,12 +108,14 @@ final class LocalMcpService {
         } catch (IOException ignored) { }
         return "stopped";
     }
-    static synchronized String connection() throws IOException {
-        if (!"ready".equals(status())) throw new IOException("Privileged MCP is not ready");
+    static synchronized String connection(Context context) throws IOException {
+        restore(context);
+        if (!"ready".equals(status(context))) throw new IOException("Privileged MCP is not ready");
         return "endpoint=http://127.0.0.1:"+PORT+"/mcp\ntoken="+token+"\n";
     }
-    static synchronized boolean isRunning() { return "ready".equals(status()); }
-    static synchronized void stop() {
+    static synchronized boolean isRunning(Context context) { return "ready".equals(status(context)); }
+    static synchronized void stop(Context context) {
+        restore(context);
         String credential=token;
         if (credential!=null) try (Socket socket=new Socket()) {
             socket.connect(new InetSocketAddress("127.0.0.1",PORT),1000);
@@ -112,13 +126,11 @@ final class LocalMcpService {
             out.flush(); socket.setSoTimeout(1500);
             new BufferedReader(new InputStreamReader(socket.getInputStream(),StandardCharsets.US_ASCII)).readLine();
         } catch (IOException ignored) { }
-        if (process!=null) process.destroy();
-        process=null;
     }
-    static void relay(byte[] request,OutputStream client) throws IOException {
+    static void relay(Context context,byte[] request,OutputStream client) throws IOException {
         String credential;
         synchronized (LocalMcpService.class) {
-            if (!isRunning()) throw new IOException("Privileged MCP is not ready.");
+            if (!isRunning(context)) throw new IOException("Privileged MCP is not ready.");
             credential=token;
         }
         try (Socket socket=new Socket()) {
@@ -135,7 +147,15 @@ final class LocalMcpService {
             client.flush();
         }
     }
-    static void log(BuildEngine engine,OutputStream out) throws IOException {
-        out.write(("mcp="+status()+"\nGuest process: isolated root MCP\n").getBytes(StandardCharsets.UTF_8));
+    static void log(Context context,BuildEngine engine,OutputStream out) throws IOException {
+        out.write(("mcp="+status(context)+"\nGuest process: desktop user MCP\n").getBytes(StandardCharsets.UTF_8));
+        File log=BuildEngine.safe(engine.root,DIRECTORY.substring(1)+"mcp.log");
+        if (log.isFile()) try (RandomAccessFile file=new RandomAccessFile(log,"r")) {
+            int length=(int)Math.min(4096,file.length());
+            file.seek(file.length()-length);
+            byte[] tail=new byte[length];
+            file.readFully(tail);
+            out.write(tail);
+        }
     }
 }

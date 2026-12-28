@@ -1,7 +1,36 @@
 # MacDroid - XcodeServer
 
-[Version 1.0.1](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/releases/tag/v1.0.1)
-is the current Android release. It includes signed APK and AAB downloads.
+## Mirrorcord on the Mac
+
+Mirrorcord is bundled as pinned MIT-licensed source in `upstream/mirrorcord`.
+Build and open it locally with `tools/cli/macdroid-mirrorcord setup`. The app
+uses the native Mirrorcord engine. macOS may ask for Camera and Microphone
+permission. A physical iPhone or iPad must be connected and trusted for USB
+capture. For the Android-hosted guest, open Mirrorcord's MacDroid mode:
+
+```sh
+tools/cli/macdroid-mirrorcord open-guest -s SERIAL --adb /path/to/adb
+```
+
+This opens the iOS panel on the phone and displays guest frames in a Mirrorcord
+window. Clicks and physical keys use MacDroid's guest input API. This mode uses
+ADB and the VM panel, so it requires neither iPhone pairing nor Developer Mode.
+Keep the iOS panel visible on Android while using the mirror. This mode currently
+uses repeated JPEG snapshots and supports clicks and physical keys.
+
+After installing a MacDroid APK with host-bridge support, start the paired
+bridge with `tools/cli/macdroid-mirrorcord bridge-start -s SERIAL --adb /path/to/adb`.
+Then use `tools/cli/macdroid -s SERIAL mirrorcord-host status` (or `install`
+or `open`). The same allowlisted operation is available through the
+authenticated HTTPS RPC and the `ios_mirrorcord_host` MCP tool. The bridge
+only listens on Mac loopback and uses an authenticated ADB reverse connection.
+It must be running on the Mac. Developer Mode for a physical iPhone requires
+confirmation and a restart on the phone.
+
+The published [version 1.0.1](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/releases/tag/v1.0.1)
+includes signed APK and AAB downloads. The current source also supports
+building 1.0.28 (Android version code 47). That release was built locally
+and installed on the Poco for testing.
 MacDroid's Xcode 27.3 build path has completed real iOS and macOS project
 builds on the Poco; the evidence and exact limits are documented below.
 
@@ -19,6 +48,25 @@ The paired HTTPS server also exposes MCP while Local MCP is active. The updated
 Poco app returned Xcode version output over this route. Direct SMB project
 builds still need an end-to-end check on the mounted share.
 
+## ARM64 execution and Mac windows
+
+The Mac-side launcher can transfer an ARM64 app bundle to the macOS guest
+and launch it there. The window viewer is a separate, optional capture path.
+For example, with the macOS desktop unlocked and its MCP started:
+
+```sh
+./tools/cli/macdroid -s SERIAL mcp-start macos
+./tools/cli/macdroid -s SERIAL arm64-test
+./tools/cli/macdroid-open-window -s SERIAL /Applications/Example.app
+```
+
+Finder and Dock launchers can be created with `macdroid-app-shortcut`;
+local app bundles can be transferred with `macdroid-app-transfer`.
+The guest's Screen Recording permission is required for individual window
+pixels. On the Poco, ARM64 compilation and execution and window enumeration
+passed. The single-window stream was blocked by that permission, so end-to-end
+window streaming remains unverified. See [display architecture](docs/architecture/arm64-remote-display.md).
+
 ## Choose how to use MacDroid
 
 | Mode | How you use it | What it is for |
@@ -31,6 +79,10 @@ Automatic XcodeServer setup also installs the matching Metal compiler when neede
 The full-access guest MCP starts as uid 0 through the MacDroid loader. On the Poco, version 1.0.1 reported `mcp=ready` and its authenticated `id` command returned uid 0. Start it with `mcp-start` when needed; long-running persistence still needs more observation. See [guest MCP access](docs/development/privileged-mcp.md) for control and runtime limits.
 
 The repository includes a private [MacDroid Control ChatGPT Skill plugin](plugins/macdroid-control/) with focused skills for ADB, MCP, CLI, paired HTTPS, build handoffs, ARM64 targets, and the guest worker. The Skill provides instructions; ChatGPT still needs an available local CLI/MCP connection or a securely paired, reachable network server. Download the [MacDroid Control plugin ZIP 1.1.0](plugins/macdroid-control/macdroid-control-1.1.0.zip). See the [Skill setup and limits](docs/development/chatgpt-skill.md).
+
+## iOS guest remote control
+
+When iOS is selected, MacDroid exposes guest status, local IPA transfer to the bundled iDroid installer, one-shot root commands, panel screenshots, touch and HID key input through the same authorized ADB/HTTPS CLI. Its MCP bridge adds matching iOS guest tools, and Android Files can expose the iOS guest root for file management. IPA install is an asynchronous handoff; acceptance and launch still require a live guest check. Use the paired HTTPS endpoint only with its bearer token and certificate pin on a trusted LAN or private VPN. See [iOS remote control](docs/development/ios-remote-control.md) for commands, scope and current limits.
 
 Choose the mode in the app before using it. Mac VM is the default and keeps the interactive guest experience available. Selecting XcodeServer enables real remote build requests from the authorized ADB shell; the CLI status command reports the active mode. Demo jobs remain available for workflow simulation. Both modes use the same guest, so XcodeServer adds remote build control without replacing the regular Mac VM experience. Its build worker already runs without the interactive panel and excludes simulator SDK destinations; the profile report describes the current trimming and storage footprint.
 
@@ -150,7 +202,11 @@ The same options work for `upload`, `schemes`, `resolve`, `build`, `archive`, `e
 
 ### Guest screen over ADB
 
-Run `./tools/cli/macdroid -s DEVICE screen --open-app` with scrcpy installed, then select **Start Mac** in the mirrored Android app. The computer keyboard is sent as a physical keyboard. The Android on-screen keyboard stays hidden during the session, and the CLI restores the previous Android setting when the viewer closes.
+Choose a profile in MacDroid under **Display streaming**, then run `./tools/cli/macdroid -s DEVICE screen --open-app`. The app profile is read over ADB by the CLI. Fast uses H.264 at 1280 px, 60 fps and 8 Mbit/s; High quality uses H.264 at 1920 px, 60 fps and 12 Mbit/s; HEVC uses H.265 at 1600 px, 60 fps and 6 Mbit/s. Audio is off and video buffering is disabled. HEVC availability and latency depend on the Mac's decoder. Per-session overrides are available with `--max-size`, `--max-fps`, `--video-bit-rate`, and `--video-codec`. The computer keyboard is sent as a physical keyboard. The Android on-screen keyboard stays hidden during the session, and the CLI restores the previous Android setting when the viewer closes.
+
+### ARM64 runner targets
+
+The source CLI and MCP bridge now dispatch commands to Android over ADB, the macOS guest, or the iOS guest. Android host commands include status, package listing, app launch/install/removal, screenshots, a one-shot shell, and execution of local ARM64 Android/Linux ELF files. Android shell runs as the ADB `shell` user; `--as-root` uses an existing `su` only when the device provides it. Wireless ADB can use a trusted LAN or private VPN. Android userspace is not a separate Linux guest. See [ARM64 runner targets](docs/development/arm64-runners.md). These CLI/MCP changes are source-only until the next test package is built.
 
 ## Development and verification
 
@@ -177,7 +233,7 @@ terms available. Other bundled components retain their own licenses in
 separate proprietary software and are not included in MacDroid's source or
 release packages.
 
-MacDroid builds on the open-source Android guest project [tiann/iDroid v0.11.0](https://github.com/tiann/iDroid/tree/v0.11.0), licensed under GPL-3.0-or-later. The v0.11.0 Turnip update adds Adreno 619 support by removing its missing 16-bit storage feature from the required floor. The upstream archive is intentionally not stored in this repository; [upstream instructions and attribution](upstream/iDroid/README.md) identify the pinned source and explain how a developer can obtain it locally. The upstream GPL, dependency license bundle, AEA MIT license, GPU notices, and trademark notice are included in [the license index](licenses/README.md). MacDroid has its own app name, package identifier, CLI, service, and logo.
+MacDroid builds on the open-source Android guest project [tiann/iDroid v0.12.0](https://github.com/tiann/iDroid/tree/v0.12.0), licensed under GPL-3.0-or-later. The v0.11.0 Turnip changes enable Adreno 619, and v0.12.0 adds newer GPU libraries, persistent translated pipeline caches, and render-path improvements. MacDroid iOS performance on the Poco still needs a measured before/after run. The upstream archive is intentionally not stored in this repository; [upstream instructions and attribution](upstream/iDroid/README.md) identify the pinned source and explain how a developer can obtain it locally. The upstream GPL, dependency license bundle, AEA MIT license, GPU notices, and trademark notice are included in [the license index](licenses/README.md). MacDroid has its own app name, package identifier, CLI, service, and logo.
 
 The Xcode guest and Apple SDKs are separate software governed by Apple's terms. Read the [release notes](docs/development/release.md) before creating distributable packages.
 

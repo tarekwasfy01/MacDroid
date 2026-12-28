@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Tarek Wasfy
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Launch a guest app and open its window on the Mac."""
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+parser = argparse.ArgumentParser(description=__doc__)
+transport = parser.add_mutually_exclusive_group(required=True)
+transport.add_argument("-s", "--serial")
+transport.add_argument("--server", help="Paired HTTPS origin")
+parser.add_argument("app", help="Absolute guest application path")
+args = parser.parse_args()
+cli = Path(__file__).resolve().parent
+route = ["-s", args.serial] if args.serial else ["--server", args.server]
+remote = [sys.executable, str(cli / "macdroid-remote"), *route]
+if args.serial:
+    control = [sys.executable, str(cli / "macdroid"), *route]
+    status = subprocess.run(control + ["mcp-status", "macos"], capture_output=True, text=True, timeout=60)
+    if status.returncode != 0 or "mcp=ready" not in status.stdout.splitlines():
+        started = subprocess.run(control + ["mcp-start", "macos"], timeout=210)
+        if started.returncode:
+            deadline = time.monotonic() + 90
+            while time.monotonic() < deadline:
+                status = subprocess.run(control + ["mcp-status", "macos"],
+                                        capture_output=True, text=True, timeout=60)
+                if status.returncode == 0 and "mcp=ready" in status.stdout.splitlines():
+                    break
+                time.sleep(2)
+            else:
+                sys.exit("Desktop MCP did not become ready.")
+subprocess.run(remote + ["build-input"], check=True)
+subprocess.run(remote + ["launch", args.app], check=True)
+for _ in range(20):
+    result = subprocess.run(remote + ["input", "find-window", args.app],
+                            capture_output=True, text=True)
+    window = result.stdout.strip()
+    if result.returncode == 0 and window.isdecimal() and int(window) > 0:
+        if args.serial:
+            subprocess.run([sys.executable, str(cli / "macdroid-window-stream"), args.serial, window], check=True)
+            sys.exit(0)
+        subprocess.run(["/usr/bin/swift", "-module-cache-path", str(cli.parents[1] / "build/swift-module-cache"),
+                        str(cli.parent / "remote-desktop/WindowViewer.swift"),
+                        str(cli / "macdroid-remote"), *route, window], check=True)
+        sys.exit(0)
+    time.sleep(1)
+sys.exit("No visible guest window found. Check the guest desktop and capture permissions.")

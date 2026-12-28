@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Tarek Wasfy
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Transfer one local ARM64 macOS app and launch it on the selected ADB guest."""
+from functools import partial
+import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import os
+from pathlib import Path
+import plistlib
+import secrets
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+
+
+class ArchiveHandler(BaseHTTPRequestHandler):
+    def __init__(self, *args, archive, route, **kwargs):
+        self.archive = archive
+        self.route = route
+        super().__init__(*args, **kwargs)
+
+    def do_GET(self):
+        if self.path != self.route:
+            self.send_error(404)
+            return
+        with self.archive.open("rb") as source:
+            self.send_response(200)
+            self.send_header("Content-Length", str(self.archive.stat().st_size))
+            self.end_headers()
+            shutil.copyfileobj(source, self.wfile)
+
+    def log_message(self, *_):
+        pass
+
+
+def main(serial, bundle):
+    cli = Path(__file__).resolve().parent
+    app = Path(bundle).resolve(strict=True)
+    if app.suffix != ".app":
+        raise ValueError("Select a macOS .app bundle.")
+    info = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
+    executable = info.get("CFBundleExecutable")
+    if not isinstance(executable, str) or Path(executable).name != executable:
+        raise ValueError("The app has an invalid CFBundleExecutable.")
+    subprocess.run(["/usr/bin/lipo", str(app / "Contents" / "MacOS" / executable), "-verify_arch", "arm64"],
+                   check=True)
+    adb = [os.environ.get("ADB", "adb"), "-s", serial]
+    if subprocess.check_output(adb + ["get-state"], text=True).strip() != "device":
+        raise ValueError("Connect and authorize the selected Poco over ADB.")
+    with tempfile.TemporaryDirectory(prefix="macdroid-app-") as work:
+        archive = Path(work) / "app.zip"
+        subprocess.run(["/usr/bin/ditto", "-c", "-k", "--keepParent", str(app), str(archive)], check=True)
+        digest = hashlib.sha256()
+        with archive.open("rb") as source:
+            for block in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(block)
+        route = "/" + secrets.token_urlsafe(24)
+        handler = partial(ArchiveHandler, archive=archive, route=route)
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+            port = server.server_port
+            endpoint = f"tcp:{port}"
+            guest_url = f"http://127.0.0.1:{port}{route}"
+            guest_home = "/Users/darwin/MacDroid/RemoteApps"
+            guest_slot = guest_home + "/" + digest.hexdigest()
+            guest_app = guest_slot + "/" + app.name
+            script = """set -eu
+home=$1
+slot=$2
+app=$3
+if [ ! -d "$app/Contents" ]; then
+    mkdir -p "$home"
+    lock="$slot.lock"
+    mkdir "$lock" || { echo "An app transfer is already in progress" >&2; exit 1; }
+    temp=
+    trap '[ -z "$temp" ] || rm -rf "$temp"; rmdir "$lock"' EXIT
+    temp=$(mktemp -d "$home/.incoming.XXXXXX")
+    /usr/bin/curl -fSs --connect-timeout 10 --max-time 240 -o "$temp/app.zip" "$4"
+    actual=$(/usr/bin/shasum -a 256 "$temp/app.zip")
+    [ "${actual%% *}" = "$5" ] || { echo "App transfer checksum mismatch" >&2; exit 1; }
+    chmod 755 "$temp"
+    /usr/bin/ditto -x -k "$temp/app.zip" "$temp"
+    rm "$temp/app.zip"
+    [ -d "$temp/${app##*/}/Contents" ]
+    if [ ! -e "$slot" ]; then /bin/mv -n "$temp" "$slot"; fi
+fi
+[ -d "$app/Contents" ]
+"""
+            command = shlex.join(["/bin/sh", "-c", script, "macdroid", guest_home, guest_slot,
+                                  guest_app, guest_url, digest.hexdigest()])
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                subprocess.run(adb + ["reverse", "--no-rebind", endpoint, endpoint], check=True)
+                try:
+                    subprocess.run([sys.executable, str(cli / "macdroid"), "-s", serial,
+                                    "runner-exec", command, "--target", "macos", "--timeout", "300"], check=True)
+                finally:
+                    subprocess.run(adb + ["reverse", "--remove", endpoint], check=False)
+            finally:
+                server.shutdown()
+        subprocess.run([sys.executable, str(cli / "macdroid-open-window"), "-s", serial,
+                        guest_app], check=True)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit("Usage: macdroid-app-transfer SERIAL LOCAL_APP")
+    try:
+        main(*sys.argv[1:])
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))

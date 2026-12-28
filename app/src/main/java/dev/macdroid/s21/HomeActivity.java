@@ -3,6 +3,7 @@
 package dev.idroid.panel;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -108,6 +109,7 @@ public class HomeActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
+        if (Device.current(this).ios()) InstallActivity.picked(this,requestCode,resultCode,data);
         if (requestCode!=2710 || resultCode!=RESULT_OK || data==null || data.getData()==null) return;
         android.net.Uri uri=data.getData();
         android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
@@ -196,6 +198,23 @@ public class HomeActivity extends Activity {
         b.setOnClickListener(click);
         return b;
     }
+    private void showScreenStreamingSettings() {
+        android.content.SharedPreferences prefs=getSharedPreferences("macdroid",MODE_PRIVATE);
+        String current=prefs.getString("screen_profile","sharp");
+        String[] names={"Fast · H.264 · 1024 px · 30 fps", "High quality · H.264 · 1920 px · 30 fps", "HEVC · H.265 · up to 1600 px · 60 fps"};
+        String[] values={"fast","sharp","hevc"};
+        int selected=0;
+        for (int i=0;i<values.length;i++) if (values[i].equals(current)) selected=i;
+        new android.app.AlertDialog.Builder(this).setTitle("Display streaming")
+                .setSingleChoiceItems(names,selected,(dialog,which) -> {
+                    prefs.edit().putString("screen_profile",values[which]).apply();
+                    Toast.makeText(this,"Display profile saved. Use the MacDroid screen command to apply it.",Toast.LENGTH_LONG).show();
+                    dialog.dismiss();
+                    recreate();
+                })
+                .setMessage("The profile is used by tools/cli/macdroid screen. USB ADB carries the encoded stream; the app keeps its normal guest display. HEVC uses the phone's hardware encoder when available.")
+                .setNegativeButton("Close",null).show();
+    }
     private void openXcodeInstaller() {
             if (!Device.MAC.installed(this)) {
                 Toast.makeText(this,"Install and start the macOS guest first",Toast.LENGTH_LONG).show();
@@ -268,6 +287,42 @@ public class HomeActivity extends Activity {
         column.setPadding(dp(24),dp(48),dp(24),dp(46));
         scroll.addView(column);
         setContentView(scroll);
+        if (Device.current(this).ios()) {
+            line("MacDroid",28,LIGHT,0);
+            line("iOS "+Device.current(this).version,24,LIGHT,14);
+            button("Open iOS",true,v -> switchGuest(Device.PHONE));
+            if (Device.current(this).installed(this))
+                button("Install IPA",false,v -> InstallActivity.pick(this));
+            line("IOS REMOTE CONTROL",13,MINT,28).setLetterSpacing(.12f);
+            line("Control the guest root through MacDroid CLI and MCP over authorized ADB or paired HTTPS. Screen frames and input use the iOS guest panel link.",15,GRAY,5);
+            button("Display streaming · "+getSharedPreferences("macdroid",MODE_PRIVATE).getString("screen_profile","fast"),false,v -> showScreenStreamingSettings());
+            button("iOS control status",false,v -> localMcpAction("ios-status"));
+            button("Mirrorcord on Mac",false,v -> new android.app.AlertDialog.Builder(this)
+                    .setTitle("Mirrorcord on Mac")
+                    .setItems(new String[]{"Check installation","Install","Open"},(dialog,which) -> {
+                        String operation=new String[]{"status","install","open"}[which];
+                        new Thread(() -> {
+                            java.io.ByteArrayOutputStream result=new java.io.ByteArrayOutputStream();
+                            try { MirrorcordHost.execute(getApplicationContext(),operation,result); }
+                            catch (Exception error) {
+                                try { result.write(error.toString().getBytes("UTF-8")); }
+                                catch (java.io.IOException ignored) { }
+                            }
+                            String message=result.toString();
+                            runOnUiThread(() -> new android.app.AlertDialog.Builder(this)
+                                    .setTitle("Mirrorcord on Mac").setMessage(message)
+                                    .setPositiveButton("Close",null).show());
+                        },"Mirrorcord host request").start();
+                    }).setNegativeButton("Close",null).show());
+            button("Network access",false,v -> showNetworkAccess());
+            button("iOS control commands",false,v -> new android.app.AlertDialog.Builder(this)
+                    .setTitle("Control iOS from your Mac")
+                    .setMessage("With authorized ADB, use tools/cli/macdroid ios-status, ios-install ./build/MyApp.ipa, ios-exec \"id\", and ios-screenshot > ios-screen.jpg. Run tools/cli/macdroid-mcp --serial DEVICE to expose iOS status, IPA install, root shell, screenshot, touch, and keyboard tools to an MCP client. The Mac iOS window supports click and keyboard input while it is focused. Start Network access to use the paired HTTPS MCP route from your LAN or private VPN. The guest root is separate from Android root.")
+                    .setPositiveButton("Got it",null).show());
+            button("Start macOS VM",false,v -> switchGuest(Device.MAC));
+            // Keep the Mac and XcodeServer controls available when iOS was
+            // selected last. The selected display must not hide a launch target.
+        }
         File home = Device.MAC.home(this);
         boolean installed = Device.MAC.installed(this);
         File storageOverride = new File(home,"setup-ignore-space");
@@ -296,6 +351,7 @@ public class HomeActivity extends Activity {
             getIntent().putExtra("show_xcode_setup",true);
             recreate();
         });
+        button("Display streaming · "+prefs.getString("screen_profile","sharp"),false,v -> showScreenStreamingSettings());
         line("MAC GUEST",13,MINT,30).setLetterSpacing(.12f);
         line("macOS "+Device.MAC.version,25,LIGHT,5);
         addTransferProgress();
@@ -321,7 +377,7 @@ public class HomeActivity extends Activity {
                 : missing>0 && !tryWithCurrentStorage ? "Try with current storage & install" : "Install macOS";
         installAction=button(installLabel,true,v -> {
             if (Device.MAC.installed(this)) {
-                startActivity(new Intent(this,MainActivity.class));
+                switchGuest(Device.MAC);
             } else if (missing>0 && !storageOverride.isFile()) {
                 new android.app.AlertDialog.Builder(this)
                         .setTitle("Try with current storage?")
@@ -339,6 +395,11 @@ public class HomeActivity extends Activity {
                 startFirmwareDownload();
             }
         });
+        button("Set up or open iOS",false,v -> new android.app.AlertDialog.Builder(this)
+                .setTitle("Switch to iOS?")
+                .setMessage("MacDroid starts the iOS guest in its own Android process so the macOS and Xcode guest can remain active. Both guests share the Poco’s memory and GPU resources.")
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Switch",(dialog,which) -> switchGuest(Device.PHONE)).show());
         line("XCODE SERVER",13,MINT,30).setLetterSpacing(.12f);
         boolean xcode = new File(home,"root/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild").isFile();
         line(xcode ? "Xcode found · Server checks latest on start" : "Latest Xcode setup required",20,LIGHT,5);
@@ -353,7 +414,7 @@ public class HomeActivity extends Activity {
                     if (Build.VERSION.SDK_INT>=36 && checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
                         requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"},REQUEST_SERVER_START);
                     else {
-                        startActivity(new Intent(this,MainActivity.class));
+                        openMacPanel();
                         runServerAction("server-start");
                     }
                 }).show());
@@ -458,6 +519,10 @@ public class HomeActivity extends Activity {
     }
 
     private static final int REQUEST_SERVER_START=2711;
+
+    private void openMacPanel() {
+        MainActivity.openGuest(this, Device.MAC);
+    }
 
     private void runServerAction(String action) {
         android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
@@ -588,6 +653,45 @@ public class HomeActivity extends Activity {
         refreshTransferProgress();
     }
 
+    private boolean switchingGuest;
+
+    private void switchGuest(Device target) {
+        if (switchingGuest || DownloadService.running() || DownloadService.installing()) {
+            Toast.makeText(this,"Wait for firmware setup to finish before switching guests",Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (target.installed(getApplicationContext())) {
+            MainActivity.openGuest(this, target);
+            return;
+        }
+        switchingGuest=true;
+        Context app=getApplicationContext();
+        new Thread(() -> {
+            try {
+                Device.select(app,target);
+                if (target.installed(app)) IosGuestRuntimeService.start(app,target);
+            } finally {
+                runOnUiThread(() -> {
+                    switchingGuest=false;
+                    if (isFinishing() || isDestroyed()) return;
+                    // Launch a fresh panel for the requested guest even if an old
+                    // panel is still on the task stack. Its layout is chosen in onCreate.
+                    if (Device.current(app) != target) {
+                        Toast.makeText(this,"Could not save guest selection",Toast.LENGTH_LONG).show();
+                        recreate();
+                        return;
+                    }
+                    recreate();
+                    if (target.installed(app)) {
+                        Intent panel = new Intent(this,MainActivity.class);
+                        panel.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        startActivity(panel);
+                    }
+                });
+            }
+        },"MacDroid guest selection").start();
+    }
+
     private void startFirmwareDownload() {
         if (DownloadService.running()) {
             Toast.makeText(this,"A firmware download or installation is already running",Toast.LENGTH_SHORT).show();
@@ -609,7 +713,9 @@ public class HomeActivity extends Activity {
     private void showNetworkAccess() {
         if (!NetworkBuildService.isRunning(this)) {
             new android.app.AlertDialog.Builder(this).setTitle("Start MacDroid network server?")
-                    .setMessage("Starts authenticated HTTPS access on this phone. Paired clients can use the guest terminal and, while Local MCP is running, its full file and command access. Use a private LAN or VPN.")
+                    .setMessage(Device.current(this).ios()
+                            ? "Starts certificate-pinned HTTPS access to the selected iOS guest. Paired clients can run guest-root commands, request screenshots, send panel input, and use the iOS MCP tools. Use a trusted LAN or private VPN; keep the bearer token secret."
+                            : "Starts authenticated HTTPS access on this phone. Paired clients can use the guest terminal and, while Local MCP is running, its full file and command access. Use a private LAN or VPN.")
                     .setNegativeButton("Cancel",null)
                     .setPositiveButton("Start server",(dialog,which) -> {
                         if (Build.VERSION.SDK_INT>=36 && checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -635,9 +741,10 @@ public class HomeActivity extends Activity {
             else Toast.makeText(this,"Local network permission is required for Network access",Toast.LENGTH_LONG).show();
         }
         if (requestCode==REQUEST_SERVER_START) {
-            if (grantResults.length>0 && grantResults[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)
+            if (grantResults.length>0 && grantResults[0]==android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                openMacPanel();
                 runServerAction("server-start");
-            else Toast.makeText(this,"Local network permission is required for XcodeServer",Toast.LENGTH_LONG).show();
+            } else Toast.makeText(this,"Local network permission is required for XcodeServer",Toast.LENGTH_LONG).show();
         }
     }
 
@@ -647,7 +754,16 @@ public class HomeActivity extends Activity {
             return;
         }
         String info=NetworkBuildService.pairingInfo(this);
-        String guide="MacDroid network access for Codex / Mac CLI\n\n"+info+
+        String guide=Device.current(this).ios()
+                ? "MacDroid iOS guest control for Codex / Mac CLI\n\n"+info+
+                    "\n\nUse the pinned CLI/MCP transport:\n"+
+                    "./tools/cli/macdroid --server https://<phone-ip>:8765 ios-status\n"+
+                    "./tools/cli/macdroid --server https://<phone-ip>:8765 ios-install ./build/MyApp.ipa\n"+
+                    "./tools/cli/macdroid --server https://<phone-ip>:8765 ios-exec 'id'\n"+
+                    "./tools/cli/macdroid --server https://<phone-ip>:8765 ios-screenshot > ios-screen.jpg\n"+
+                    "./tools/cli/macdroid-mcp --server https://<phone-ip>:8765\n\n"+
+                    "The token grants root-level control of the iOS guest filesystem and processes. It does not grant Android root. Keep the token private and use a trusted LAN or private VPN."
+                : "MacDroid network access for Codex / Mac CLI\n\n"+info+
                 "\n\nSet MACDROID_TOKEN and MACDROID_CERT_PIN from the values above, then run:\n"+
                 "./tools/cli/macdroid --server https://<phone-ip>:8765 server-status\n"+
                 "./tools/cli/macdroid --server https://<phone-ip>:8765 server-start\n\n"+

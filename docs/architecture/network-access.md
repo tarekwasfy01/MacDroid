@@ -8,6 +8,8 @@ MacDroid includes an opt-in TLS server on port `8765` and a Mac CLI transport fo
 
 The foreground **network server** supports direct LAN access and private VPN addresses so the owner can operate the complete service while away from home. ADB remains available for setup and recovery. Both transports use the same `BuildEngine`, queue, job IDs, project filtering, and result format.
 
+Android host shell control stays on ADB because the app's HTTPS service runs with the MacDroid app UID and cannot impersonate Android's `adbd` shell or grant Android root. The MacDroid MCP bridge can combine that ADB connection (USB or wireless debugging over a trusted LAN/private VPN) with the paired HTTPS guest API. See [ARM64 runner targets](../development/arm64-runners.md).
+
 Required safeguards before enabling it:
 
 - Start only after the user explicitly enables the server in the app; show its LAN/VPN address and port and provide a clear stop action.
@@ -18,6 +20,10 @@ Required safeguards before enabling it:
 - The Mac CLI accepts `--server`, `--token`, and `--pin` (or `MACDROID_TOKEN` and `MACDROID_CERT_PIN`). Remote operations include project upload, SDK/scheme discovery, resolution, build/archive/export, job listing, individual or all-job cancellation, per-job or all-job cleanup, status/profile, log streaming, and artifact download; `-s SERIAL` remains the ADB option.
 - `tools/cli/macdroid-workflow` dispatches JSON workflows over ADB or HTTPS. Upload mode uses the shared build queue. `mounted-smb` mode tells the guest to build directly from a previously mounted share; the project is not copied into the job inbox. SMB itself remains inside the private guest/host LAN or VPN path and is not exposed by MacDroid's HTTPS server.
 - `guest-status`, `guest-start`, `guest-restart`, and `guest-stop` operate the macOS guest through ADB or authenticated HTTPS. `network-status`, `network-start`, and `network-stop` manage the listener over ADB so a stopped listener can be recovered from the Mac.
+- XcodeServer commands and the macOS guest controls always address the macOS guest, even when iOS is the selected visible panel. The paired MCP endpoint supports `/mac-mcp` and `/ios-mcp`; `/mcp` remains the selection-based compatibility route. Use `tools/cli/macdroid --server URL --mcp-target macos mcp-rpc` or `--mcp-target ios` to choose explicitly. `tools/cli/macdroid-mcp --server URL` defaults its guest MCP calls to macOS and still exposes the separate iOS control tools.
+- The iOS panel stream uses `/ios-stream` and no longer depends on which guest is selected in the Android UI. Both guests need installed firmware, and the panel connection is only available while its guest runtime is actually running.
+
+Separate Android processes and guest-scoped worker cleanup are implemented in source. Simultaneous operation, shared GPU behavior, and keeping an Xcode build running while iOS is active still require a live Poco test after iOS firmware is installed; this source state is not a concurrency certification.
 
 ## Validation gate
 

@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Tarek Wasfy
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Call the installed macOS guest helper through the existing MacDroid CLI."""
+import argparse
+import base64
+import binascii
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("-s", "--serial")
+parser.add_argument("--server", help="Paired HTTPS origin; credentials remain in the environment")
+parser.add_argument("action", choices=("status", "list", "launch", "capture", "windows",
+                                       "window-frame", "build-input", "input"))
+parser.add_argument("arguments", nargs="*")
+args = parser.parse_args()
+counts = {"status": (0, 0), "list": (0, 0), "launch": (1, 1),
+          "capture": (1, 1), "windows": (0, 0), "window-frame": (2, 2),
+          "build-input": (0, 0), "input": (1, 5)}
+lo, hi = counts[args.action]
+if not lo <= len(args.arguments) <= hi:
+    parser.error("Incorrect number of arguments for " + args.action)
+helper = "/Users/darwin/MacDroid/guest-worker/desktop-mcp/guest.sh"
+guest_args = ["/bin/sh", helper, args.action]
+if args.action == "window-frame":
+    window, _ = args.arguments
+    if not window.isascii() or not window.isdecimal() or not 1 <= int(window) <= 4294967295:
+        parser.error("Expected a positive window ID")
+    capture = """set -eu
+file=$(mktemp /private/tmp/macdroid-window-XXXXXX)
+error_file="$file.error"
+trap 'rm -f "$file" "$error_file"' EXIT
+bounded_capture() {
+    "$@" </dev/null >/dev/null 2>"$error_file" &
+    child=$!
+    for iteration in 1 2 3 4 5; do
+        if ! kill -0 "$child" 2>/dev/null; then
+            wait "$child"
+            return $?
+        fi
+        sleep 1
+    done
+    kill -KILL "$child" 2>/dev/null || :
+    wait "$child" 2>/dev/null || :
+    return 124
+}
+if ! bounded_capture /usr/sbin/screencapture -x -o -l "$1" -t jpg "$file" || [ ! -s "$file" ]; then
+    : > "$file"
+    if ! bounded_capture "${2%/*}/input" capture-window "$1" "$file" || [ ! -s "$file" ]; then
+        if [ -s "$error_file" ]; then
+            /usr/bin/head -c 1000 "$error_file" >&2
+        else
+            echo "The macOS guest did not return pixels for this window." >&2
+        fi
+        exit 1
+    fi
+fi
+[ -s "$file" ]
+/usr/bin/sips -Z 900 "$file" >/dev/null
+printf 'MACDROID_JPEG_BEGIN\\n'
+/usr/bin/base64 -i "$file"
+printf '\\nMACDROID_JPEG_END\\n'
+"""
+    script = """set -eu
+uid=$(/usr/bin/id -u darwin)
+if [ "$(/usr/bin/id -u)" = "$uid" ]; then
+    exec /bin/sh -c "$1" macdroid "$2" "$3"
+fi
+exec /bin/launchctl asuser "$uid" /usr/bin/sudo -n -u darwin /bin/sh -c "$1" macdroid "$2" "$3"
+"""
+    guest_args = ["/bin/sh", "-c", script, "macdroid", capture, window, helper]
+elif args.action != "capture":
+    guest_args.extend(args.arguments)
+cli = [sys.executable, str(Path(__file__).with_name("macdroid"))]
+if args.serial:
+    cli += ["-s", args.serial]
+if args.server:
+    cli += ["--server", args.server]
+timeout = 90
+cli += ["runner-exec", shlex.join(guest_args), "--target", "macos", "--timeout", str(timeout)]
+try:
+    result = subprocess.run(cli, capture_output=True, timeout=timeout + 12)
+except subprocess.TimeoutExpired:
+    parser.exit(1, "The macOS guest did not return a response in time.\n")
+except OSError as error:
+    parser.exit(1, str(error) + "\n")
+if result.returncode:
+    sys.stderr.buffer.write(result.stderr or result.stdout)
+    sys.exit(result.returncode)
+if args.action in ("capture", "window-frame"):
+    try:
+        is_window = args.action == "window-frame"
+        marker = b"MACDROID_JPEG" if is_window else b"MACDROID_PNG"
+        encoded = result.stdout.split(marker + b"_BEGIN", 1)[1].split(marker + b"_END", 1)[0]
+        data = base64.b64decode(b"".join(encoded.split()), validate=True)
+        magic = b"\xff\xd8\xff" if is_window else b"\x89PNG\r\n\x1a\n"
+        if not data.startswith(magic):
+            raise ValueError("Guest did not return the expected image format")
+        destination = args.arguments[-1]
+        if destination == "-":
+            sys.stdout.buffer.write(data)
+        else:
+            with open(destination, "xb") as output:
+                output.write(data)
+    except (IndexError, ValueError, OSError, binascii.Error) as error:
+        parser.exit(1, "Capture failed: " + str(error) + "\n")
+else:
+    sys.stdout.buffer.write(result.stdout)
+sys.stderr.buffer.write(result.stderr)

@@ -3,8 +3,12 @@
 set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
 repo_root=$(cd "$src/../.." && pwd)
-app_version=1.0.1
-version_code=17
+app_version=${MACDROID_RELEASE_VERSION:-1.0.28}
+version_code=${MACDROID_RELEASE_VERSION_CODE:-47}
+[[ "$app_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$version_code" =~ ^[1-9][0-9]*$ ]] || {
+    echo "Invalid release version or version code" >&2
+    exit 2
+}
 # The explicit override only authorizes packaging. It does not record an Xcode pass.
 if [[ "${1:-}" == --allow-unverified-xcode ]]; then
     shift
@@ -25,19 +29,19 @@ export JAVA_HOME=$(pwd)/$(ls -d jdk-17* | head -1)/Contents/Home
 export PATH="$JAVA_HOME/bin:$PATH"
 bt="$PWD/android-16"
 jar="$PWD/android-37.0/android.jar"
-echo '27369108944b10dbbcd2ed744eb497fe0f6a691b36a92b3a4f38b01d12616e7c  base.apk' | shasum -a 256 -c -
+echo '3990d036f47aebf5391faa9812a79b5ca5a536f70c7f93c8b4c9f528ff3fada8  base.apk' | shasum -a 256 -c -
 bash "$src/build-local-mcp.sh"
 bash "$src/build-guest-worker.sh"
 bash "$src/fetch-7zip.sh"
 build=$(mktemp -d "$PWD/build.XXXXXX")
 trap 'rm -rf "$build"' EXIT
 cd "$build"
-upstream_archive="${UPSTREAM_ARCHIVE:-$repo_root/upstream/iDroid/iDroid-v0.11.0.tar.gz}"
+upstream_archive="${UPSTREAM_ARCHIVE:-$repo_root/upstream/iDroid/iDroid-v0.12.0.tar.gz}"
 if [[ ! -f "$upstream_archive" ]]; then
     echo "Pinned iDroid archive missing. See upstream/iDroid/README.md or set UPSTREAM_ARCHIVE." >&2
     exit 1
 fi
-echo 'efccdc108e9b0dd061537efdb6c6c86f86162bc550cc5ec841c7cb7036a3197c  '"$upstream_archive" | shasum -a 256 -c -
+echo '3cb33871dbebc4d3c3b04044bb6ce48561ffe9215fb05d6a0efc286209805573  '"$upstream_archive" | shasum -a 256 -c -
 tar xzf "$upstream_archive" --strip-components 1 --include '*/app/*'
 python3 "$src/prepare.py" "$repo_root"
 mkdir classes hidden dex gen

@@ -1,30 +1,28 @@
-# Root MCP in the guest
+# MCP in the macOS desktop session
 
-XcodeServer starts a full-access MCP process through MacDroid's guest loader.
-The loader launches the worker as uid 0 inside its isolated macOS guest
-context. The MCP can read and write the guest filesystem and run shell
-commands as root. No sudo prompt or simulated typing in the guest desktop is
-needed. The service listens on guest loopback and MacDroid relays authenticated
-requests through the paired TLS API.
+XcodeServer setup stages the MCP binary, launcher and desktop tools from the
+Android app assets. MacDroid opens Terminal through the guest panel to start
+MCP in the logged-in macOS session. The launcher checks its GUI bootstrap
+domain before the authenticated loopback listener starts. Setup also installs
+an Aqua LaunchAgent that starts MCP at the next macOS login. `mcp-stop` shuts
+it down for the current session.
 
-The MCP has full permissions over computer=/. Commands can modify or remove
-guest data. Its bearer credential is generated on the phone and stored in
-private app preferences. Keep the paired HTTPS credential and device private.
-The loopback MCP endpoint requires its bearer token and rejects browser Origin
-headers.
+The desktop MCP runs as the logged-in user and uses that user's file and
+process permissions. The desktop must be unlocked. macOS can require Screen
+Recording or Accessibility consent for individual desktop operations.
 
-## Control
+The existing ADB bridge and paired HTTPS relay expose the MCP protocol to
+authorized clients. Use `macdroid mcp-start`, `macdroid mcp-status`,
+`macdroid mcp-log` or `macdroid mcp-stop` to manage it. Use
+`macdroid-remote status` to query the installed desktop helper.
 
-- macdroid server-start starts XcodeServer and the MCP worker.
-- macdroid mcp-status checks the authenticated loopback endpoint.
-- macdroid-mcp serves MCP over authorized ADB. Add
-  --server https://PHONE:8765 with MACDROID_TOKEN and
-  MACDROID_CERT_PIN to use the paired network relay.
-- macdroid exec 'id' checks the command identity.
-- macdroid mcp-stop stops the MCP process. server-stop shuts down the
-  guest and the network server.
 
-The guest loader runs the process as uid 0, but guest services that depend on
-macOS's system launchd bootstrap domain may still be unavailable in this
-runtime. This does not change MCP filesystem or command access. Verify service
-specific behavior before relying on launchd-managed macOS features.
+## iOS guest
+
+Choose **Set up or open iOS** from MacDroid to use the pinned iDroid firmware
+setup with its separate iPhone filesystem. Switching guests ends the active
+session. With iOS installed, select **Install IPA** to open iDroid's installer
+for compatible unencrypted development builds. On an authorized ADB
+connection, `macdroid screen` displays the active Android app, including the
+iOS guest when it is on screen. `macdroid status` reports the selected guest.
+Switch back to Mac in the Android app to use XcodeServer and the macOS MCP.

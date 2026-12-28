@@ -1,0 +1,18 @@
+#!/bin/sh
+# Copyright (c) 2026 Tarek Wasfy
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -eu
+serial=${1:?Usage: macdroid-systemui-watch SERIAL [ADB_PATH]}
+adb=${2:-adb}
+echo "Watching System UI ANR dialogs on $serial. Press Ctrl-C to stop."
+while :; do
+    focus=$("$adb" -s "$serial" shell dumpsys window 2>/dev/null | grep 'mCurrentFocus=' || :)
+    case "$focus" in
+        *"Application Not Responding: com.android.systemui"*)
+            echo "$(date '+%Y-%m-%d %H:%M:%S') System UI ANR detected; restarting System UI."
+            "$adb" -s "$serial" shell am crash --user 0 com.android.systemui >/dev/null 2>&1 || :
+            sleep 60
+            ;;
+        *) sleep 8 ;;
+    esac
+done

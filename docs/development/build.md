@@ -22,7 +22,7 @@ release source still need installation and live validation on the Poco.
 
 For an explicitly requested private S21 test, `tools/android/build-test-apk.sh` builds and signs only `outputs/MacDroid-1.0.0-test.apk` with version code 4. It does not create an AAB; it is separate from the release packaging path.
 
-The iDroid v0.11.0 source archive is supplied locally using `UPSTREAM_ARCHIVE`; see [upstream source instructions](../../upstream/iDroid/README.md). Never commit the archive, signing keys, Apple software, or generated packages.
+The iDroid v0.12.0 source archive and matching base APK are supplied locally using `UPSTREAM_ARCHIVE`; see [upstream source instructions](../../upstream/iDroid/README.md). Never commit the archive, signing keys, Apple software, or generated packages.
 
 An optional [experimental FSEvents kernel](experimental-kernel.md) can be
 selected with a checksum-pinned public iDroid beta APK. It remains unverified

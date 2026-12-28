@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Tarek Wasfy
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Create a Finder app which opens a specific application in the MacDroid guest."""
+import argparse
+import os
+from pathlib import Path, PurePosixPath
+import plistlib
+import shlex
+import subprocess
+import tempfile
+import uuid
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--guest-app", help="Absolute path of a Mac app already installed in the guest")
+    source.add_argument("--local-app", type=Path, help="Local ARM64 Mac app to send over ADB when opened")
+    source.add_argument("--ios", action="store_true", help="Open the selected iOS guest panel on the Mac")
+    parser.add_argument("-s", "--serial", required=True, help="Authorized Poco ADB serial")
+    parser.add_argument("--icon", type=Path, help="Optional .icns icon")
+    parser.add_argument("destination", type=Path, help="New Finder shortcut ending in .app")
+    args = parser.parse_args()
+    destination = args.destination.expanduser().absolute()
+    if destination.suffix != ".app" or destination.exists():
+        parser.error("Choose a new destination ending in .app")
+    if args.icon and (args.icon.suffix != ".icns" or not args.icon.is_file()):
+        parser.error("The icon must be an existing .icns file")
+    cli = Path(__file__).resolve().parent
+    if args.ios:
+        command = ["/usr/bin/swift", str(cli.parent / "remote-desktop/WindowViewer.swift"),
+                   str(cli / "macdroid"), "-s", args.serial, "ios"]
+    elif args.local_app:
+        local = args.local_app.expanduser().resolve(strict=True)
+        if local.suffix != ".app" or not (local / "Contents" / "Info.plist").is_file():
+            parser.error("Select an existing macOS .app bundle")
+        command = ["/usr/bin/python3", str(cli / "macdroid-app-transfer"), args.serial, str(local)]
+    else:
+        guest = PurePosixPath(args.guest_app)
+        if not guest.is_absolute() or guest.suffix != ".app" or ".." in guest.parts:
+            parser.error("Use an absolute .app path inside the MacDroid guest")
+        command = ["/usr/bin/python3", str(cli / "macdroid-open-window"), "-s", args.serial, str(guest)]
+    plist = {
+        "CFBundleIdentifier": f"dev.macdroid.remote-app.{uuid.uuid4().hex}",
+        "CFBundleName": destination.stem,
+        "CFBundleDisplayName": destination.stem,
+        "CFBundleExecutable": "launch",
+        "CFBundleVersion": "1",
+        "CFBundlePackageType": "APPL",
+        "LSUIElement": True,
+    }
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as stage:
+        app = Path(stage) / destination.name
+        contents = app / "Contents"
+        executable = contents / "MacOS" / "launch"
+        executable.parent.mkdir(parents=True)
+        if args.icon:
+            resource = contents / "Resources" / "AppIcon.icns"
+            resource.parent.mkdir()
+            resource.write_bytes(args.icon.read_bytes())
+            plist["CFBundleIconFile"] = resource.name
+        (contents / "Info.plist").write_bytes(plistlib.dumps(plist))
+        repo = cli.parents[1]
+        adb_candidates = [repo / "build/local-deps/platform-tools/platform-tools/adb",
+                          repo.parent / "work/platform-tools/adb"]
+        adb = next((p for p in adb_candidates if os.access(p, os.X_OK)), None)
+        if adb:
+            command = ["/usr/bin/env", f"ADB={adb}", *command]
+        executable.write_text(
+            "#!/bin/sh\n"
+            "PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin\n"
+            "export PATH\n"
+            f"result=$({shlex.join(command)} 2>&1) || {{\n"
+            "  /usr/bin/osascript -e 'on run argv' "
+            "-e 'display alert \"MacDroid\" message (item 1 of argv)' -e 'end run' -- \"$result\"\n"
+            "  exit 1\n}\n",
+            encoding="utf-8",
+        )
+        executable.chmod(0o755)
+        subprocess.run(["/usr/bin/codesign", "--sign", "-", str(app)], check=True)
+        app.rename(destination)
+    print(destination)
+
+
+if __name__ == "__main__":
+    main()

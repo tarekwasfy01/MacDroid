@@ -147,11 +147,7 @@ final class GuestBuildWorker {
         File directory=new File(engine.root,DIRECTORY.substring(1));
         if (!new File(directory,"worker").isFile()) return;
         if (workerReady(directory) && !new File(directory,"metal-27C47.key").isFile()) return;
-        if (!MacDroidPanelControl.available()) BuildProvider.showGuestDesktop();
-        long panelDeadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(120);
-        while (!MacDroidPanelControl.available() && System.nanoTime()<panelDeadline) Thread.sleep(500);
-        if (!MacDroidPanelControl.available())
-            throw new IOException("The macOS desktop is unavailable. Start the guest and unlock its desktop.");
+        MacDroidPanelControl.awaitDesktop();
         MacDroidPanelControl.launchWorker(DIRECTORY+"start-worker.sh");
         long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(1200);
         while (System.nanoTime()<deadline) {

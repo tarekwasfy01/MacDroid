@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Tarek Wasfy
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Install and open the pinned MIT-licensed Mirrorcord source on this Mac."""
+import argparse
+import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import os
+from pathlib import Path
+import plistlib
+import secrets
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / "upstream/mirrorcord"
+BUILD = ROOT / "build/mirrorcord"
+APP = Path.home() / "Applications/MacDroid Mirrorcord.app"
+PORT = 18770
+STATE = Path.home() / "Library/Application Support/MacDroid"
+PIDFILE = STATE / "mirrorcord-bridge.pid"
+LOGFILE = STATE / "mirrorcord-bridge.log"
+
+
+def run(args, **kw):
+    return subprocess.run([str(x) for x in args], check=True, **kw)
+
+
+def install():
+    revision = hashlib.sha256((SOURCE / "Mirrorcord/AppDelegate.swift").read_bytes()).hexdigest()
+    marker = APP / "Contents/Resources/macdroid-guest-revision"
+    if APP.exists():
+        info = plistlib.loads((APP / "Contents/Info.plist").read_bytes())
+        if info.get("CFBundleIdentifier") != "io.github.az-13.Mirrorcord":
+            raise RuntimeError("The destination belongs to another application")
+        if marker.is_file() and marker.read_text() == revision:
+            print("Mirrorcord is already installed:", APP)
+            return
+    BUILD.mkdir(parents=True, exist_ok=True)
+    run(["/usr/bin/xcodebuild", "-project", SOURCE / "Mirrorcord.xcodeproj",
+         "-scheme", "Mirrorcord", "-configuration", "Release", "-derivedDataPath",
+         BUILD / "DerivedData", "CODE_SIGNING_ALLOWED=NO", "build", "-quiet"])
+    product = BUILD / "DerivedData/Build/Products/Release/Mirrorcord.app"
+    (product / "Contents/Resources/macdroid-guest-revision").write_text(revision)
+    run(["/usr/bin/codesign", "--force", "--options", "runtime", "--timestamp=none",
+         "--entitlements", SOURCE / "Mirrorcord/Mirrorcord.entitlements", "--sign", "-", product])
+    run(["/usr/bin/codesign", "--verify", "--strict", product])
+    APP.parent.mkdir(parents=True, exist_ok=True)
+    run(["/usr/bin/ditto", product, APP])
+    print("Installed:", APP)
+
+
+def status():
+    print("installed=" + str(APP.is_dir()).lower())
+    print("application=" + str(APP))
+
+
+def open_app():
+    install()
+    run(["/usr/bin/open", "-a", APP])
+
+
+def open_guest(serial, adb):
+    install()
+    cli = ROOT / "tools/cli/macdroid"
+    adb = shutil.which(adb) or str(Path(adb).expanduser().resolve())
+    run([cli, "-s", serial, "ios-open"], env={**os.environ, "ADB": adb}, timeout=30)
+    run(["/usr/bin/open", "-n", "-a", APP, "--args", "--macdroid-guest", cli, adb, serial])
+
+
+def bridge_start(serial, adb):
+    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if PIDFILE.exists():
+        try:
+            pid = int(PIDFILE.read_text().strip())
+            command = subprocess.check_output(["/bin/ps", "-p", str(pid), "-o", "command="], text=True)
+            if str(Path(__file__).resolve()) in command and "bridge" in command:
+                print("Mirrorcord host bridge is already running")
+                return
+        except (ValueError, subprocess.CalledProcessError):
+            pass
+        PIDFILE.unlink(missing_ok=True)
+    fd = os.open(LOGFILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as log:
+        child = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "bridge",
+                                  "-s", serial, "--adb", adb], stdin=subprocess.DEVNULL,
+                                 stdout=log, stderr=log, start_new_session=True)
+    PIDFILE.write_text(str(child.pid))
+    for _ in range(60):
+        if child.poll() is not None:
+            PIDFILE.unlink(missing_ok=True)
+            raise RuntimeError("Host bridge failed; inspect " + str(LOGFILE))
+        if "host bridge ready" in LOGFILE.read_text():
+            print("Mirrorcord host bridge started")
+            return
+        time.sleep(0.5)
+    raise RuntimeError("Host bridge is still starting; inspect " + str(LOGFILE))
+
+
+def bridge(serial, adb):
+    # A fresh capability is paired over the user's authorized ADB connection.
+    # It is kept in memory on the Mac and private app preferences on Android.
+    token = secrets.token_urlsafe(32)
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_POST(self):
+            if not secrets.compare_digest(self.headers.get("Authorization", ""), "Bearer " + token):
+                self.send_error(403)
+                return
+            action = self.path.removeprefix("/")
+            if action not in ("status", "install", "open"):
+                self.send_error(404)
+                return
+            try:
+                result = subprocess.run([sys.executable, __file__, action], capture_output=True,
+                                        text=True, timeout=1800)
+                body = (result.stdout + result.stderr).encode()
+                self.send_response(200 if result.returncode == 0 else 500)
+            except subprocess.TimeoutExpired:
+                body = b"Mirrorcord operation timed out"
+                self.send_response(504)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    with ThreadingHTTPServer(("127.0.0.1", PORT), Handler) as server:
+        device = [adb, "-s", serial]
+        run(device + ["reverse", "--no-rebind", f"tcp:{PORT}", f"tcp:{PORT}"], stdout=subprocess.DEVNULL)
+        try:
+            run(device + ["shell", "content", "call", "--uri", "content://dev.macdroid.s21.build",
+                          "--method", "mirrorcord-pair", "--arg", token], stdout=subprocess.DEVNULL)
+            print("Mirrorcord host bridge ready. Press Ctrl-C to stop.", flush=True)
+            server.serve_forever()
+        finally:
+            run(device + ["reverse", "--remove", f"tcp:{PORT}"], stdout=subprocess.DEVNULL)
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("action", choices=["status", "install", "open", "open-guest", "setup", "bridge", "bridge-start"])
+parser.add_argument("-s", "--serial")
+parser.add_argument("--adb", default=os.environ.get("ADB", "adb"))
+args = parser.parse_args()
+try:
+    if args.action == "status": status()
+    elif args.action == "install": install()
+    elif args.action == "open-guest":
+        if not args.serial: parser.error("open-guest requires --serial")
+        open_guest(args.serial, args.adb)
+    elif args.action in ("open", "setup"):
+        open_app()
+        if args.action == "setup" and args.serial: bridge_start(args.serial, args.adb)
+    elif args.action == "bridge-start" and args.serial: bridge_start(args.serial, args.adb)
+    elif args.serial: bridge(args.serial, args.adb)
+    else: parser.error("bridge requires --serial")
+except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+    sys.exit(str(error))

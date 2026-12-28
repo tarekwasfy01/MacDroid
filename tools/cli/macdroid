@@ -22,18 +22,21 @@ import io
 import gzip
 import shutil
 import signal
+import shlex
 
 parser = argparse.ArgumentParser()
 parser.add_argument('-s','--serial')
 parser.add_argument('--demo',action='store_true',help='Run an isolated simulation with test fixtures')
-parser.add_argument('action',choices=['devices','open','screen','arm64-test','exec','mcp-rpc','status','upload','probe','sdks','schemes',
+parser.add_argument('action',choices=['devices','open','screen','screen-profile','arm64-test','exec','mcp-rpc','status','upload','probe','sdks','schemes',
+                                      'runner-targets','runner-exec','android-status','android-exec','android-apps','android-launch','android-install','android-uninstall','android-screenshot','android-run',
                                       'resolve','build','archive','export','cancel','cancel-all','jobs','clean','clean-all','log','download','server-profile',
                                       'network-status','network-info','network-start','network-stop',
                                       'workflow-list','workflow-save','workflow-status','workflow-run','workflow-log','workflow-history','workflow-cancel','workflow-delete',
                                       'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','guest-worker-prepare','fsevents-check','guest-start','guest-restart','guest-stop',
                                       'server-status','server-start','server-stop',
                                       'xcode-tools','xcode-install','xcode-import','xcode-fetch','xcode-expand-local','xcode-repair-local','xcode-finalize-local','xcode-complete-setup','terminal','terminal-start','terminal-read','terminal-write','terminal-stop',
-                                      'mcp-start','mcp-stop','mcp-status','mcp-info','mcp-log','trim-plan','trim-simulators'])
+                                      'mcp-start','mcp-stop','mcp-status','mcp-info','mcp-log','trim-plan','trim-simulators',
+                                      'ios-status','ios-open','ios-start','ios-restart','ios-stop','ios-exec','ios-screenshot','ios-store-screenshot','ios-render-status','ios-stream','ios-tap','ios-key','ios-install','mirrorcord-host'])
 parser.add_argument('item',nargs='?')
 parser.add_argument('--scheme',default='')
 parser.add_argument('--sdk',choices=['iphoneos','macosx'],default='iphoneos')
@@ -41,6 +44,7 @@ parser.add_argument('--configuration',default='Release')
 parser.add_argument('--deployment',default='')
 parser.add_argument('--root',type=Path)
 parser.add_argument('--server',help='Paired MacDroid HTTPS server URL (LAN or private VPN)')
+parser.add_argument('--mcp-target',choices=['macos','ios'],help='Select the MCP endpoint explicitly when both guests are available')
 parser.add_argument('--token',default=os.environ.get('MACDROID_TOKEN'),help='Pairing bearer token; prefer MACDROID_TOKEN')
 parser.add_argument('--pin',default=os.environ.get('MACDROID_CERT_PIN'),help='SHA-256 certificate pin; prefer MACDROID_CERT_PIN')
 parser.add_argument('--text',help='Terminal input for terminal-write; omit to read one line from stdin')
@@ -48,8 +52,40 @@ parser.add_argument('--offset',type=int,default=0,help='Output offset for termin
 parser.add_argument('--attach',help='Attach to an existing terminal session')
 parser.add_argument('--viewer',help='Path to the scrcpy executable')
 parser.add_argument('--open-app',action='store_true',help='Bring MacDroid to the front when opening the screen')
+parser.add_argument('--screen-profile',choices=['app','fast','sharp','hevc'],default='app',help='Use the profile selected in MacDroid, or override it')
+parser.add_argument('--max-size',type=int,help='Override scrcpy maximum video dimension')
+parser.add_argument('--max-fps',type=int,help='Override scrcpy maximum frame rate')
+parser.add_argument('--video-bit-rate',help='Override scrcpy video bitrate, for example 6M')
+parser.add_argument('--video-codec',choices=['h264','h265'],help='Override the screen video codec')
 parser.add_argument('--timeout',type=int,default=300,help='Timeout in seconds for exec (1–1800)')
+parser.add_argument('--x',type=float,help='Normalized iOS panel horizontal coordinate (0–1)')
+parser.add_argument('--y',type=float,help='Normalized iOS panel vertical coordinate (0–1)')
+parser.add_argument('--page',type=int,choices=[7,12],default=7,help='HID usage page for ios-key: 7 keyboard or 12 consumer')
+parser.add_argument('--usage',type=int,help='HID usage code for ios-key')
+parser.add_argument('--shift',action='store_true',help='Hold left Shift for one ios-key press')
+parser.add_argument('--control',action='store_true',help='Hold left Control for one ios-key press')
+parser.add_argument('--alt',action='store_true',help='Hold left Alt for one ios-key press')
+parser.add_argument('--command',action='store_true',help='Hold left GUI/Command for one ios-key press')
+parser.add_argument('--target',choices=['android','macos','ios'],help='Execution target for runner-exec')
+parser.add_argument('--as-root',action='store_true',help='Use su for Android shell commands when the device provides it')
+parser.add_argument('--all',action='store_true',help='Include system packages in android-apps')
+parser.add_argument('--arg',action='append',default=[],help='Argument passed to android-run; repeat for multiple arguments')
 args = parser.parse_args()
+if args.action == 'ios-store-screenshot':
+    # Capture through either ADB or paired HTTPS and save on this Mac.
+    import runpy
+    arguments = list(sys.argv[1:])
+    arguments[arguments.index('ios-store-screenshot')] = 'ios-screenshot'
+    capture = sp.run([sys.executable, __file__, *arguments], capture_output=True)
+    if capture.returncode:
+        sys.stderr.buffer.write(capture.stderr)
+        sys.exit(capture.returncode)
+    receiver = Path(__file__).resolve().parents[1] / 'remote-desktop/ios-screenshot-receiver.py'
+    try:
+        print(runpy.run_path(str(receiver))['save'](capture.stdout))
+    except Exception as error:
+        sys.exit(f'Screenshot could not be saved: {error}')
+    sys.exit(0)
 local_adb = Path(__file__).resolve().parents[2] / 'build/local-deps/platform-tools/platform-tools/adb'
 bundled_adb = Path(__file__).resolve().parent/'scrcpy/adb'
 adb = [os.environ.get('ADB',str(local_adb) if local_adb.is_file() else
@@ -64,7 +100,7 @@ if args.action in ('arm64-test','exec'):
     bridge=Path(__file__).resolve().with_name('macdroid-mcp')
     if not 1<=args.timeout<=1800: parser.error('--timeout must be between 1 and 1800 seconds')
     if args.action=='exec' and not args.item: parser.error('Pass a guest shell command to exec')
-    command=[sys.executable,str(bridge),'--adb',adb[0]]
+    command=[sys.executable,str(bridge),'--adb',adb[0],'--mcp-target','macos']
     command+=['--arm64-test'] if args.action=='arm64-test' else ['--command',args.item]
     if args.action=='exec': command+=['--timeout-seconds',str(args.timeout)]
     if args.serial: command+=['--serial',args.serial]
@@ -83,7 +119,36 @@ if args.action=='screen':
             (str(p) for p in (Path('/opt/homebrew/bin/scrcpy'),Path('/usr/local/bin/scrcpy'))
              if os.access(p,os.X_OK)),None)) or shutil.which('scrcpy')
     if not viewer: parser.error('Install scrcpy or pass --viewer with its executable path')
-    command=[viewer,'--window-title=MacDroid · Mac on Android','--max-size=1600','--max-fps=30','--no-audio','--keyboard=uhid',
+    profiles={
+        'fast':(1024,30,'4M','h264'),
+        'sharp':(1920,30,'12M','h264'),
+        'hevc':(1600,60,'6M','h265'),
+    }
+    profile=args.screen_profile
+    if profile=='app':
+        profile='sharp'
+    selected_guest=None
+    profile_request=base64.urlsafe_b64encode(json.dumps(
+        {'action':'screen-profile','id':''},separators=(',',':')).encode()).decode().rstrip('=')
+    try:
+        response=sp.check_output(adb+['exec-out','content','read','--uri',
+            'content://dev.macdroid.s21.build/rpc/'+profile_request,'--user','0'],timeout=12)
+        if args.screen_profile=='app':
+            match=re.search(rb'screenProfile=(fast|sharp|hevc)',response)
+            if match: profile=match.group(1).decode('ascii')
+        match=re.search(rb'selectedGuest=(ios|macos)',response)
+        if match: selected_guest=match.group(1).decode('ascii')
+    except (OSError,sp.SubprocessError):
+        pass
+    size,fps,bit_rate,codec=profiles[profile]
+    size=args.max_size if args.max_size is not None else size
+    fps=args.max_fps if args.max_fps is not None else fps
+    bit_rate=args.video_bit_rate if args.video_bit_rate is not None else bit_rate
+    codec=args.video_codec if args.video_codec is not None else codec
+    if not 240<=size<=7680: parser.error('--max-size must be between 240 and 7680')
+    if not 1<=fps<=240: parser.error('--max-fps must be between 1 and 240')
+    command=[viewer,'--window-title=MacDroid · Mac on Android',f'--max-size={size}',f'--max-fps={fps}',
+             f'--video-bit-rate={bit_rate}',f'--video-codec={codec}','--video-buffer=0','--no-audio','--keyboard=uhid',
              '--no-clipboard-autosync','--mouse-bind=++++']
     if args.serial: command+=['--serial',args.serial]
     if args.open_app: command+=['--start-app=dev.macdroid.s21']
@@ -125,6 +190,18 @@ authority = 'content://dev.macdroid.s21.build/'
 transport = adb+['shell','-T','content']
 request = dict(action=args.action,id=args.item or '',scheme=args.scheme,sdk=args.sdk,
                configuration=args.configuration,deployment=args.deployment,demo=args.demo)
+if args.action == 'mirrorcord-host':
+    if args.item not in ('status', 'install', 'open'):
+        parser.error('mirrorcord-host requires status, install or open')
+if args.action=='ios-exec':
+    if not args.item: parser.error('ios-exec requires a guest shell command')
+    request.update(command=args.item,timeout_seconds=args.timeout)
+if args.action=='ios-tap':
+    if args.x is None or args.y is None: parser.error('ios-tap requires --x and --y')
+    request.update(x=args.x,y=args.y)
+if args.action=='ios-key':
+    if args.usage is None: parser.error('ios-key requires --usage')
+    request.update(page=args.page,usage=args.usage,shift=args.shift,control=args.control,alt=args.alt,command=args.command)
 if args.action=='terminal-write': request['input']=args.text if args.text is not None else sys.stdin.readline()
 if args.action=='terminal-read': request['offset']=args.offset
 if args.action=='workflow-save':
@@ -157,12 +234,37 @@ if args.action=='mcp-rpc':
     if not body or len(body)>8*1024*1024: parser.error('Invalid MCP request size')
     conn,_=network_connection()
     try:
-        conn.request('POST','/mcp',body=body,headers={'Authorization':'Bearer '+args.token,
+        endpoint='/mcp' if args.mcp_target is None else '/'+args.mcp_target.replace('macos','mac')+'-mcp'
+        conn.request('POST',endpoint,body=body,headers={'Authorization':'Bearer '+args.token,
                      'Content-Type':'application/json','Accept':'application/json'})
         response=conn.getresponse()
         if response.status>=400:
             parser.exit(1,'MCP request failed (HTTP %d).\n'%response.status)
         shutil.copyfileobj(response,sys.stdout.buffer,65536)
+    finally:
+        conn.close()
+    sys.exit(0)
+
+if args.action=='ios-stream':
+    if not args.server:
+        request.update(action='ios-stream')
+        payload=base64.urlsafe_b64encode(json.dumps(request).encode()).decode().rstrip('=')
+        sys.exit(sp.call(adb+['exec-out','content','read','--uri',authority+'rpc/'+payload,'--user','0']))
+    conn,_=network_connection()
+    try:
+        conn.request('GET','/ios-stream',headers={'Authorization':'Bearer '+args.token,
+                     'Accept':'multipart/x-mixed-replace'})
+        response=conn.getresponse()
+        if response.status!=200:
+            message=response.read().decode(errors='replace')
+            raise SystemExit('iOS stream failed (HTTP %d): %s'%(response.status,message))
+        if 'multipart/x-mixed-replace' not in response.getheader('Content-Type',''):
+            raise SystemExit('Phone returned an unexpected iOS stream content type')
+        while True:
+            block=response.read1(65536)
+            if not block: break
+            sys.stdout.buffer.write(block)
+            sys.stdout.buffer.flush()
     finally:
         conn.close()
     sys.exit(0)
@@ -173,7 +275,7 @@ def network_upload(job,temp,route=None):
     route=route or ('/demo-upload/' if args.demo else '/upload/')
     conn.putrequest('PUT',route+job)
     conn.putheader('Authorization','Bearer '+args.token)
-    conn.putheader('Content-Type','application/zip')
+    conn.putheader('Content-Type','application/octet-stream')
     conn.putheader('Content-Length',str(size))
     conn.endheaders()
     while True:
@@ -340,22 +442,134 @@ def receive(output):
         output.write(tail[:match.start()])
         return int(match.group(1))
 
-if args.action=='xcode-fetch':
+def install_ipa():
+    if args.demo:
+        parser.error('IPA installation requires the real iOS guest')
+    if not args.item:
+        parser.error('ios-install requires a local .ipa path')
+    path=Path(args.item).resolve(strict=True)
+    if not path.is_file() or path.suffix.lower()!='.ipa' or not 0<path.stat().st_size<=2*1024**3:
+        parser.error('Expected a non-empty .ipa file no larger than 2 GiB')
+    transfer=uuid.uuid4().hex
+    with path.open('rb') as ipa:
+        if args.server:
+            network_upload(transfer,ipa,'/ios-ipa/')
+        else:
+            sp.run(transport+['write','--uri',authority+'ios-ipa/'+transfer,'--user','0'],stdin=ipa,check=True)
+    request.update(action='ios-install',id=transfer)
+    result=io.BytesIO()
+    code=receive(result)
+    sys.stdout.buffer.write(result.getvalue())
+    if code: raise SystemExit(code)
+    print('The IPA was handed to the iDroid installer. Complete any install prompt shown in MacDroid.')
+
+def android_shell(command, as_root=False):
+    if not command or len(command.encode('utf-8'))>128*1024:
+        parser.error('Android shell command must be 1–131072 UTF-8 bytes')
+    encoded=base64.b64encode(command.encode('utf-8')).decode('ascii')
+    script="printf '%s' "+encoded+' | base64 -d | sh'
+    remote='su -c '+shlex.quote(script) if as_root else script
+    try:
+        return sp.run(adb+['shell','-T',remote],timeout=args.timeout,check=False).returncode
+    except sp.TimeoutExpired:
+        parser.exit(124,'Android shell command timed out.\n')
+
+def android_apps(include_system=False):
+    script='pm list packages'+('' if include_system else ' -3')
+    return android_shell(script)
+
+if args.action=='runner-targets':
+    print('android: ADB shell runner (Android/Linux userspace; root only if su is available)')
+    print('macos: MacDroid guest runner (guest shell/MCP)')
+    print('ios: MacDroid iOS guest runner (guest root shell)')
+    print('linux: no separate Linux guest is provisioned; use Android target for Android userspace')
+    sys.exit(0)
+elif args.action in ('android-status','android-exec','android-apps','android-launch','android-install','android-uninstall','android-screenshot','android-run'):
+    if args.demo: parser.error('Android host control is unavailable in simulation')
+    if args.server: parser.error('Android host control uses ADB. For remote use wireless ADB over a trusted LAN or private VPN.')
+    if args.action=='android-status':
+        sys.exit(android_shell("printf 'model='; getprop ro.product.model; printf 'device='; getprop ro.product.device; printf 'android='; getprop ro.build.version.release; printf 'api='; getprop ro.build.version.sdk; printf 'abi='; getprop ro.product.cpu.abi; printf 'kernel='; uname -srmo; printf 'identity='; id; printf 'storage='; df -h /data"))
+    if args.action=='android-exec':
+        if not args.item: parser.error('android-exec requires a shell command')
+        sys.exit(android_shell(args.item,args.as_root))
+    if args.action=='android-apps': sys.exit(android_apps(args.all))
+    if args.action=='android-launch':
+        if not args.item or not re.fullmatch(r'[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+',args.item): parser.error('Pass a valid Android package name')
+        sys.exit(android_shell('monkey -p '+shlex.quote(args.item)+' 1'))
+    if args.action=='android-install':
+        if not args.item: parser.error('android-install requires a local APK path')
+        apk=Path(args.item).resolve(strict=True)
+        if not apk.is_file() or apk.suffix.lower()!='.apk': parser.error('Expected a local .apk file')
+        sys.exit(sp.call(adb+['install','-r',str(apk)]))
+    if args.action=='android-uninstall':
+        if not args.item or not re.fullmatch(r'[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+',args.item): parser.error('Pass a valid Android package name')
+        sys.exit(sp.call(adb+['uninstall',args.item]))
+    if args.action=='android-screenshot':
+        result=sp.run(adb+['exec-out','screencap','-p'],stdout=sp.PIPE,timeout=args.timeout)
+        if result.returncode: sys.stderr.buffer.write(result.stderr or b'ADB screenshot failed\n')
+        else: sys.stdout.buffer.write(result.stdout)
+        sys.exit(result.returncode)
+    if args.action=='android-run':
+        if not args.item: parser.error('android-run requires a local Android ARM64 ELF executable')
+        binary=Path(args.item).resolve(strict=True)
+        if not binary.is_file() or not os.access(binary,os.X_OK): parser.error('Expected an executable local file')
+        try: description=sp.check_output(['file','-b',str(binary)],text=True,stderr=sp.DEVNULL)
+        except (OSError,sp.SubprocessError): parser.error('The host file utility is required to inspect the executable')
+        if not re.search(r'ELF 64-bit.*ARM aarch64',description,re.IGNORECASE):
+            parser.error('android-run accepts a 64-bit ARM Android/Linux ELF; macOS Mach-O binaries cannot run on Android')
+        remote_dir='/data/local/tmp/macdroid-run-'+uuid.uuid4().hex
+        destination=remote_dir+'/payload'
+        try:
+            if android_shell('mkdir -p '+shlex.quote(remote_dir)):
+                sys.exit(1)
+            sp.run(adb+['push',str(binary),destination],check=True,timeout=args.timeout)
+            script='mkdir -p '+shlex.quote(remote_dir)+' && chmod 700 '+shlex.quote(destination)+' && '+shlex.quote(destination)
+            if args.arg: script+=' '+' '.join(shlex.quote(value) for value in args.arg)
+            sys.exit(android_shell(script,args.as_root))
+        except sp.CalledProcessError as error:
+            sys.exit(error.returncode or 1)
+        finally:
+            android_shell('rm -rf '+shlex.quote(remote_dir))
+elif args.action=='runner-exec':
+    if not args.target: parser.error('runner-exec requires --target android, macos, or ios')
+    if not args.item: parser.error('runner-exec requires a shell command')
+    if args.target=='android':
+        if args.server: parser.error('Android target uses ADB; pair wireless ADB over the network and pass --serial')
+        sys.exit(android_shell(args.item,args.as_root))
+    if args.as_root: parser.error('--as-root applies only to Android; the iOS guest already runs root commands')
+    if args.target=='ios':
+        request.update(action='ios-exec',id=args.item,command=args.item,timeout_seconds=args.timeout)
+        result=io.BytesIO(); code=receive(result); sys.stdout.buffer.write(result.getvalue()); sys.exit(code)
+    if args.target=='macos':
+        bridge=Path(__file__).resolve().with_name('macdroid-mcp')
+        command=[sys.executable,str(bridge),'--adb',adb[0],'--mcp-target','macos','--command',args.item,'--timeout-seconds',str(args.timeout)]
+        if args.serial: command+=['--serial',args.serial]
+        environment=os.environ.copy()
+        if args.server:
+            if not args.token or not args.pin: parser.error('--server requires a pairing token and certificate pin')
+            command+=['--server',args.server]
+            environment.update(MACDROID_TOKEN=args.token,MACDROID_CERT_PIN=args.pin)
+        sys.exit(sp.call(command,env=environment))
+elif args.action=='xcode-fetch':
     if args.demo: parser.error('Xcode download is unavailable in simulation')
     request.update(action='xcode-fetch',id=uuid.uuid4().hex,url=sys.stdin.readline().strip())
     result=io.BytesIO()
     code=receive(result)
     sys.stdout.buffer.write(result.getvalue())
     raise SystemExit(code)
+elif args.action=='ios-install':
+    install_ipa()
 elif args.action=='xcode-import':
     import_xip()
 elif args.action=='upload':
     upload()
 elif args.action in ('workflow-run','workflow-log','workflow-history','workflow-cancel','workflow-delete'):
     if not re.fullmatch('[a-zA-Z0-9_-]{1,64}',request['id']): parser.error('Workflow ID required')
-elif args.action not in ('workflow-list','workflow-save','workflow-status','status','probe','sdks','server-profile','network-status','network-info','network-start','network-stop','jobs','cancel-all','clean-all',
+elif args.action not in ('screen-profile','mirrorcord-host','ios-open','ios-start','ios-stop','ios-restart','workflow-list','workflow-save','workflow-status','status','probe','sdks','server-profile','network-status','network-info','network-start','network-stop','jobs','cancel-all','clean-all',
                          'guest-status','guest-diagnostics','guest-gpu-enable','guest-network-check','guest-worker-prepare','fsevents-check','guest-start','guest-restart','guest-stop',
-                         'server-status','server-start','server-stop','xcode-tools','xcode-install','xcode-expand-local','xcode-repair-local','xcode-complete-setup','terminal','terminal-start','mcp-start','mcp-stop','mcp-status','mcp-info','mcp-log','trim-plan','trim-simulators') and not re.fullmatch('[a-f0-9]{32}',request['id']):
+                         'server-status','server-start','server-stop','xcode-tools','xcode-install','xcode-expand-local','xcode-repair-local','xcode-complete-setup','terminal','terminal-start','mcp-start','mcp-stop','mcp-status','mcp-info','mcp-log','trim-plan','trim-simulators',
+                         'ios-status','ios-exec','ios-screenshot','ios-store-screenshot','ios-render-status','ios-stream','ios-tap','ios-key','runner-targets','runner-exec',
+                         'android-status','android-exec','android-apps','android-launch','android-install','android-uninstall','android-screenshot','android-run') and not re.fullmatch('[a-f0-9]{32}',request['id']):
     parser.error('Job ID required')
 if args.action in ('build','archive','resolve') and not args.scheme:
     parser.error('--scheme required')
@@ -425,5 +639,5 @@ elif args.action=='download':
     print(dest)
 else:
     result=receive(sys.stdout.buffer)
-    print()
+    if args.action!='ios-screenshot': print()
     sys.exit(result)

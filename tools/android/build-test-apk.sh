@@ -3,19 +3,25 @@
 set -euo pipefail
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 sdk_work="${SDK_WORK:?Set SDK_WORK to the external Android/JDK build workspace}"
-upstream_archive="${UPSTREAM_ARCHIVE:?Set UPSTREAM_ARCHIVE to the pinned iDroid v0.11.0 source archive}"
-key_dir="${KEY_DIR:?Set KEY_DIR to the existing private MacDroid signing-key directory}"
-version_code="${MACDROID_TEST_VERSION_CODE:-4}"
-version_name="${MACDROID_TEST_VERSION_NAME:-1.0.0-test}"
+upstream_archive="${UPSTREAM_ARCHIVE:?Set UPSTREAM_ARCHIVE to the pinned iDroid v0.12.0 source archive}"
+compile_only="${MACDROID_COMPILE_ONLY:-0}"
+key_dir="${KEY_DIR:-}"
+version_code="${MACDROID_TEST_VERSION_CODE:-20}"
+version_name="${MACDROID_TEST_VERSION_NAME:-1.0.4-test}"
 [[ "$version_code" =~ ^[1-9][0-9]*$ ]] || { echo 'Invalid test version code' >&2; exit 2; }
 for path in "$sdk_work/android-16/aapt2" "$sdk_work/android-16/zipalign" \
             "$sdk_work/android-16/lib/d8.jar" "$sdk_work/android-16/lib/apksigner.jar" \
-            "$sdk_work/android-37.0/android.jar" "$sdk_work/base.apk" \
-            "$upstream_archive" "$key_dir/macdroid.jks" "$key_dir/pass"; do
+            "$sdk_work/android-37.0/android.jar" "$upstream_archive"; do
     [[ -e "$path" ]] || { echo "Missing required input: $path" >&2; exit 2; }
 done
-echo '27369108944b10dbbcd2ed744eb497fe0f6a691b36a92b3a4f38b01d12616e7c  '"$sdk_work/base.apk" | shasum -a 256 -c -
-echo 'efccdc108e9b0dd061537efdb6c6c86f86162bc550cc5ec841c7cb7036a3197c  '"$upstream_archive" | shasum -a 256 -c -
+if [[ "$compile_only" != 1 ]]; then
+    : "${key_dir:?Set KEY_DIR to the existing private MacDroid signing-key directory}"
+    for path in "$sdk_work/base.apk" "$key_dir/macdroid.jks" "$key_dir/pass"; do
+        [[ -f "$path" ]] || { echo "Missing required input: $path" >&2; exit 2; }
+    done
+    echo '3990d036f47aebf5391faa9812a79b5ca5a536f70c7f93c8b4c9f528ff3fada8  '"$sdk_work/base.apk" | shasum -a 256 -c -
+fi
+echo '3cb33871dbebc4d3c3b04044bb6ce48561ffe9215fb05d6a0efc286209805573  '"$upstream_archive" | shasum -a 256 -c -
 bash "$repo_root/tools/android/build-local-mcp.sh"
 bash "$repo_root/tools/android/build-guest-worker.sh"
 export JAVA_HOME
@@ -34,7 +40,7 @@ mkdir classes hidden dex gen
 javac --release 8 -cp "$sdk_work/android-37.0/android.jar" -d hidden $(find app/hidden-api -name '*.java')
 javac --release 8 -cp "$sdk_work/android-37.0/android.jar:hidden:app/libs/runtime/*" \
     -d classes $(find app/src gen -name '*.java')
-if [[ "${MACDROID_COMPILE_ONLY:-0}" == 1 ]]; then
+if [[ "$compile_only" == 1 ]]; then
     echo 'Android sources compiled. Packaging skipped.'
     exit 0
 fi
@@ -50,10 +56,10 @@ zip -qj app.apk dex/classes.dex
 "$sdk_work/android-16/zipalign" -f 4 app.apk aligned.apk
 java -jar "$sdk_work/android-16/lib/apksigner.jar" sign \
     --ks "$key_dir/macdroid.jks" --ks-pass "file:$key_dir/pass" \
-    --out MacDroid-1.0.0-test.apk aligned.apk
-java -jar "$sdk_work/android-16/lib/apksigner.jar" verify --verbose MacDroid-1.0.0-test.apk
-"$sdk_work/android-16/aapt2" dump badging MacDroid-1.0.0-test.apk | sed -n '1p'
+    --out "MacDroid-${version_name}.apk" aligned.apk
+java -jar "$sdk_work/android-16/lib/apksigner.jar" verify --verbose "MacDroid-${version_name}.apk"
+"$sdk_work/android-16/aapt2" dump badging "MacDroid-${version_name}.apk" | sed -n '1p'
 mkdir -p "$repo_root/outputs"
-cp MacDroid-1.0.0-test.apk "$repo_root/outputs/"
-echo "Private S21 test APK: $repo_root/outputs/MacDroid-1.0.0-test.apk"
+cp "MacDroid-${version_name}.apk" "$repo_root/outputs/"
+echo "Private Poco test APK: $repo_root/outputs/MacDroid-${version_name}.apk"
 echo 'No AAB or release artifact was created.'

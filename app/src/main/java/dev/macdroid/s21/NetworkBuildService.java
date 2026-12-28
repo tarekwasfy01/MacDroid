@@ -103,15 +103,33 @@ public final class NetworkBuildService extends Service {
                 int colon=line.indexOf(':'); if (colon>0) headers.put(line.substring(0,colon).trim().toLowerCase(Locale.ROOT),line.substring(colon+1).trim()); }
             if (!MessageDigest.isEqual(String.valueOf(headers.get("authorization")).getBytes(StandardCharsets.UTF_8),("Bearer "+token).getBytes(StandardCharsets.UTF_8))) { response(out,401,"Unauthorized"); return; }
             long length=Long.parseLong(headers.getOrDefault("content-length","0"));
-            if ("POST".equals(parts[0]) && "/mcp".equals(parts[1])) {
+            if ("GET".equals(parts[0]) && "/ios-stream".equals(parts[1])) {
+                if (!Device.PHONE.installed(this)) { response(out,409,"iOS guest firmware is not installed"); return; }
+                IosGuestControl.stream(out); return;
+            }
+            if ("POST".equals(parts[0]) && ("/mcp".equals(parts[1]) || "/mac-mcp".equals(parts[1]) || "/ios-mcp".equals(parts[1]))) {
                 if (headers.containsKey("origin")) { response(out,403,"Browser origins are disabled"); return; }
                 if (length<1 || length>8*1024*1024) { response(out,400,"Invalid MCP request size"); return; }
-                if (!LocalMcpService.isRunning()) { response(out,503,"Approve privileged MCP setup in the macOS guest"); return; }
-                LocalMcpService.relay(readExactly(in,(int)length),out);
+                boolean iosTarget="/ios-mcp".equals(parts[1]) || ("/mcp".equals(parts[1]) && Device.current(this).ios());
+                if (iosTarget) {
+                    if (!Device.PHONE.installed(this)) { response(out,409,"iOS guest firmware is not installed"); return; }
+                    ByteArrayOutputStream body=new ByteArrayOutputStream();
+                    IosGuestControl.mcp(this,readExactly(in,(int)length),body);
+                    byte[] json=body.toByteArray();
+                    out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "+json.length+
+                            "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                    out.write(json); out.flush(); return;
+                }
+                if (!Device.MAC.installed(this)) { response(out,409,"macOS guest firmware is not installed"); return; }
+                if (!LocalMcpService.isRunning(this)) { response(out,503,"Approve privileged MCP setup in the macOS guest"); return; }
+                LocalMcpService.relay(this,readExactly(in,(int)length),out);
                 return;
             }
             if ("PUT".equals(parts[0]) && parts[1].startsWith("/xcode-xip/")) {
                 BuildProvider.uploadXip(parts[1].substring(11),in,length); response(out,201,"Uploaded"); return;
+            }
+            if ("PUT".equals(parts[0]) && parts[1].startsWith("/ios-ipa/")) {
+                BuildProvider.uploadIosIpa(this,parts[1].substring(9),in,length); response(out,201,"Uploaded"); return;
             }
             if ("PUT".equals(parts[0])&&(parts[1].startsWith("/upload/")||parts[1].startsWith("/demo-upload/"))) {
                 boolean demo=parts[1].startsWith("/demo-upload/");
@@ -119,8 +137,8 @@ public final class NetworkBuildService extends Service {
             }
             if (!"POST".equals(parts[0])||!"/rpc".equals(parts[1])||length<1||length>65536) { response(out,404,"Not found"); return; }
             byte[] body=readExactly(in,(int)length); JSONObject req=new JSONObject(new String(body,StandardCharsets.UTF_8));
-            if (req.optString("action").startsWith("mcp-")) {
-                response(out,403,"Local MCP control requires the app or authorized ADB"); return;
+            if (req.optString("action").startsWith("mcp-") || "ios-open".equals(req.optString("action"))) {
+                response(out,403,"This operation requires the app or authorized ADB"); return;
             }
             out.write("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
             ChunkOutput chunks=new ChunkOutput(out); int rc;

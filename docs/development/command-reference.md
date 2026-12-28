@@ -19,7 +19,8 @@ tools/cli/macdroid -s DEVICE_SERIAL screen --open-app
 `adb pair` and `adb connect` are standard Android Platform Tools commands.
 Wireless pairing codes are one-time secrets; do not save them in project
 files. `screen` needs `scrcpy` and uses a physical keyboard without opening a
-second Android on-screen keyboard.
+second Android on-screen keyboard. Its default profile is selected in the
+MacDroid app under **Display streaming**.
 
 For network control, start **Network access** in the app or run
 `macdroid -s DEVICE_SERIAL network-start`, then copy the displayed HTTPS URL,
@@ -43,7 +44,7 @@ actions use the selected transport where supported by the server API.
 | --- | --- | --- |
 | `devices` | none | List ADB devices; ADB only |
 | `open` | none | Open MacDroid on Android; ADB only |
-| `screen` | `[--open-app] [--viewer PATH]` | Open the scrcpy guest-control window; ADB only |
+| `screen` | `[--open-app] [--viewer PATH] [--screen-profile app\|fast\|sharp\|hevc] [--max-size N] [--max-fps N] [--video-bit-rate RATE] [--video-codec h264\|h265]` | Open a low-buffer scrcpy guest-control window; ADB only |
 | `status` | none | App mode, macOS/Xcode availability, storage and job state |
 | `server-status` | none | XcodeServer mode, listener, guest and active build state |
 | `server-profile` | none | Guest resources and XcodeServer profile |
@@ -77,10 +78,26 @@ actions use the selected transport where supported by the server API.
 | `terminal-read` | `SESSION [--offset N]` | Read PTY output from an offset |
 | `terminal-write` | `SESSION [--text TEXT]` | Send PTY input; stdin is used when `--text` is omitted |
 | `terminal-stop` | `SESSION` | Stop a PTY session |
-| `mcp-start` / `mcp-stop` / `mcp-status` | none | Control Local MCP through ADB |
+| `mcp-start` / `mcp-stop` / `mcp-status` | `[macos]` | Control Local MCP through ADB. Use `macos` to address the desktop MCP explicitly. |
 | `mcp-info` | none | Print the local MCP endpoint and bearer token; keep private |
 | `mcp-log` | none | Read the Local MCP sidecar log tail |
 | `mcp-rpc` | JSON-RPC request on stdin | Send one MCP request over paired HTTPS |
+| `runner-targets` | none | List Android, macOS, and iOS runner boundaries |
+| `runner-exec` | `--target android\|macos\|ios COMMAND [--as-root]` | Execute a command on the selected ARM64 target |
+| `android-status` | none | Read Android host model, ABI, kernel, ADB identity, and free space |
+| `android-exec` | `COMMAND [--as-root]` | Run a one-shot Android shell command through ADB |
+| `android-apps` | `[--all]` | List third-party packages or all installed packages |
+| `android-launch` | `PACKAGE` | Launch an installed Android app |
+| `android-install` | `APK_PATH` | Install or update a local APK through ADB |
+| `android-uninstall` | `PACKAGE` | Remove an Android package and its data through ADB |
+| `android-run` | `ELF_PATH [--arg VALUE ...]` | Push and run a local ARM64 Android/Linux ELF, then remove the temporary copy |
+| `android-screenshot` | none | Write the current Android screen as PNG bytes to stdout |
+| `ios-status` | none | Read selected iOS guest and panel status |
+| `ios-install` | `PATH_TO_IPA` | Transfer a local IPA (maximum 2 GiB) to the bundled iDroid installer; reports handoff only |
+| `ios-exec` | `SHELL_COMMAND` | Run a one-shot command as root in the selected iOS guest |
+| `ios-screenshot` | none | Write one iOS guest panel frame as JPEG bytes to stdout |
+| `ios-tap` | `--x 0..1 --y 0..1` | Send a panel touch to normalized guest coordinates |
+| `ios-key` | `--page 7\|12 --usage CODE [--shift] [--control] [--alt] [--command]` | Send one keyboard or consumer HID press to the guest panel |
 | `xcode-tools` | none | Check/stage the Xcodes helper |
 | `xcode-install` | none | Start the Xcode installer and interactive login flow |
 | `xcode-import` | `PATH_TO_XIP` | Transfer an official local XIP to the guest and install it |
@@ -143,6 +160,16 @@ agent_task_submit agent_task_claim agent_task_heartbeat agent_worker_start
 agent_workers_status agent_workers_launch agent_workers_collect
 api_agents_run_job api_agents_parallel coding_job_create coding_parallel_start
 ```
+
+The MacDroid stdio bridge also advertises `runner_targets`, `runner_execute`,
+`android_status`, `android_list_apps`, `android_launch_app`,
+`android_install_apk`, `android_uninstall_package`, `android_run_binary`, and
+`android_screenshot`.
+Android host tools use the selected ADB serial, including a wireless ADB
+endpoint. `runner_execute` dispatches to Android shell, the macOS guest shell,
+or the iOS guest root shell. Its Android `as_root` option only works when the
+device already provides `su`; ordinary ADB shell runs as Android's `shell`
+user. A separate Linux guest is not provisioned.
 
 The upstream tool schemas are authoritative for each argument and permission
 mode; request `tools/list` from the running device rather than copying an old
