@@ -127,3 +127,19 @@ Use the command catalog to disambiguate all flags and endpoints.
 - [Complete CLI reference](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/command-reference.md)
 - [End-to-end operator workflows](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/operator-workflows.md)
 - [Companion commands](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/companion-tools.md)
+
+## Local toolkit and searchable knowledge
+
+When this plugin's local MCP connection is available, prefer its structured
+tools for connection checks, builds, status, downloads, screenshots,
+diagnostics and documentation search. Read the
+[tool guide](references/tools.md) for precise ordering and failure handling.
+If the host cannot launch local stdio processes, use a separately connected
+MCP or an authorized local shell. Do not claim that installing the skill
+grants access to a device.
+
+The standalone package includes the Mac-side CLI and helper sources.
+Optional platform tools are unpacked by the launcher into a user cache.
+Check the [compatibility record](../../knowledge/compatibility.json) and live
+device state. Read the [build](../../knowledge/recipes/builds.md) and
+[screen](../../knowledge/recipes/screens.md) recipes for examples.

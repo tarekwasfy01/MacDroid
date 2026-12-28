@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "android-workflow",
+  "description": "Structural guide. The CLI or Android validator additionally checks paths, signing and cross-field constraints.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "scheme": {
+      "type": "string"
+    },
+    "sdk": {
+      "enum": [
+        "iphoneos",
+        "macosx"
+      ]
+    },
+    "configuration": {
+      "type": "string"
+    },
+    "action": {
+      "enum": [
+        "build",
+        "archive"
+      ]
+    },
+    "deployment": {
+      "type": "string"
+    },
+    "allowSigning": {
+      "type": "boolean"
+    },
+    "id": {
+      "type": "string"
+    },
+    "project": {
+      "type": "string"
+    },
+    "mount": {
+      "type": "string"
+    },
+    "shareURL": {
+      "type": "string"
+    },
+    "resultRoot": {
+      "type": "string"
+    },
+    "derivedData": {
+      "type": "string"
+    },
+    "exportOptions": {
+      "type": "string"
+    },
+    "githubRepo": {
+      "type": "string"
+    },
+    "branch": {
+      "type": "string"
+    },
+    "watchGitHub": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "version",
+    "id",
+    "project",
+    "scheme"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,10 @@
+{
+  "policy": "Forum posts are secondary evidence. Record exact URLs, dates, tested versions and outcomes before treating a workaround as verified.",
+  "sources": [
+    {"community":"Hackintosh Forum","topic":"MacDroid: Remote Xcode 27 Builds from an Android-Hosted macOS VM","url":null,"status":"User supplied post text; URL not supplied"},
+    {"community":"Reddit","topic":"r/Xcode workarounds for Xcode 27 on Intel","url":null,"status":"Discussion context only"},
+    {"community":"MacRumors","topic":"MacDroid and Intel Hao","url":null,"status":"No verified thread URL supplied"},
+    {"community":"Apple Developer Forums","topic":"Xcode 27 workarounds","url":null,"status":"No verified thread URL supplied"},
+    {"community":"DEV Community","topic":"MacDroid remote builds","url":null,"status":"No verified article URL supplied"}
+  ]
+}

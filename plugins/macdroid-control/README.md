@@ -1,63 +1,109 @@
-# MacDroid Control skill plugin
+# MacDroid Control
 
-Copyright (c) 2026 Tarek Wasfy. Licensed under GPL-3.0-or-later.
+Copyright (c) 2026 Tarek Wasfy. GPL-3.0-or-later.
 
-MacDroid Control is a private ChatGPT skill plugin for operating an already
-available MacDroid installation. It includes a coordinator skill plus focused
-guides for communication paths, build handoffs, ARM64 targets, and the macOS
-guest worker. It teaches route selection from live state and evidence-based
-reporting; the skill itself does not connect to a phone or host a service.
+MacDroid Control 1.2.0 is a local plugin source package for operating an
+already installed MacDroid. It provides skills, a portable stdio MCP facade,
+CLI access, workflow schemas, recipes, and a searchable technical index.
+The source directory works inside this repository. A standalone package is
+assembled by the preparation script.
 
-## Skills
+## Requirements
 
-- `macdroid-control`: choose the available route, target, workflow, and evidence
-  checks; links the specialist skills below.
-- `macdroid-communications`: USB or wireless ADB, local MCP, CLI, paired HTTPS,
-  VPN reachability, and remote display/control boundaries.
-- `macdroid-build-workflows`: upload queue, mounted SMB, saved Android flows,
-  GitHub polling, artifacts, signing, and alternate workers.
-- `macdroid-arm64-runner`: what can run on Android, macOS, or iOS; target
-  selection and limits of ARM64 execution.
-- `macdroid-worker-bridge`: how the guest worker is staged and handed off to
-  the booted desktop session, including startup, status, and troubleshooting.
+- Python 3.10 or later on the computer running the plugin.
+- Authorized ADB on PATH, or bundled scrcpy platform tools in a prepared package.
+  USB and paired wireless ADB use the same commands.
+- For network access, a reachable paired HTTPS origin on a private LAN or VPN.
+  Set MACDROID_SERVER, MACDROID_TOKEN and MACDROID_CERT_PIN in the local
+  process environment. Never put secrets into plugin files or chat.
+- The Android app, guest OS images, Xcode, signing identities and credentials
+  are installed separately. The plugin cannot grant a cloud client access to a
+  private network or execute local processes on a host that lacks stdio support.
 
-## Canonical documentation
+## Local commands
 
-- [Command reference](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/command-reference.md)
-- [Build workflows and SMB](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/workflows.md)
-- [Android saved workflows](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/android-workflows.md)
-- [Network access](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/architecture/network-access.md)
-- [Guest build worker](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/guest-build-worker.md)
-- [Native build worker](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/native-build-worker.md)
-- [ARM64 runners](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/arm64-runners.md)
-- [Remote display architecture](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/architecture/arm64-remote-display.md)
-- [Local MCP](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/local-mcp.md)
+From the repository root:
 
-## Safety and verification
+```sh
+python3 plugins/macdroid-control/runtime/launch.py cli devices
+python3 plugins/macdroid-control/runtime/launch.py cli -s DEVICE status
+python3 plugins/macdroid-control/runtime/launch.py mcp
+```
 
-The plugin never contains ADB serials, wireless pairing codes, server URLs,
-bearer tokens, TLS pins, Apple credentials, certificates, or signing keys.
-Only use connection details supplied by the live local environment. ADB shell
-is Android's shell user; root is available only if the device already exposes
-`su`. An HTTPS MacDroid endpoint does not become an Android `adbd` endpoint.
-Do not expose ADB, SMB, or the MacDroid server to the public internet.
+The last command speaks newline-delimited MCP JSON-RPC on stdin/stdout.
+The plugin's mcp.json config launches it on supported local hosts. On Windows,
+use the installed Python launcher or change the command to the absolute path
+of Python if python3 is unavailable. A web-only ChatGPT session cannot launch
+a local stdio process merely by importing a skill ZIP.
 
-Treat source documentation, an installed APK, and live device behavior as
-separate evidence. A skill or source change does not prove that a packaged app
-contains it. Confirm the current device, worker state, Xcode version, logs, and
-artifact files. Call a build successful only when the live job or log reports
-success; describe simulated runs, archives, signed exports, uploads, and review
-as separate outcomes.
+## Structured tools
 
-## Package
+| Tool | Behavior |
+| --- | --- |
+| check_connection | Independently reads host, guest, server and MCP status. |
+| submit_build | Uploads a selected project and starts a background local build or archive job. Requires a scheme; returns a local job ID and remote ID. |
+| get_build_status | Reads the local job record and log tail. A finished exit code of zero means the CLI completed successfully. |
+| download_build | Downloads the remote job into a chosen directory, checks gzip, lists members and computes SHA-256. |
+| capture_guest_screen | Returns iOS or Android pixels, or a visible macOS window by numeric ID. macOS requires guest Screen Recording permission. |
+| diagnose_guest | Reads guest diagnostics and MCP status without restarting the guest. |
+| find_documentation | Searches indexed source, docs, recipes and the forum registry. |
 
-The source folder is [`plugins/macdroid-control`](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/tree/main/plugins/macdroid-control).
-The versioned ZIP in this folder is the import bundle for workflows that accept
-Agent Plugins packages. The plugin remains private; publishing its source in
-GitHub does not make the private plugin installable by other ChatGPT accounts.
+Use the existing CLI for additional actions. Run `launch.py cli --help` for
+the full list. Use `python3 plugins/macdroid-control/runtime/launch.py guest-mcp --mcp-target macos`
+for the lower-level server. The repository's `tools/cli/macdroid-mcp` exposes the lower-level
+guest MCP tools; it can also be started directly with `--serial`,
+`--server`, `--mcp-target macos` or `--mcp-target ios`. The latter choices
+select different guest contexts. The lower-level MCP may execute arbitrary
+commands, so only use it with the owner's authorization.
 
-## Skill source updates
+## Connection and job configuration
 
-The repository Skill sources include the expanded command, MCP and workflow
-references. The existing downloadable ZIP contains the previous packaged
-version. Use the [current source skills](skills/) to review the updates.
+Set MACDROID_SERIAL to select a specific ADB device. For HTTPS set
+MACDROID_SERVER to the paired HTTPS origin and supply the token and certificate
+pin through a trusted environment. ADB-only Android operations still require
+ADB. MACDROID_JOB_DIR can override the local job record directory. Records
+default to ~/.macdroid/jobs and may contain paths and build logs. Do not share
+them without reviewing their contents.
+
+submit_build first uploads source, then starts the build process. Poll its
+local ID using get_build_status. An interrupted local process can leave a
+remote job running. Check `cli jobs` and `cli log REMOTE_ID` before retrying.
+A build or archive is not proof of distribution signing or App Store approval.
+Downloads use exclusive file creation; choose a fresh directory for retries.
+
+## Tools and redistribution
+
+The source repository excludes downloaded binaries. To prepare a standalone
+bundle with the pinned official scrcpy 5.2 archives, use:
+
+```sh
+sh plugins/macdroid-control/tooling/fetch-tools.sh /tmp/macdroid-scrcpy
+python3 plugins/macdroid-control/tooling/prepare.py --tools /tmp/macdroid-scrcpy --output /tmp/macdroid-control-1.2.0.zip
+```
+
+Without `--tools`, the ZIP contains source and uses installed ADB/scrcpy.
+The preparation script also includes the pinned Mirrorcord client source and
+its MIT license. Building it requires macOS and Xcode.
+The preparation script checks pinned SHA-256 values. On first launch the
+selected platform archive is checked and safely unpacked into a per-user
+cache. Override MACDROID_TOOL_CACHE to change its location. Official bundles
+cover macOS ARM64/x86_64, Linux x86_64 and Windows x86/x64/ARM64. Other
+platforms require an installed tool. Upstream scrcpy archives include ADB;
+review the applicable Google SDK terms and third-party notices before
+redistributing them. See knowledge/licenses and the upstream release and
+source links in tool-bundles/SOURCE.md. No EFI driver is provided.
+
+## Knowledge and verification
+
+Read [build recipes](knowledge/recipes/builds.md),
+[screen recipes](knowledge/recipes/screens.md), the
+[workflow schemas](knowledge/schemas/), and
+[compatibility notes](knowledge/compatibility.json).
+Forum entries without verified URLs are marked as such. Refresh the index
+after source changes with `python3 plugins/macdroid-control/tooling/prepare.py
+--index-only --output /tmp/unused` from the repository root. Index links
+point to main and may move as the repository changes.
+
+Run `python3 -m unittest discover -s plugins/macdroid-control/tests -v`.
+These tests verify local protocol and simulated CLI behavior. A real device
+and a real Xcode build are required for end-to-end verification.

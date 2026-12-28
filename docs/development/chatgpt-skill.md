@@ -1,37 +1,51 @@
-# ChatGPT MacDroid Control Skills
+# MacDroid Control plugin
 
-MacDroid includes a private ChatGPT plugin with a coordinator skill and
-specialist skills for communications, build workflows, ARM64 runners, and the
-macOS guest worker handoff. Download [MacDroid Control 1.1.0](../../plugins/macdroid-control/macdroid-control-1.1.0.zip)
-or browse the [plugin source](../../plugins/macdroid-control/).
+Copyright (c) 2026 Tarek Wasfy. GPL-3.0-or-later.
 
-The communication skill explains USB and wireless ADB, the local stdio MCP
-bridge, CLI dispatch, the paired HTTPS API, VPN reachability, and remote display
-boundaries. The workflow skill covers upload queue and mounted SMB transfer,
-saved Android workflows and GitHub polling, artifacts, signing, and alternate
-workers. The runner skill distinguishes Android ELF, macOS guest Xcode, and the
-separate iOS guest; it does not claim global process redirection. The worker
-skill explains staging, booted desktop-session handoff, dynamic endpoint/token
-files, status checks, and troubleshooting.
+The [MacDroid Control 1.2.0 source](../../plugins/macdroid-control/) includes
+five skills, a local stdio MCP server, a portable launcher, workflow schemas,
+a searchable index and troubleshooting recipes. See the
+[plugin README](../../plugins/macdroid-control/README.md) for installation,
+connection configuration, packaging and platform limitations.
 
-The Skill does not host a server or create device access. To run commands,
-ChatGPT needs a local shell with the MacDroid CLI and ADB, an installed MCP
-connection using `tools/cli/macdroid-mcp`, or a paired HTTPS endpoint reachable
-from that ChatGPT client. A private LAN address cannot be reached from cloud
-ChatGPT unless the client has a route to it, such as an owner-managed VPN.
-Pairing tokens and certificate pins stay in the secure client environment and
-are never part of the plugin package.
+## Run locally
 
-The plugin guides project upload, mounted-share builds, scheme discovery,
-dependency resolution, build/archive requests, logs, cancellation, and artifact
-retrieval. It asks ChatGPT to query live MCP schemas and distinguish unsigned
-build/archive results from signed exports and App Store acceptance. For exact
-commands and examples, see the [CLI/MCP reference](command-reference.md),
-[build workflows](workflows.md), [Android workflows](android-workflows.md),
-[network access](../architecture/network-access.md), [guest worker](guest-build-worker.md),
-[ARM64 runner targets](arm64-runners.md), and [remote display](../architecture/arm64-remote-display.md).
+```sh
+python3 plugins/macdroid-control/runtime/launch.py cli devices
+python3 plugins/macdroid-control/runtime/launch.py mcp
+python3 plugins/macdroid-control/runtime/launch.py guest-mcp --mcp-target macos
+python3 -m unittest discover -s plugins/macdroid-control/tests -v
+```
 
-The plugin is still private. The public GitHub source folder and ZIP make its
-source reviewable but do not grant installation access to other ChatGPT
-accounts. The package contains no device serial, pairing code, server URL,
-bearer token, TLS pin, Apple credential, certificate, or private key.
+The structured MCP tools cover connection checks, build submission, status,
+artifact downloads, guest screenshots, diagnostics and documentation search.
+The lower-level guest MCP offers additional live tools. A host needs local
+stdio support and authorized device access. A plugin installation alone
+cannot connect a cloud session to a private LAN.
+
+## Package
+
+The repository contains source. The preparation script creates a standalone
+ZIP with the Mac-side CLI and helper source, Mirrorcord source, fixtures,
+documentation and licenses. Optional official scrcpy archives are verified
+against pinned hashes and unpacked into a per-user cache at launch. Review
+upstream Android SDK terms before redistributing bundled ADB.
+
+``sh
+sh plugins/macdroid-control/tooling/fetch-tools.sh /tmp/macdroid-scrcpy
+python3 plugins/macdroid-control/tooling/prepare.py --tools /tmp/macdroid-scrcpy --output /tmp/macdroid-control-1.2.0.zip
+```
+
+The checked-in 1.1.0 ZIP is a legacy skills-only package. The 1.2.0 source
+is authoritative for the new tools. Do not treat the old ZIP as the new
+package. The Android app, VM images, Xcode and signing credentials are
+installed separately.
+
+## Verification
+
+The local tests exercise MCP discovery, search, archive path validation and
+a simulated build/download chain. Real device connectivity, Xcode builds,
+signing and guest screen permissions require separate live verification.
+See [build workflows](workflows.md), [local MCP](local-mcp.md),
+[network access](../architecture/network-access.md) and
+[remote display](../architecture/arm64-remote-display.md).

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "mac-workflow",
+  "description": "Structural guide. The CLI or Android validator additionally checks paths, signing and cross-field constraints.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "scheme": {
+      "type": "string"
+    },
+    "sdk": {
+      "enum": [
+        "iphoneos",
+        "macosx"
+      ]
+    },
+    "configuration": {
+      "type": "string"
+    },
+    "action": {
+      "enum": [
+        "build",
+        "archive"
+      ]
+    },
+    "deployment": {
+      "type": "string"
+    },
+    "allowSigning": {
+      "type": "boolean"
+    },
+    "name": {
+      "type": "string"
+    },
+    "source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "upload"
+            },
+            "root": {
+              "type": "string"
+            },
+            "project": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "root",
+            "project"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "mounted-smb"
+            },
+            "guestProject": {
+              "type": "string"
+            },
+            "shareMount": {
+              "type": "string"
+            },
+            "shareURL": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "guestProject",
+            "shareMount"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "derivedDataPath": {
+      "type": "string"
+    },
+    "resultRoot": {
+      "type": "string"
+    },
+    "artifactDirectory": {
+      "type": "string"
+    },
+    "export": {
+      "type": "boolean"
+    },
+    "exportOptions": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "source",
+    "scheme"
+  ],
+  "additionalProperties": false
+}

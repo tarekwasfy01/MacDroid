@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "macdroid-control",
-  "version": "1.1.0",
-  "description": "Operate MacDroid across ADB, local MCP, CLI, paired HTTPS, build workflows, ARM64 targets, and the booted macOS worker session.",
+  "version": "1.2.0",
+  "description": "Local MacDroid CLI and MCP tools, build workflows, screen capture, and searchable technical references.",
   "author": {
     "name": "Tarek Wasfy"
   },
@@ -10,10 +10,13 @@
     "com.openai": {
       "interface": {
         "displayName": "MacDroid Control",
-        "shortDescription": "MacDroid ARM64 workflows",
-        "longDescription": "A practical skill set for operating an existing MacDroid host. Select live ADB, local MCP, CLI, or paired HTTPS routes; choose upload, SMB, or repository workflows; dispatch to macOS, iOS, or Android ARM64 targets; manage the booted-desktop build worker; and verify returned logs and artifacts. It does not create connectivity or include device credentials.",
+        "shortDescription": "MacDroid build toolkit",
+        "longDescription": "Control MacDroid through local CLI and MCP tools, with build workflows and searchable technical references.",
         "developerName": "Tarek Wasfy",
         "category": "Developer Tools",
+        "capabilities": [
+          "Interactive"
+        ],
         "defaultPrompt": "Build this project on my MacDroid Xcode server and return the results."
       }
     }
