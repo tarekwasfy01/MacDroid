@@ -1,6 +1,6 @@
 ---
 name: macdroid-control
-description: "Operate an existing MacDroid XcodeServer from ChatGPT: select ADB, MCP, CLI, or paired HTTPS access; run and monitor Xcode jobs; retrieve build results. Use only when MacDroid connectivity is configured."
+description: "Use when the user asks ChatGPT to operate MacDroid across Android, macOS, or iOS guests; choose ADB, MCP, CLI, HTTPS, or a build workflow; or inspect worker and build results."
 ---
 
 <!-- Copyright (c) 2026 Tarek Wasfy -->
@@ -8,109 +8,111 @@ description: "Operate an existing MacDroid XcodeServer from ChatGPT: select ADB,
 
 # MacDroid Control
 
-Use this Skill when the user asks to inspect or operate their MacDroid Xcode
-Server, transfer an Xcode project, build or archive it, inspect logs, or return
-artifacts. Start with the narrowest operation that completes the request.
+This is the entry skill for MacDroid operations. It describes how to pick a
+working communication path, dispatch ARM64 work, use build workflows, and
+report what the result proves. It does not create connectivity or imply that a
+feature exists in the installed APK merely because it appears in the source.
 
-## Pick a working connection
+## First identify the available connection
 
-First discover which MacDroid integration is actually available in this
-ChatGPT session. Do not invent a MacDroid MCP tool, server address, device
-serial, or credential.
+Do not invent an MCP tool, device serial, server URL, pairing token, certificate
+pin, repository path, or Xcode installation state. Check the current ChatGPT
+tools and local workspace first.
 
-1. If a connected MacDroid MCP server is available, initialize it and request
-   `tools/list`. Use the live schemas; do not assume stale tool names or
-   arguments.
-2. Otherwise, if a local shell and the MacDroid repository/CLI are available,
-   use `tools/cli/macdroid`. Use `macdroid devices` to discover ADB devices and
-   pass `-s SERIAL` when more than one device is connected. ADB can inspect and
-   start services on a device reachable from that host.
-3. If ADB is unavailable but the user has configured the paired HTTPS service,
-   use `--server "$MACDROID_SERVER"` with `MACDROID_TOKEN` and
-   `MACDROID_CERT_PIN` supplied by the secure client environment. Never print
-   those values. HTTPS can reach the phone from a remote network only when the
-   client can route to it, such as through the owner's VPN.
-4. If none is available, report exactly what connection is missing and give
-   the user the corresponding setup step. Do not claim to control the device.
+1. If a MacDroid MCP server is connected, send `initialize` and `tools/list`.
+   Use the live tool names and schemas. MCP tools can be unavailable while a
+   phone is disconnected or its service is stopped.
+2. If a local shell and the MacDroid repository are available, use its
+   `tools/cli/macdroid` and `tools/cli/macdroid-mcp`. Read the repository's
+   current [command reference](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/command-reference.md)
+   when syntax is unclear.
+3. If ADB is available, run `tools/cli/macdroid devices`. Use `-s SERIAL`
+   whenever more than one device appears. USB ADB and paired wireless ADB use
+   the same CLI. Wireless ADB uses a temporary pairing code and a separate
+   debug port; never save the pairing code in project files or chat.
+4. If direct ADB is unavailable and the user configured MacDroid Network
+   access, use the paired HTTPS route with `--server "$MACDROID_SERVER"`.
+   The token and certificate pin must come from the trusted client environment.
+   Never print them. The phone must be reachable over the LAN or the owner's
+   VPN.
+5. If no path is available, state which connection is missing and give the
+   matching setup action. Do not claim to control the device.
 
-Prefer the build API over MCP shell for normal Xcode jobs. Use MCP for live
-guest commands, mounted-share workflows, diagnostics, or operations the build
-API does not expose. ADB is needed to start a stopped network listener; a
-running paired HTTPS server can handle subsequent supported requests.
+Use the [communications skill](../macdroid-communications/SKILL.md) for exact
+ADB, local MCP, HTTPS, VPN, and terminal setup. Use the other focused skills
+for target dispatch, build workflows, and worker lifecycle.
 
-## Inspect and prepare
+## Know which machine and privilege a command reaches
 
-- Check the app/device and server state before starting another VM or server.
-  Useful commands include `status`, `server-status`, `network-status`,
-  `mcp-status`, `jobs`, `sdks`, and `schemes JOB`.
-- For an ADB connection, the CLI form is
-  `tools/cli/macdroid -s SERIAL COMMAND`. For a paired HTTPS connection, add
-  `--server "$MACDROID_SERVER"`; keep the token and certificate pin in the
-  environment, not in command text, repository files, or chat messages.
-- To start the paired server while ADB is available, use
-  `network-start`. To start the XcodeServer profile, use `server-start`.
-  Check their status before proceeding. Do not print or commit output that
-  contains pairing credentials.
-- For MCP over ADB, start Local MCP with `mcp-start`, check `mcp-status`, then
-  use the stdio bridge `tools/cli/macdroid-mcp --serial SERIAL` when the host
-  supports local MCP processes. For paired HTTPS, the bridge accepts
-  `--server "$MACDROID_SERVER"` and uses the same protected environment
-  variables. Ask MCP for its current tools and schemas before calling them.
-- A mounted SMB project can avoid uploading source files. Confirm the share is
-  mounted inside the guest, then use an MCP guest command from that path. For
-  ordinary local projects, use the upload/job flow below.
+MacDroid has distinct execution contexts:
 
-## Build a project
+- **Android host:** ADB `shell`, normally Android's `shell` user. It can inspect
+  Android, launch or install apps, capture a screen, and run compatible Android
+  ARM64 ELF files. `--as-root` uses `su` only if the device already provides it.
+- **macOS guest:** the iDroid-hosted macOS environment on the Android device.
+  The Xcode build worker runs Xcode tools in that guest. Guest MCP has the
+  permissions of its configured guest process.
+- **iOS guest:** the separate iDroid iOS environment. MacDroid exposes its own
+  guest-root command and panel controls; this is not Apple's `devicectl`,
+  `simctl`, or a physical iPhone connection.
+- **Linux:** Android uses a Linux kernel with Android userspace. A separate
+  Linux distribution or proot guest is not provisioned unless a later live
+  status check confirms one.
 
-1. Identify the requested project root and platform. Preserve the user's
-   project files; do not rewrite project settings unless asked.
-2. Upload the project folder with `upload PROJECT_ROOT`, then inspect its
-   schemes with `schemes JOB`.
-3. Resolve dependencies before compiling, using the selected scheme, SDK, and
-   deployment target. For example:
+The host Mac does not transparently redirect arbitrary ARM64 process launches
+to the phone. Choose an explicit runner target or an Xcode workflow. See
+[ARM64 runner targets](../macdroid-arm64-runner/SKILL.md).
 
-   ```sh
-   tools/cli/macdroid -s SERIAL resolve JOB --scheme SCHEME --sdk iphoneos --deployment 17.0
-   tools/cli/macdroid -s SERIAL build JOB --scheme SCHEME --sdk iphoneos --deployment 17.0
-   ```
+## Pick the least complex build route
 
-   Use `macosx` for a macOS target. Use the deployment target requested by the
-   project; do not silently raise or lower it. Use `archive JOB` only when the
-   user asks for an archive or distribution preparation.
-4. Monitor with `jobs` and `log JOB`. If a job fails, return the relevant
-   compiler/worker error and fix only a cause supported by the logs. Do not
-   launch duplicates while a job is still active.
-5. Retrieve requested products with `download JOB`. Confirm the expected
-   artifact exists and report the observed result. A successful command is
-   not proof that a downloaded artifact is complete; validate its container
-   and expected files when practical.
+- Use the **build API queue** for a project on the Mac. It transfers a filtered
+  source archive to a job workspace, then returns logs and artifacts. This is
+  the normal route for upload, scheme discovery, resolve, build, archive, and
+  export.
+- Use **mounted SMB** when the macOS guest has a working share to the project
+  Mac and avoiding source transfer is useful. Keep `DerivedData` on guest local
+  storage and write `.xcresult`/`.xcarchive` to a results folder on the share.
+- Use **GitHub workflow mode** only for the workflow type that is actually
+  present. Android `watchGitHub` is branch polling; it is not GitHub Actions
+  registration or arbitrary workflow YAML execution.
+- Use the **native SSH or GitHub-hosted Xcode worker** only when the user asks
+  for that alternate backend or the Android guest is not suitable. Clearly
+  identify where the job ran.
 
-## Report what the result proves
+For detailed examples, use the
+[build workflow skill](../macdroid-build-workflows/SKILL.md). Its GitHub links
+point to the canonical repository documentation:
 
-- Say a real build succeeded only when the live Xcode log contains
-  `** BUILD SUCCEEDED **` or the equivalent successful MCP job result. Label
-  demo-mode output as simulation.
-- Distinguish an unsigned generic build/archive from a signed distribution
-  archive, an exported IPA, an App Store Connect upload, and App Review. Never
-  call an app Store-ready or accepted unless those specific steps have been
-  verified.
-- For App Store SDK questions, check Apple's current submission requirements
-  and compare them with the actual SDK and deployment target from the build.
-  State the check date and any unverified signing, metadata, or review steps.
-- Mention guest disk limits before large operations. Do not run broad cleanup,
-  cancel all jobs, delete projects, or alter guest security settings unless the
-  user requested that action.
+- [CLI/MCP/ADB commands](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/command-reference.md)
+- [SMB and upload workflows](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/workflows.md)
+- [Android saved workflows](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/android-workflows.md)
+- [Network access](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/architecture/network-access.md)
+- [Guest build worker handoff](https://github.com/tarekwasfy01/MacDroid---Xcode-27-Runner-on-Android/blob/main/docs/development/guest-build-worker.md)
 
-## Keep access safe
+## Preserve active work and verify results
 
-- Treat ADB access and MCP shell tools as powerful access to the guest. Use
-  commands that directly serve the user's request; avoid arbitrary deletion,
-  credential extraction, or unrelated system changes.
-- Never expose Apple passwords, two-factor codes, signing private keys, paired
-  bearer tokens, or certificate pins. Do not add them to files, logs, examples,
-  or Git.
-- Keep network access on the paired TLS service over a trusted LAN or an
-  owner-managed VPN. Do not recommend exposing the listener directly to the
-  public internet.
-- Do not stop a running build or guest session just to switch transports.
-  Preserve job IDs and use the same job for status, logs, and downloads.
+- Inspect guest, server, worker, job, and disk state before starting another
+  guest or build. Reuse an active job ID; do not submit duplicates.
+- Use `jobs` and `log JOB` to monitor. If it fails, quote the relevant error
+  and fix only a cause the log supports.
+- Retrieve requested products with `download JOB`. Check the expected files
+  and container integrity where practical; a successful download exit alone
+  does not prove a complete archive.
+- Say a real Xcode build succeeded only when a live Xcode log contains
+  `** BUILD SUCCEEDED **` or the current MCP job response confirms success.
+  Label `--demo` output as simulation.
+- Separate a generic build, archive, signed export, IPA, App Store Connect
+  upload, and App Review. Do not call a build store-ready without evidence for
+  the actual SDK, signing/export settings, upload, and review state.
+- Mention storage requirements before large installs, XIP expansion, or
+  archives. Never delete projects, clean broad guest directories, cancel all
+  jobs, or change guest security settings unless the user asked.
+
+## Keep device and signing access private
+
+Treat ADB, MCP shell, Android install/uninstall, guest root, and worker tools as
+powerful device access. Keep commands scoped to the user's task. Never disclose
+Apple passwords, two-factor codes, private signing keys, MacDroid bearer
+tokens, TLS pins, or wireless ADB pairing codes. Do not put credentials in
+workflow JSON or Git. Use a private LAN or owner-managed VPN; do not expose
+MacDroid HTTPS or wireless ADB ports to the public internet.
