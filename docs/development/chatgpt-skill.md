@@ -25,7 +25,8 @@ cannot connect a cloud session to a private LAN.
 
 ## Package
 
-The repository contains source. The preparation script creates a standalone
+Download the [1.2.1 source ZIP](../../plugins/macdroid-control/macdroid-control-1.2.1-source.zip).
+The repository also contains source. The preparation script creates a standalone
 ZIP with the Mac-side CLI and helper source, Mirrorcord source, fixtures,
 documentation and licenses. Optional official scrcpy archives are verified
 against pinned hashes and unpacked into a per-user cache at launch. Review

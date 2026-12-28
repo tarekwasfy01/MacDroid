@@ -8,6 +8,11 @@ CLI access, workflow schemas, recipes, and a searchable technical index.
 The source directory works inside this repository. A standalone package is
 assembled by the preparation script.
 
+Download the [standalone source ZIP](macdroid-control-1.2.1-source.zip)
+from GitHub. It includes the CLI, MCP server, skills and documentation.
+Install ADB/scrcpy separately or prepare the optional full bundle as described
+below. The full bundle is distributed locally to the owner.
+
 ## Requirements
 
 - Python 3.10 or later on the computer running the plugin.
@@ -73,7 +78,9 @@ Downloads use exclusive file creation; choose a fresh directory for retries.
 
 ## Tools and redistribution
 
-The source repository excludes downloaded binaries. To prepare a standalone
+The source repository excludes downloaded binaries. The GitHub ZIP is the
+standalone source package and requires installed ADB/scrcpy or the optional
+upstream tool bundles. The locally prepared full ZIP can include those bundles. To prepare a standalone
 bundle with the pinned official scrcpy 5.2 archives, use:
 
 ```sh

@@ -18,7 +18,7 @@ PLUGIN = HERE.parent
 REPO = PLUGIN.parents[1]
 STATE = Path(os.environ.get("MACDROID_JOB_DIR", str(Path.home() / ".macdroid" / "jobs")))
 CLI = Path(os.environ.get("MACDROID_CLI", str(REPO / "tools/cli/macdroid")))
-if (PLUGIN / "payload/tools/cli/macdroid").exists():
+if not os.environ.get("MACDROID_CLI") and (PLUGIN / "payload/tools/cli/macdroid").exists():
     CLI = PLUGIN / "payload/tools/cli/macdroid"
 
 def command(action, *args):
